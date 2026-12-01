@@ -30,7 +30,7 @@ real savings = price saving − detour cost
 - *Extra distance* is how much farther the station is than the reference, never less than zero. It is counted there and back.
 - Distance is the straight line multiplied by 1.3, and is always shown with "≈".
 - Defaults: 50 L, 8 L/100 km.
-- Real savings can be zero or negative. A negative amount is written as a cost: "12,06 $ plus cher", not "−12,06 $ d'économie". The list keeps short signed amounts.
+- Real savings can be zero or negative. Amounts are written from what the person pays, compared with the reference: "−1,35 $ moins cher" when they pay less, "+12,06 $ plus cher" when they pay more, "0,00 $ même coût" when it makes no difference. A plus never means a saving. The list shows the same signed amounts. The unfolded card's two lines add up to the amount: the price difference ("−2,00 $") and the detour ("+0,65 $").
 - Stations within the **search radius** are ranked from the highest real savings down. The radius is 10 km, widened to 25 km when fewer than five stations are found, unless the person sets it.
 
 The best-ranked station is the **best fill-up**. It is the one orange thing on the screen.
@@ -42,7 +42,7 @@ The reference is the station the person would have gone to anyway.
 1. By default it is the closest station that sells the chosen fuel.
 2. The person can pick another one. Tapping a station that has no card (a grey dot, a light price tag, or a list row outside the first twelve) makes it the reference. So does "Ma référence" in any unfolded card.
 3. A picked reference goes to the front of the cards with a "Ta référence ×" label. The × returns to the default reference; the card of the station that was released stays in front.
-4. The reference's card does not show "0,00 $": its answer, in the place and size of an amount, is whether going elsewhere is worth it. "+1,53 $ ailleurs" when the best fill-up beats it by 50 cents or more; then, on a picked reference, the row under it names that station ("meilleure option") and leads to it. Otherwise "Rien de mieux autour"; then the row under a picked reference shows the proof: the next station and what it would cost ("la suivante −4,34 $"). On the default reference the row says why it is the reference: "La plus proche de toi".
+4. The reference's card does not show "0,00 $": its answer, in the place and size of an amount, is whether going elsewhere is worth it. "−1,53 $ ailleurs" when the best fill-up beats it by 50 cents or more; then, on a picked reference, the row under it names that station ("meilleure option") and leads to it. Otherwise "Rien de mieux autour"; then the row under a picked reference shows the proof: the next station and what it would cost ("la suivante +4,34 $"). On the default reference the row says why it is the reference: "La plus proche de toi".
 5. Tapping a station that already has a card only brings that card forward. It does not change the reference.
 
 Everything recalculates against the reference at once: cards, list, map.

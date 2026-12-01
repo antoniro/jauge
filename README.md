@@ -14,7 +14,7 @@ Prices come from the [Régie de l'énergie](https://regieessencequebec.ca), to w
 
 ## Status
 
-**Design is done, prices are being collected, and the app is being built.** It is not published as a website yet. This repository holds:
+**The app is online at https://antoniro.github.io/jauge/** and is still being built. This repository holds:
 
 - the design documentation;
 - the job that fetches the Régie's prices every few minutes and records each change (its output is on the [`data` branch](../../tree/data));

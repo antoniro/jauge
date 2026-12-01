@@ -1,4 +1,5 @@
 # Checks every change to the code: formatting, lint, types, the tests, the build, and the main flows in a real browser.
+# On main, when everything passes, publishes the app to GitHub Pages (https://antoniro.github.io/jauge/).
 name: Checks
 
 on:
@@ -6,6 +7,7 @@ on:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,3 +35,39 @@ jobs:
       - run: npx playwright test --ignore-snapshots
         env:
           CI: 'true'
+
+  # Only what passed the checks is published.
+  build-site:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # the site lives under /jauge/ on github.io
+      - run: npx vite build --base /jauge/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  publish:
+    needs: build-site
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

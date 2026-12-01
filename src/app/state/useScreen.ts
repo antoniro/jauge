@@ -21,7 +21,8 @@ function remembered(): Remembered | null {
   return null
 }
 
-const NOTICE_MS = 4000
+/** Long enough to read a two-line message. */
+const NOTICE_MS = 6000
 
 export function useScreen(stations: Station[], choices: Choices) {
   const [returning] = useState(remembered)

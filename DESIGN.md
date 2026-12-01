@@ -14,6 +14,8 @@ colors:
   sur-cone: "#000000"
   cone-encre: "#C83C00"
   panneau: "#FFC629"
+  gain: "#456E56"
+  nuit-gain: "#88B499"
   perte: "#8F524D"
   nuit-perte: "#CF9690"
   sur-panneau: "#000000"
@@ -178,7 +180,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 ### Signal
 
 - **Jaune panneau** (`panneau`, black on it): the yellow of a road warning sign. It appears in one place, the small warning triangle beside a message that something is not as it should be (prices out of date). It is never decoration, never a background, and never says anything about a price.
-- **Perte** (`perte` / `nuit-perte`): a greyed red for one thing only, an amount that is a loss: "1,61 $ plus cher" on a card (the words with the amount), "−1,61 $" in the list. Nothing else takes it: not the row, not the bar, not the price. The minus sign and the words "plus cher" still say it without the colour.
+- **Gain** and **Perte** (`gain` / `nuit-gain`, `perte` / `nuit-perte`): a greyed green and a greyed red, for one thing only: the amount a station makes the person pay less or more than at the reference, and the words beside it. Amounts are written from what the person pays, so less is "−1,35 $" in Gain and more is "+1,61 $" in Perte; a plus never means a saving. Nothing else takes these colours: not the row, not the bar, not the price. The sign and the words still say it without the colour.
 
 ### Neutral
 
@@ -195,7 +197,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 
 **The One Cone Rule.** Orange means "the best one" or "the main thing to do here". If a screen shows orange in a third meaning, remove it. The only other colour is the yellow of the warning triangle, which is a sign, not an accent.
 
-**The No Traffic-Light Rule.** Prices are never coloured from green to red. Cheap and expensive are shown by rank, by the savings amount and by the length of a bar. A savings amount that is a loss is written in Perte; that is the only red, and there is no green: a gain is in Asphalte and the best one in Cône.
+**The No Traffic-Light Rule.** Prices are never coloured from green to red. Cheap and expensive are shown by rank, by the amount and by the length of a bar. The only green and red are the muted Gain and Perte of an amount; the best station stays the one in Cône.
 
 **The Flip Rule.** In dark mode the sign colour becomes light and its text black. Do not keep black signs on a dark map.
 
@@ -246,14 +248,14 @@ The map keeps the selected station and the starting point clear of these layers.
 
 ## Elevation & Depth
 
-Depth says "this floats over the map". Two shadows exist, plus flat insets. A raised thing never also has a border.
+Depth says "this floats over the map". Two shadows exist, plus flat insets. A raised thing never also has a border. Everything drawn on the map (signs, tags, bubbles, the dotted line) stays under every control, card, list and sheet, whatever its own stacking inside the map; the shadows make that order visible.
 
 ### Shadow Vocabulary
 
-- **Low** (`0 1px 1px rgba(20,23,28,.06), 0 6px 16px -6px rgba(20,23,28,.18)`): chips, the fuel switch, card labels, area bubbles.
-- **High** (`0 2px 2px rgba(20,23,28,.05), 0 22px 44px -18px rgba(20,23,28,.38)`): station cards, panels, the "Chercher ici" pill.
+- **Low** (`0 1px 3px rgba(20,23,28,.14), 0 8px 20px -4px rgba(20,23,28,.26)`): chips, the fuel switch, card labels, area bubbles.
+- **High** (`0 2px 8px rgba(20,23,28,.14), 0 14px 36px -8px rgba(20,23,28,.34), 0 24px 52px -16px rgba(20,23,28,.38)`): station cards, panels, the "Chercher ici" pill.
 - **Sign** (`0 3px 8px -2px rgba(0,0,0,.35)`): price signs on the map.
-- In dark mode the same roles use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.05) inset`).
+- In dark mode the same roles use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.09) inset`).
 
 ### Named Rules
 
@@ -289,7 +291,7 @@ Brand badges are round. Until real logos are added, each banner has a placeholde
 ![A card unfolded](docs/design/img/unfolded.webp)
 
 - **Folded**, top to bottom: brand badge, name and address with a round chevron; the answer in large type beside the price pill; one comparison row; the "Y aller" button with the distance inside it.
-- **The answer** is what the person came for, so it is never pale. A gain is in Asphalte ("+2,58 $ d'économie"), a loss in Perte ("1,61 $ plus cher"). The reference saves nothing against itself, so its card answers the question it raises instead: "Rien de mieux autour", or what the best fill-up would save ("+4,64 $ ailleurs"). A zero is never shown as the answer.
+- **The answer** is what the person came for, so it is never pale. Paying less is in Gain ("−2,58 $ moins cher"), paying more in Perte ("+1,61 $ plus cher"). The reference saves nothing against itself, so its card answers the question it raises instead: "Rien de mieux autour", or what the best fill-up would save ("−4,64 $ ailleurs"). A zero is never shown as the answer.
 - **Label** on the top edge, left: "Le meilleur plein" (Cône) or "Ta référence" (outlined, with a small × when the person chose it).
 - **Way back**, top edge, right: an orange "Meilleur plein" pill on any selected card that is not the best.
 - **Unfolded**: the card grows upward in place. Under the comparison row appear where the savings come from (price difference, detour), the other two fuels, the price chart, then "Ma référence" and "Prix inexact ?". "Y aller" stays at the bottom. The chevron turns.
