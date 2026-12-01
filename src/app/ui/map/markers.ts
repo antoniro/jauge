@@ -1,5 +1,6 @@
 // The things we draw on the map ourselves, as HTML: price signs, and the bubbles that give an area's lowest price.
 // Their look is in styles/map.css.
+import type * as maplibregl from 'maplibre-gl'
 import { fmtPrice } from '../../domain/format'
 import type { Station } from '../../domain/station'
 
@@ -45,4 +46,39 @@ export function areaBubble(
   inner.append(nameEl, priceEl)
   el.append(inner)
   return el
+}
+
+/** One of our markers on the map. */
+export interface Tag {
+  key: string
+  marker: maplibregl.Marker
+  el: HTMLElement
+  price: number
+  /** a bubble's width, once measured */
+  width?: number
+}
+
+/**
+ * Makes the markers on the map match what is wanted: takes away those no longer wanted or whose price changed,
+ * adds the missing ones. Says whether anything changed.
+ */
+export function sync<T extends { price: number }>(
+  tags: Map<string, Tag>,
+  wanted: Map<string, T>,
+  add: (item: T) => maplibregl.Marker,
+): boolean {
+  let changed = false
+  for (const [key, tag] of tags) {
+    if (wanted.get(key)?.price === tag.price) continue
+    tag.marker.remove()
+    tags.delete(key)
+    changed = true
+  }
+  for (const [key, item] of wanted) {
+    if (tags.has(key)) continue
+    const marker = add(item)
+    tags.set(key, { key, marker, el: marker.getElement(), price: item.price })
+    changed = true
+  }
+  return changed
 }

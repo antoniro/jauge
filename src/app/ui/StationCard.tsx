@@ -19,7 +19,7 @@ const LABEL = { best: 'Le meilleur plein', reference: 'Ta référence' }
 const DRAG_COOLDOWN_MS = 250
 const NEVER_DRAGGED = { current: 0 }
 
-export interface CardProps {
+interface Props {
   card: Card
   /** in front: the selected card. The others are smaller and only come forward when tapped. */
   front: boolean
@@ -32,7 +32,7 @@ export interface CardProps {
   draggedAt?: RefObject<number>
 }
 
-export function StationCard({ card, front, unfolded, settings, shown, actions, draggedAt = NEVER_DRAGGED }: CardProps) {
+export function StationCard({ card, front, unfolded, settings, shown, actions, draggedAt = NEVER_DRAGGED }: Props) {
   const spring = useReducedMotion() ? STILL : SPRING
   const { ranked } = card
   const { station, isReference } = ranked

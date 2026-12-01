@@ -8,16 +8,18 @@
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import type { AreaPrice, PlaceLabel } from '../../domain/areas'
+import type { AreaPrice } from '../../domain/areas'
 import { placePrices, regionPrices } from '../../domain/areas'
 import type { Bounds, Place } from '../../domain/places'
 import { roadKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import type { Box } from './declutter'
-import { claim } from './declutter'
-import { areaBubble, priceSign } from './markers'
-import type { LabelLayer } from './style'
-import { cssColour, placeLabelLayers, recolour, styleUrl, withoutPatterns } from './style'
+import { QUIET_LIFT, bubbleBox, claim, quietBox, signBox } from './declutter'
+import type { LabelLayer } from './labels'
+import { labelsOnScreen, nearestLabel, placeLabelLayers } from './labels'
+import type { Tag } from './markers'
+import { areaBubble, priceSign, sync } from './markers'
+import { cssColour, recolour, styleUrl, withoutPatterns } from './style'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -35,8 +37,6 @@ const MAX_QUIET_TAGS = 80
 const MAX_AREA_BUBBLES = 60
 /** A station farther than this from every place name on screen (px) belongs to none of them: it stays a dot. */
 const AREA_REACH = 170
-/** The kinds of place names that get a bubble. Islands, provinces and countries do not. */
-const PLACE_KINDS = new Set(['city', 'town', 'village', 'hamlet', 'suburb', 'quarter', 'neighbourhood'])
 const SHORT_REGION: Record<string, string> = {
   'Gaspésie-Îles-de-la-Madeleine': 'Gaspésie',
   'Saguenay-Lac-Saint-Jean': 'Saguenay',
@@ -53,23 +53,7 @@ const OUR_MOVE_MS = 80
 /** Air kept between what the map frames and what covers it, in px: a sign rises above its station and is wider than it. */
 const ROOM = { above: 20, below: 24, beside: 64 }
 
-/** How much room each kind of sign takes, in px: [width, height]. They follow styles/map.css. */
-const SIGN = { selected: [96, 46], reference: [74, 52], plain: [62, 34], quiet: [50, 28] } as const
-/** A quiet tag sits this far above its station, clear of the dot. */
-const QUIET_LIFT = 8
-const BUBBLE_HEIGHT = 48
-const BUBBLE_GAP = 3
-
-/** One of our markers on the map. */
-interface Tag {
-  key: string
-  marker: maplibregl.Marker
-  el: HTMLElement
-  price: number
-  /** a bubble's width, measured once it is laid out */
-  width?: number
-}
-
+/** Which of the solid signs stand out. */
 export interface Marks {
   bestId?: string
   referenceId?: string
@@ -84,11 +68,6 @@ export interface View {
   bounds: Bounds | null
   /** how much of the map the controls, the cards and the list cover on each side, in px */
   cover: { top: number; bottom: number; left: number }
-}
-
-interface ScreenLabel extends PlaceLabel {
-  x: number
-  y: number
 }
 
 const lngLat = (p: Point): [number, number] => [p.lon, p.lat]
@@ -110,44 +89,6 @@ function arc(from: Point, to: Point): [number, number][] {
       u * u * from.lat + 2 * u * t * bendLat + t * t * to.lat,
     ]
   })
-}
-
-function nearestLabel(labels: ScreenLabel[], at: { x: number; y: number }, reach: number): ScreenLabel | null {
-  let nearest: ScreenLabel | null = null
-  let best = reach ** 2
-  for (const label of labels) {
-    const d = (label.x - at.x) ** 2 + (label.y - at.y) ** 2
-    if (d < best) {
-      best = d
-      nearest = label
-    }
-  }
-  return nearest
-}
-
-/**
- * Makes the markers on the map match what is wanted: takes away those no longer wanted or whose price changed,
- * adds the missing ones. Says whether anything changed.
- */
-function sync<T extends { price: number }>(
-  tags: Map<string, Tag>,
-  wanted: Map<string, T>,
-  add: (item: T) => maplibregl.Marker,
-): boolean {
-  let changed = false
-  for (const [key, tag] of tags) {
-    if (wanted.get(key)?.price === tag.price) continue
-    tag.marker.remove()
-    tags.delete(key)
-    changed = true
-  }
-  for (const [key, item] of wanted) {
-    if (tags.has(key)) continue
-    const marker = add(item)
-    tags.set(key, { key, marker, el: marker.getElement(), price: item.price })
-    changed = true
-  }
-  return changed
 }
 
 export class PriceMap {
@@ -380,7 +321,7 @@ export class PriceMap {
     const middle = { lat: centre.lat, lon: centre.lng }
     if (inView || straightKm(start, middle) < AWAY_KM) return this.onAway(null)
 
-    const label = nearestLabel(this.placeLabels(), map.project(centre), Infinity)
+    const label = nearestLabel(labelsOnScreen(this.map, this.labelLayers), map.project(centre), Infinity)
     // what they see of it: the part of the map the controls and the cards leave clear
     const { top, bottom, left, right } = this.padding
     const southWest = map.unproject([left, height - bottom])
@@ -450,7 +391,7 @@ export class PriceMap {
   private drawAreaPrices() {
     let wanted = new Map<string, AreaPrice>()
     if (this.band === 'area') {
-      const labels = this.placeLabels()
+      const labels = labelsOnScreen(this.map, this.labelLayers)
       const { clientWidth, clientHeight } = this.box
       const northWest = this.map.unproject([-AREA_REACH, -AREA_REACH])
       const southEast = this.map.unproject([clientWidth + AREA_REACH, clientHeight + AREA_REACH])
@@ -481,22 +422,6 @@ export class PriceMap {
     })
   }
 
-  /** The names of towns and neighbourhoods the map is showing, and where they are on screen. */
-  private placeLabels(): ScreenLabel[] {
-    const layers = this.labelLayers.map((layer) => layer.id)
-    if (!layers.length) return []
-    const labels = new Map<string, ScreenLabel>()
-    for (const feature of this.map.queryRenderedFeatures({ layers })) {
-      const { name, class: kind } = feature.properties
-      if (!name || !PLACE_KINDS.has(kind) || feature.geometry.type !== 'Point') continue
-      const [lon, lat] = feature.geometry.coordinates
-      const key = `${name}:${lon.toFixed(2)}:${lat.toFixed(2)}`
-      if (labels.has(key)) continue
-      labels.set(key, { key, name, lon, lat, ...this.map.project([lon, lat]) })
-    }
-    return [...labels.values()]
-  }
-
   /** Whatever would sit on top of something more important shrinks to a dot (the "mini" style). */
   private declutter() {
     const taken: Box[] = []
@@ -506,10 +431,9 @@ export class PriceMap {
         tag.el.classList.toggle('mini', !claim(taken, boxAt(tag, x, y)))
       }
     }
-    const bubbleBox = (tag: Tag, x: number, y: number): Box => {
-      tag.width ||= tag.el.offsetWidth
-      const width = tag.width + 2 * BUBBLE_GAP
-      return { x: x - width / 2, y: y - BUBBLE_HEIGHT / 2, width, height: BUBBLE_HEIGHT }
+    const bubble = (tag: Tag, x: number, y: number) => {
+      tag.width ||= tag.el.offsetWidth // measured once it is laid out
+      return bubbleBox(x, y, tag.width)
     }
     const byPrice = (tags: Map<string, Tag>) => [...tags.values()].sort((a, b) => a.price - b.price)
 
@@ -522,7 +446,7 @@ export class PriceMap {
       }
       settle(
         [...this.regionBubbles.values()].sort((a, b) => far(a) - far(b)),
-        bubbleBox,
+        bubble,
       )
       return
     }
@@ -532,17 +456,10 @@ export class PriceMap {
     const signs = this.signed.filter((id) => this.signs.has(id)).sort((a, b) => importance(a) - importance(b))
     settle(
       signs.map((id) => this.signs.get(id)!),
-      ({ key }, x, y) => {
-        const [width] = key === selectedId ? SIGN.selected : key === referenceId ? SIGN.reference : SIGN.plain
-        const [, height] = key === referenceId ? SIGN.reference : key === selectedId ? SIGN.selected : SIGN.plain
-        return { x: x - width / 2, y: y - height, width, height }
-      },
+      ({ key }, x, y) => signBox(x, y, key === selectedId, key === referenceId),
     )
-    settle(byPrice(this.quietTags), (_tag, x, y) => {
-      const [width, height] = SIGN.quiet
-      return { x: x - width / 2, y: y - height - QUIET_LIFT / 2, width, height }
-    })
+    settle(byPrice(this.quietTags), (_tag, x, y) => quietBox(x, y))
     // area bubbles give way to the signs, then the cheapest area keeps its bubble
-    settle(byPrice(this.areaBubbles), bubbleBox)
+    settle(byPrice(this.areaBubbles), bubble)
   }
 }

@@ -15,3 +15,32 @@ export function claim(taken: Box[], box: Box): boolean {
   taken.push(box)
   return true
 }
+
+// How much room each thing takes on the map, in px. The sizes follow styles/map.css.
+const SIGN = {
+  selected: { width: 96, height: 46 },
+  reference: { width: 74, height: 52 },
+  plain: { width: 62, height: 34 },
+}
+const QUIET_TAG = { width: 50, height: 28 }
+/** A quiet tag sits this far above its station, clear of the dot. */
+export const QUIET_LIFT = 8
+const BUBBLE_HEIGHT = 48
+const BUBBLE_GAP = 3
+
+/** A solid sign stands on its station at (x, y). The selected one is wider, the reference one taller. */
+export function signBox(x: number, y: number, selected: boolean, reference: boolean): Box {
+  const { width } = selected ? SIGN.selected : reference ? SIGN.reference : SIGN.plain
+  const { height } = reference ? SIGN.reference : selected ? SIGN.selected : SIGN.plain
+  return { x: x - width / 2, y: y - height, width, height }
+}
+
+export function quietBox(x: number, y: number): Box {
+  return { x: x - QUIET_TAG.width / 2, y: y - QUIET_TAG.height - QUIET_LIFT / 2, ...QUIET_TAG }
+}
+
+/** A bubble is centred on (x, y) and as wide as its text (`ownWidth`). */
+export function bubbleBox(x: number, y: number, ownWidth: number): Box {
+  const width = ownWidth + 2 * BUBBLE_GAP
+  return { x: x - width / 2, y: y - BUBBLE_HEIGHT / 2, width, height: BUBBLE_HEIGHT }
+}

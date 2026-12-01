@@ -30,16 +30,3 @@ export function recolour(map: maplibregl.Map, dark: boolean) {
     }
   }
 }
-
-export interface LabelLayer {
-  id: string
-  opacity: number
-}
-
-/** The layers that write the names of towns and neighbourhoods. */
-export function placeLabelLayers(map: maplibregl.Map): LabelLayer[] {
-  return map
-    .getStyle()
-    .layers.filter((layer) => layer.type === 'symbol' && 'source-layer' in layer && layer['source-layer'] === 'place')
-    .map(({ id }) => ({ id, opacity: (map.getPaintProperty(id, 'text-opacity') as number | undefined) ?? 1 }))
-}
