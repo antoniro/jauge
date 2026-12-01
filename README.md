@@ -64,7 +64,7 @@ A rule lives in `domain/` or `state/screen.ts` and has a test beside it; compone
 
 ## Built with
 
-React, TypeScript, Vite, [Motion](https://motion.dev) and [MapLibre](https://maplibre.org), with map tiles from [OpenFreeMap](https://openfreemap.org) (© OpenStreetMap contributors). Typefaces: Big Shoulders and Instrument Sans.
+React, TypeScript, Vite, [Motion](https://motion.dev) and [MapLibre](https://maplibre.org), with map tiles from [OpenFreeMap](https://openfreemap.org) (© OpenStreetMap contributors). Icons: [Lucide](https://lucide.dev). Typefaces: Big Shoulders and Instrument Sans.
 
 ## Data and credit
 

@@ -28,10 +28,8 @@
   --shadow-2: 0 2px 2px rgba(20, 23, 28, 0.05), 0 22px 44px -18px rgba(20, 23, 28, 0.38);
   --shell: #cdd0d6;
   --accent-ink: #c83c00;
-  /* on a light surface the yellow sign needs its dark edge, like the real ones */
-  --warning-edge: #14171c;
   /* "Perte": a greyed red, only for an amount that is a loss */
-  --loss: #9e4b45;
+  --loss: #8f524d;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -51,6 +49,5 @@
   --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 26px 50px -18px rgba(0, 0, 0, 0.9);
   --shell: #000000;
   --accent-ink: #ff7c4a;
-  --warning-edge: #ffc629;
-  --loss: #dc928b;
+  --loss: #cf9690;
 }

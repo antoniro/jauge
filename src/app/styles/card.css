@@ -230,7 +230,8 @@
   white-space: nowrap;
 }
 /* a station that would cost more: the amount is a loss, in the muted red kept for losses */
-.card-savings[data-neg] b {
+.card-savings[data-neg] b,
+.card-savings[data-neg] p {
   color: var(--loss);
 }
 .card-savings[data-long] b {

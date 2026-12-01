@@ -14,8 +14,8 @@ colors:
   sur-cone: "#000000"
   cone-encre: "#C83C00"
   panneau: "#FFC629"
-  perte: "#9E4B45"
-  nuit-perte: "#DC928B"
+  perte: "#8F524D"
+  nuit-perte: "#CF9690"
   sur-panneau: "#000000"
   carte-terre: "#E9EBEF"
   carte-eau: "#C9D4E2"
@@ -178,7 +178,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 ### Signal
 
 - **Jaune panneau** (`panneau`, black on it): the yellow of a road warning sign. It appears in one place, the small warning triangle beside a message that something is not as it should be (prices out of date). It is never decoration, never a background, and never says anything about a price.
-- **Perte** (`perte` / `nuit-perte`): a greyed red for one thing only, an amount that is a loss: "1,61 $ plus cher" on a card, "−1,61 $" in the list. The amount alone takes it, never its row, its bar or its price. The minus sign and the words "plus cher" still say it without the colour.
+- **Perte** (`perte` / `nuit-perte`): a greyed red for one thing only, an amount that is a loss: "1,61 $ plus cher" on a card (the words with the amount), "−1,61 $" in the list. Nothing else takes it: not the row, not the bar, not the price. The minus sign and the words "plus cher" still say it without the colour.
 
 ### Neutral
 
@@ -334,7 +334,7 @@ On a phone, a sheet rises from the bottom over a 42% black scrim, with a grab ha
 
 ### Icons
 
-Drawn by hand for this app (`src/app/ui/icons.tsx`), as 1.7 px rounded strokes on a 16 or 18 px grid, in the text colour. No emoji, no typed symbols standing in for icons. The one exception to the text colour is the warning triangle: filled Jaune panneau with a black mark, like the road sign.
+From [Lucide](https://lucide.dev) (ISC licence), all set the same way in `src/app/ui/icons.tsx`: rounded 1.7 px strokes at 16 or 18 px, in the text colour. No emoji, no typed symbols standing in for icons. Two exceptions: the arrow of "Y aller" is solid, and the warning triangle is filled Jaune panneau with a black edge and mark, like the road sign. The gauge beside the name, the car drawings of the settings and the brand badges are drawn for this app.
 
 The app icon is an upright fuel gauge: F on top, E at the bottom, an orange needle, a small pump (`public/icon.svg`). Beside the name it is reduced to the arc and the needle.
 
