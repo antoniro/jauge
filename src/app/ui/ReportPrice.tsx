@@ -14,11 +14,23 @@ export function ReportPrice({ j, r }: { j: Jauge; r: Ranked }) {
       <h2>Ce prix est inexact ?</h2>
       <div className="report-station">
         <BrandBadge brand={r.s.b} size={46} />
-        <div><b>{stationName(r.s)}</b><small>{stationWhere(r.s)}</small></div>
-        <p><small>{FUEL_LABEL[j.fuel]}</small><span className="price-pill">{fmtPrice(r.price)}<small>¢/L</small></span></p>
+        <div>
+          <b>{stationName(r.s)}</b>
+          <small>{stationWhere(r.s)}</small>
+        </div>
+        <p>
+          <small>{FUEL_LABEL[j.fuel]}</small>
+          <span className="price-pill">
+            {fmtPrice(r.price)}
+            <small>¢/L</small>
+          </span>
+        </p>
       </div>
       <p>Chaque station déclare elle-même ses prix à la Régie de l’énergie. Jauge les affiche tels quels.</p>
-      <a className="go-button" href="https://regieessencequebec.ca" target="_blank" rel="noreferrer"><IconFlag />Signaler à la Régie</a>
+      <a className="go-button" href="https://regieessencequebec.ca" target="_blank" rel="noreferrer">
+        <IconFlag />
+        Signaler à la Régie
+      </a>
     </div>
   )
 }

@@ -34,7 +34,19 @@ import { Welcome } from './ui/Welcome'
 const PEEK = 80 // the list's head: all that shows of it when closed
 const TOP_H = 108 // the global controls stay visible above the open list
 
-export default function MainScreen({ j, dark, accent, h, wide }: { j: Jauge; dark: boolean; accent: string; h: number; wide: boolean }) {
+export default function MainScreen({
+  j,
+  dark,
+  accent,
+  h,
+  wide,
+}: {
+  j: Jauge
+  dark: boolean
+  accent: string
+  h: number
+  wide: boolean
+}) {
   const s = useMainScreen(j)
   const still = useReducedMotion()
   const relief = useMemo(() => paintRelief(390, 340, dark), [dark])
@@ -45,20 +57,57 @@ export default function MainScreen({ j, dark, accent, h, wide }: { j: Jauge; dar
   const listY = useMotionValue(closedY)
   const scrim = useTransform(listY, [closedY, 0], [0, 0.4])
 
-  const count = s.overview
-    ? <><b>{s.areaList.length} stations</b>{' '}<span>autour de {s.area!.name}</span></>
-    : <><b>{s.list.length} stations</b>{' '}<span>à moins de {s.ranking.radiusKm} km</span></>
+  const count = s.overview ? (
+    <>
+      <b>{s.areaList.length} stations</b> <span>autour de {s.area!.name}</span>
+    </>
+  ) : (
+    <>
+      <b>{s.list.length} stations</b> <span>à moins de {s.ranking.radiusKm} km</span>
+    </>
+  )
   const stationList = (
-    <StationList fuel={j.fuel} nowhere={s.nowhere} overview={s.overview} list={s.list} areaList={s.areaList} activeId={s.activeId} ownRef={s.ownRef}
-      onPick={s.pick} onUnfold={s.unfold} />
+    <StationList
+      fuel={j.fuel}
+      nowhere={s.nowhere}
+      overview={s.overview}
+      list={s.list}
+      areaList={s.areaList}
+      activeId={s.activeId}
+      ownRef={s.ownRef}
+      onPick={s.pick}
+      onUnfold={s.unfold}
+    />
   )
   const card: CardProps = {
-    j, unfolded: s.unfolded, bestId: s.bestId, base: s.base, ownRef: s.ownRef, better: s.better,
-    onSelect: s.select, onUnfold: s.unfold, onBackToBest: s.backToBest, onMakeRef: s.makeRef, onDropRef: s.dropRef, onReport: s.report,
+    j,
+    unfolded: s.unfolded,
+    bestId: s.bestId,
+    base: s.base,
+    ownRef: s.ownRef,
+    better: s.better,
+    onSelect: s.select,
+    onUnfold: s.unfold,
+    onBackToBest: s.backToBest,
+    onMakeRef: s.makeRef,
+    onDropRef: s.dropRef,
+    onReport: s.report,
   }
   const mapProps = {
-    stations: j.stations, pills: s.pills, fuel: j.fuel, origin: j.origin, dark, accent, bestId: s.mapBestId, refId: s.blank ? undefined : s.refId,
-    selected: s.selected, onSelect: s.pick, allPrices: true, onAway: s.blank ? undefined : s.onAway, showMe: s.positioned && !s.area, frame: s.frame,
+    stations: j.stations,
+    pills: s.pills,
+    fuel: j.fuel,
+    origin: j.origin,
+    dark,
+    accent,
+    bestId: s.mapBestId,
+    refId: s.blank ? undefined : s.refId,
+    selected: s.selected,
+    onSelect: s.pick,
+    allPrices: true,
+    onAway: s.blank ? undefined : s.onAway,
+    showMe: s.positioned && !s.area,
+    frame: s.frame,
   }
   const openPlace = () => s.setSheet('place')
   const openSettings = () => s.setSheet('settings')
@@ -67,7 +116,9 @@ export default function MainScreen({ j, dark, accent, h, wide }: { j: Jauge; dar
   const overlays = (
     <>
       <AnimatePresence>
-        {s.welcome && <Welcome key="welcome" j={j} dark={dark} wide={wide} onChoose={openPlace} onNear={s.goToMyPosition} />}
+        {s.welcome && (
+          <Welcome key="welcome" j={j} dark={dark} wide={wide} onChoose={openPlace} onNear={s.goToMyPosition} />
+        )}
       </AnimatePresence>
       <Sheet open={s.sheet === 'place'} onClose={() => s.setSheet(null)} wide={wide} label="Choisir un endroit">
         <PlaceSearch j={j} places={s.places} onPlace={s.choosePlace} onMine={s.goToMyPosition} />
@@ -85,10 +136,16 @@ export default function MainScreen({ j, dark, accent, h, wide }: { j: Jauge; dar
     const front = s.blank ? undefined : s.cards[s.activeIdx]
     return (
       <div className="main-screen wide">
-        <StationMap {...mapProps} padBottom={s.blank || s.unfolded ? 40 : 250} padTop={90}
-          padLeft={s.sheet || s.reported ? 900 : s.unfolded ? 444 + 360 + 48 : 484} />
+        <StationMap
+          {...mapProps}
+          padBottom={s.blank || s.unfolded ? 40 : 250}
+          padTop={90}
+          padLeft={s.sheet || s.reported ? 900 : s.unfolded ? 444 + 360 + 48 : 484}
+        />
         <GeoToast j={j} />
-        <SidePanel j={j} label={s.label} count={s.nowhere ? null : count} onPlace={openPlace} onSettings={openSettings}>{stationList}</SidePanel>
+        <SidePanel j={j} label={s.label} count={s.nowhere ? null : count} onPlace={openPlace} onSettings={openSettings}>
+          {stationList}
+        </SidePanel>
         {front && (
           <div className="card-dock" style={{ ['--more-max' as string]: `${h - 28 - 232 - 36}px` }}>
             <StationCard key={front.r.s.id} {...card} card={front} on />
@@ -109,12 +166,41 @@ export default function MainScreen({ j, dark, accent, h, wide }: { j: Jauge; dar
       {searchHere}
 
       <AnimatePresence>
-        {s.unfolded && <motion.div key="dim" className="card-dim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.25 }} onClick={() => s.unfold(null)} aria-hidden />}
+        {s.unfolded && (
+          <motion.div
+            key="dim"
+            className="card-dim"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: still ? 0 : 0.25 }}
+            onClick={() => s.unfold(null)}
+            aria-hidden
+          />
+        )}
       </AnimatePresence>
-      <CardRail show={!s.blank} cards={s.cards} activeIdx={s.activeIdx} open={s.open} listY={listY} closedY={closedY}
-        bottom={PEEK + 12} moreMax={h - PEEK - 12 - 232 - 30} card={card} />
+      <CardRail
+        show={!s.blank}
+        cards={s.cards}
+        activeIdx={s.activeIdx}
+        open={s.open}
+        listY={listY}
+        closedY={closedY}
+        bottom={PEEK + 12}
+        moreMax={h - PEEK - 12 - 232 - 30}
+        card={card}
+      />
 
-      <ListSheet show={!s.nowhere} y={listY} height={sheetH} closedY={closedY} open={s.open} setOpen={s.setOpen} relief={relief} count={count}>
+      <ListSheet
+        show={!s.nowhere}
+        y={listY}
+        height={sheetH}
+        closedY={closedY}
+        open={s.open}
+        setOpen={s.setOpen}
+        relief={relief}
+        count={count}
+      >
         {stationList}
       </ListSheet>
       {overlays}

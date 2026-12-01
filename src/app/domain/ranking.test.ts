@@ -4,8 +4,16 @@ import { around, betterOption, rank, roadKm } from './ranking'
 
 // about 0.0127° of latitude is 1.41 km in a straight line, 1.84 km "by road"
 const here = { lat: 45.5, lon: -73.5, label: 'Ma position' }
-const station = (id: string, north: number, R?: number, extra: Partial<Station['p']> = {}): Station =>
-  ({ id, n: id, b: null, a: '', r: '', lat: 45.5 + north, lon: -73.5, p: { ...(R == null ? {} : { R }), ...extra } })
+const station = (id: string, north: number, R?: number, extra: Partial<Station['p']> = {}): Station => ({
+  id,
+  n: id,
+  b: null,
+  a: '',
+  r: '',
+  lat: 45.5 + north,
+  lon: -73.5,
+  p: { ...(R == null ? {} : { R }), ...extra },
+})
 const base = { origin: here, fuel: 'R' as const, fillL: 50, consL100: 8 }
 
 describe('distance', () => {
@@ -15,7 +23,9 @@ describe('distance', () => {
 })
 
 describe('ranking by real savings', () => {
-  const near = station('near', 0.001, 150), cheapFar = station('cheapFar', 0.01, 147), dear = station('dear', 0.002, 155)
+  const near = station('near', 0.001, 150),
+    cheapFar = station('cheapFar', 0.01, 147),
+    dear = station('dear', 0.002, 155)
 
   it('takes the closest station selling the fuel as the reference', () => {
     const r = rank({ ...base, stations: [cheapFar, near, dear, station('noRegular', 0.0001, undefined, { D: 190 })] })
@@ -79,14 +89,27 @@ describe('better option', () => {
     expect(betterOption(r)?.s.id).toBe('good')
   })
   it('is nothing when the gain is small or the reference is already the best', () => {
-    expect(betterOption(rank({ ...base, stations: [station('ref', 0.001, 150), station('meh', 0.002, 149.5)] }))).toBeNull()
-    expect(betterOption(rank({ ...base, stations: [station('ref', 0.001, 150), station('dear', 0.002, 155)] }))).toBeNull()
+    expect(
+      betterOption(rank({ ...base, stations: [station('ref', 0.001, 150), station('meh', 0.002, 149.5)] })),
+    ).toBeNull()
+    expect(
+      betterOption(rank({ ...base, stations: [station('ref', 0.001, 150), station('dear', 0.002, 155)] })),
+    ).toBeNull()
   })
 })
 
 describe('overview of a place', () => {
   it('lists the stations around it that sell the fuel, cheapest first', () => {
-    const list = around([station('b', 0.002, 152), station('a', 0.01, 149), station('x', 0.4, 120), station('d', 0.001, undefined, { D: 190 })], here, 'R')
+    const list = around(
+      [
+        station('b', 0.002, 152),
+        station('a', 0.01, 149),
+        station('x', 0.4, 120),
+        station('d', 0.001, undefined, { D: 190 }),
+      ],
+      here,
+      'R',
+    )
     expect(list.map((s) => s.id)).toEqual(['a', 'b'])
   })
 })

@@ -34,17 +34,45 @@ export function StationList({ fuel, nowhere, overview, list, areaList, activeId,
     const city = where.includes(',') ? where.slice(where.lastIndexOf(',') + 1).trim() : where
     return (
       <motion.li key={r.s.id} layout={liveRow ? 'position' : false} transition={spring}>
-        <button className="list-row" data-on={r.s.id === activeId || undefined} data-best={i === 0 || undefined} data-ref={r.isBaseline || undefined} onClick={() => { if (r.s.id === activeId) onUnfold(r.s.id); else onPick(r.s.id) }}
-          aria-label={`${i + 1}. ${stationName(r.s)}, ${fmtPrice(r.price)} cents le litre, économie réelle ${amount}. Voir sur la carte`}>
+        <button
+          className="list-row"
+          data-on={r.s.id === activeId || undefined}
+          data-best={i === 0 || undefined}
+          data-ref={r.isBaseline || undefined}
+          onClick={() => {
+            if (r.s.id === activeId) onUnfold(r.s.id)
+            else onPick(r.s.id)
+          }}
+          aria-label={`${i + 1}. ${stationName(r.s)}, ${fmtPrice(r.price)} cents le litre, économie réelle ${amount}. Voir sur la carte`}
+        >
           <span className="list-row-rank">{i + 1}</span>
           <BrandBadge brand={r.s.b} size={46} />
           <span className="list-row-main">
             <b>{stationName(r.s)}</b>
-            <small>{r.km >= 0.05 && <><span>≈ {fmtKm(r.km)} km</span><i /></>}{r.isBaseline && !ownRef ? 'la plus proche' : city}</small>
+            <small>
+              {r.km >= 0.05 && (
+                <>
+                  <span>≈ {fmtKm(r.km)} km</span>
+                  <i />
+                </>
+              )}
+              {r.isBaseline && !ownRef ? 'la plus proche' : city}
+            </small>
           </span>
-          <span className="price-pill list-row-price">{fmtPrice(r.price)}<small>¢/L</small></span>
-          <span className="list-row-bar"><i style={{ transform: `scaleX(${clamp(r.real / maxReal, 0, 1)})` }} /></span>
-          {r.isBaseline ? <span className="list-row-ref">Référence</span> : <span className="list-row-savings" data-neg={neg || undefined}>{liveRow ? <Odometer value={amount} /> : amount}</span>}
+          <span className="price-pill list-row-price">
+            {fmtPrice(r.price)}
+            <small>¢/L</small>
+          </span>
+          <span className="list-row-bar">
+            <i style={{ transform: `scaleX(${clamp(r.real / maxReal, 0, 1)})` }} />
+          </span>
+          {r.isBaseline ? (
+            <span className="list-row-ref">Référence</span>
+          ) : (
+            <span className="list-row-savings" data-neg={neg || undefined}>
+              {liveRow ? <Odometer value={amount} /> : amount}
+            </span>
+          )}
         </button>
       </motion.li>
     )
@@ -52,12 +80,22 @@ export function StationList({ fuel, nowhere, overview, list, areaList, activeId,
 
   const areaRow = (s: Station, i: number) => (
     <li key={s.id}>
-      <button className="list-row plain" data-best={i === 0 || undefined} onClick={() => onPick(s.id)}
-        aria-label={`${stationName(s)}, ${stationWhere(s)}, ${fmtPrice(s.p[fuel]!)} cents le litre. Partir de cette station`}>
+      <button
+        className="list-row plain"
+        data-best={i === 0 || undefined}
+        onClick={() => onPick(s.id)}
+        aria-label={`${stationName(s)}, ${stationWhere(s)}, ${fmtPrice(s.p[fuel]!)} cents le litre. Partir de cette station`}
+      >
         <span className="list-row-rank">{i + 1}</span>
         <BrandBadge brand={s.b} size={46} />
-        <span className="list-row-main"><b>{stationName(s)}</b><small>{stationWhere(s)}</small></span>
-        <span className="price-pill list-row-price">{fmtPrice(s.p[fuel]!)}<small>¢/L</small></span>
+        <span className="list-row-main">
+          <b>{stationName(s)}</b>
+          <small>{stationWhere(s)}</small>
+        </span>
+        <span className="price-pill list-row-price">
+          {fmtPrice(s.p[fuel]!)}
+          <small>¢/L</small>
+        </span>
       </button>
     </li>
   )

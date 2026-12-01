@@ -1,7 +1,7 @@
 // Pure logic of the price collector: no network, no files. See docs/data.md for the file formats.
 import { createHash } from 'node:crypto'
 
-export const FUEL_KEY = { 'Régulier': 'R', 'Super': 'S', 'Diesel': 'D' }
+export const FUEL_KEY = { Régulier: 'R', Super: 'S', Diesel: 'D' }
 export const FUELS = ['R', 'S', 'D']
 
 /** Quebec, generously. A station outside this box has no usable position (the feed has at least one at 0, 0). */
@@ -9,17 +9,26 @@ const inQuebec = (lat, lon) => lat > 44 && lat < 63 && lon > -80 && lon < -56
 
 /** The feed has no station identifier, so we make one from what identifies a station: its address and position. */
 export const stationId = (address, lat, lon) =>
-  createHash('sha1').update(`${address}|${lat.toFixed(5)}|${lon.toFixed(5)}`).digest('base64url').slice(0, 10)
+  createHash('sha1')
+    .update(`${address}|${lat.toFixed(5)}|${lon.toFixed(5)}`)
+    .digest('base64url')
+    .slice(0, 10)
 
 /** "166.4¢" → 166.4 */
 export const parsePrice = (text) => {
-  const n = Number(String(text ?? '').replace('¢', '').replace(',', '.').trim())
+  const n = Number(
+    String(text ?? '')
+      .replace('¢', '')
+      .replace(',', '.')
+      .trim(),
+  )
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
 /** Turns the Régie's feed into our compact station list. Stations we cannot place are set aside, not guessed. */
 export function toStations(feed) {
-  const stations = [], skipped = []
+  const stations = [],
+    skipped = []
   for (const f of feed.features ?? []) {
     const p = f.properties ?? {}
     const [lon, lat] = f.geometry?.coordinates ?? []
@@ -34,8 +43,14 @@ export function toStations(feed) {
       if (k && price != null) prices[k] = price
     }
     stations.push({
-      id: stationId(p.Address, lat, lon), n: p.Name, b: !p.brand || p.brand === 'Aucun' ? null : p.brand,
-      a: p.Address, r: p.Region, lat: +lat.toFixed(5), lon: +lon.toFixed(5), p: prices,
+      id: stationId(p.Address, lat, lon),
+      n: p.Name,
+      b: !p.brand || p.brand === 'Aucun' ? null : p.brand,
+      a: p.Address,
+      r: p.Region,
+      lat: +lat.toFixed(5),
+      lon: +lon.toFixed(5),
+      p: prices,
     })
   }
   return { generatedAt: feed.metadata?.generated_at ?? null, stations, skipped }
@@ -59,8 +74,12 @@ export function diff(previous, stations, at) {
     const old = before.get(s.id)
     const t = {}
     for (const fuel of FUELS) {
-      const now = s.p[fuel] ?? null, was = old?.p?.[fuel] ?? null
-      if (now === was) { if (now != null && old?.t?.[fuel] != null) t[fuel] = old.t[fuel]; continue }
+      const now = s.p[fuel] ?? null,
+        was = old?.p?.[fuel] ?? null
+      if (now === was) {
+        if (now != null && old?.t?.[fuel] != null) t[fuel] = old.t[fuel]
+        continue
+      }
       changes.push({ id: s.id, fuel, price: now })
       if (now != null) t[fuel] = seconds
     }

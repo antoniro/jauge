@@ -13,7 +13,9 @@ not a line
 describe('reading a history file', () => {
   it('keeps the lines of one fuel, oldest first', () => {
     expect(parseHistory(csv, 'R')).toEqual([
-      { t: at('2026-11-26T20:25:00Z'), p: 149.9 }, { t: at('2026-11-27T11:05:00Z'), p: 152.9 }, { t: at('2026-11-27T16:00:00Z'), p: 151.4 },
+      { t: at('2026-11-26T20:25:00Z'), p: 149.9 },
+      { t: at('2026-11-27T11:05:00Z'), p: 152.9 },
+      { t: at('2026-11-27T16:00:00Z'), p: 151.4 },
     ])
   })
   it('reads an empty price as "no longer sold"', () => {
@@ -30,7 +32,11 @@ describe('which monthly files cover a period', () => {
   })
   it('spans months and years', () => {
     expect(monthsBetween(at('2026-12-20T00:00:00Z'), at('2027-01-19T00:00:00Z'))).toEqual(['2026-12', '2027-01'])
-    expect(monthsBetween(at('2027-01-30T12:00:00Z'), at('2027-03-01T12:00:00Z'))).toEqual(['2027-01', '2027-02', '2027-03'])
+    expect(monthsBetween(at('2027-01-30T12:00:00Z'), at('2027-03-01T12:00:00Z'))).toEqual([
+      '2027-01',
+      '2027-02',
+      '2027-03',
+    ])
   })
 })
 

@@ -1,33 +1,120 @@
 /* The app's surface, the focus ring, reduced motion, and small pieces used everywhere: rolling numbers, brand badges, the name, the source line, the toast. */
-body { background: var(--shell); font-family: var(--font-ui); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+body {
+  background: var(--shell);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
 
 .app {
-  position: relative; width: 100%; height: 100dvh; overflow: hidden; isolation: isolate;
-  background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 16px; line-height: 1.35;
-  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.35;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.app :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 @media (prefers-reduced-motion: reduce) {
-  .app *, .app *::before, .app *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .app *,
+  .app *::before,
+  .app *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* an icon that turns while the position is being found */
-.spinning { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.spinning {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 /* ---------- odometer: each digit is a strip of 0 to 9 that slides into place ---------- */
-.odometer { display: inline-flex; font-family: var(--font-num); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
-.odometer-digit, .odometer-symbol { display: block; height: 1em; line-height: 1em; overflow: hidden; }
-.odometer-strip { display: flex; flex-direction: column; will-change: transform; }
-.odometer-strip > span { display: block; height: 1em; text-align: center; }
+.odometer {
+  display: inline-flex;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.odometer-digit,
+.odometer-symbol {
+  display: block;
+  height: 1em;
+  line-height: 1em;
+  overflow: hidden;
+}
+.odometer-strip {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+.odometer-strip > span {
+  display: block;
+  height: 1em;
+  text-align: center;
+}
 
 /* ---------- brand badge ---------- */
-.brand-badge { flex: none; display: block; }
-.brand-badge-disc { fill: var(--surface); }
-.brand-badge-ring { fill: none; stroke: var(--line); stroke-width: 1; }
-:root[data-theme='dark'] .brand-badge-disc { fill: #F1F3F6; }
+.brand-badge {
+  flex: none;
+  display: block;
+}
+.brand-badge-disc {
+  fill: var(--surface);
+}
+.brand-badge-ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+:root[data-theme='dark'] .brand-badge-disc {
+  fill: #f1f3f6;
+}
 
 /* ---------- small shared pieces ---------- */
-.wordmark { display: inline-flex; align-items: center; gap: 6px; font: 800 22px/1 var(--font-num); letter-spacing: .01em; }
-.source-line { margin: 0; font-size: 11.5px; line-height: 1.3; color: var(--ink-3); text-align: center; text-wrap: balance; }
-.toast { position: absolute; z-index: 50; top: 116px; left: 20px; right: 20px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--pill); color: var(--on-pill); font-size: 14px; text-align: center; }
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 800 22px/1 var(--font-num);
+  letter-spacing: 0.01em;
+}
+.source-line {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--ink-3);
+  text-align: center;
+  text-wrap: balance;
+}
+.toast {
+  position: absolute;
+  z-index: 50;
+  top: 116px;
+  left: 20px;
+  right: 20px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--pill);
+  color: var(--on-pill);
+  font-size: 14px;
+  text-align: center;
+}

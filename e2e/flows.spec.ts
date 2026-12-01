@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { openAtBrossard, openWithPosition, prepare } from './support'
+import { openAtBrossard, openWithPosition, prepare } from './support.ts'
 
 const cards = (page: import('@playwright/test').Page) => page.locator('article')
 const frontCard = (page: import('@playwright/test').Page) => page.locator('article[data-on]')
-const openList = async (page: import('@playwright/test').Page, wide: boolean) => { if (!wide) await page.getByRole('button', { name: 'Liste', exact: true }).click() }
+const openList = async (page: import('@playwright/test').Page, wide: boolean) => {
+  if (!wide) await page.getByRole('button', { name: 'Liste', exact: true }).click()
+}
 
 test.describe('first open', () => {
   test('says what Jauge does and asks where to look', async ({ page }) => {
@@ -41,7 +43,9 @@ test.describe('a place chosen by hand', () => {
     await expect(cards(page)).toHaveCount(0)
     await openList(page, info.project.name === 'wide')
     const rows = page.getByRole('button', { name: /Partir de cette station/ })
-    const prices = (await rows.evaluateAll((els) => els.slice(0, 8).map((e) => e.getAttribute('aria-label')!))).map((l) => Number(l.match(/([\d,]+) cents/)![1].replace(',', '.')))
+    const prices = (await rows.evaluateAll((els) => els.slice(0, 8).map((e) => e.getAttribute('aria-label')!))).map(
+      (l) => Number(l.match(/([\d,]+) cents/)![1].replace(',', '.')),
+    )
     expect(prices).toEqual([...prices].sort((a, b) => a - b))
     await expect(page).toHaveScreenshot('overview-list.png')
   })
@@ -49,7 +53,10 @@ test.describe('a place chosen by hand', () => {
   test('the station tapped there becomes the reference and the starting point', async ({ page }, info) => {
     await openAtBrossard(page)
     await openList(page, info.project.name === 'wide')
-    await page.getByRole('button', { name: /Partir de cette station/ }).nth(3).click()
+    await page
+      .getByRole('button', { name: /Partir de cette station/ })
+      .nth(3)
+      .click()
     await expect(frontCard(page)).toContainText('Ta référence')
     await expect(frontCard(page).getByLabel('0,00 $')).toBeVisible()
     await expect(page).toHaveScreenshot('starting-point.png')
@@ -99,7 +106,9 @@ test.describe('with a position', () => {
 
   test('a card unfolds in place to show why, and folds back', async ({ page }) => {
     await openWithPosition(page)
-    await frontCard(page).getByRole('button', { name: /Voir les détails/ }).click()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
     const card = frontCard(page)
     await expect(card.getByLabel('D’où vient ce montant')).toContainText('Prix')
     await expect(card.getByLabel('D’où vient ce montant')).toContainText('Détour')
@@ -126,7 +135,9 @@ test.describe('with a position', () => {
     await openWithPosition(page)
     await openList(page, info.project.name === 'wide')
     await page.getByRole('button', { name: /^4\. / }).click()
-    await frontCard(page).getByRole('button', { name: /Voir les détails/ }).click()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
     await frontCard(page).getByRole('button', { name: 'Ma référence' }).click()
     await expect(frontCard(page)).toContainText('Ta référence')
     await expect(frontCard(page).getByLabel('0,00 $')).toBeVisible()
@@ -135,11 +146,16 @@ test.describe('with a position', () => {
   test('the price report sheet names the station and its price', async ({ page }) => {
     await openWithPosition(page)
     const name = await frontCard(page).getByRole('heading').innerText()
-    await frontCard(page).getByRole('button', { name: /Voir les détails/ }).click()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
     await frontCard(page).getByRole('button', { name: 'Prix inexact ?' }).click()
     const sheet = page.getByRole('dialog', { name: 'Signaler un prix inexact' })
     await expect(sheet).toContainText(name)
-    await expect(sheet.getByRole('link', { name: 'Signaler à la Régie' })).toHaveAttribute('href', /regieessencequebec\.ca/)
+    await expect(sheet.getByRole('link', { name: 'Signaler à la Régie' })).toHaveAttribute(
+      'href',
+      /regieessencequebec\.ca/,
+    )
   })
 })
 
@@ -159,7 +175,9 @@ test.describe('settings', () => {
     await page.reload()
     await expect(page.getByLabel('55 litres')).toBeVisible()
     await page.getByRole('button', { name: 'Réglages' }).click()
-    await expect(page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'VUS ou camion' })).toBeChecked()
+    await expect(
+      page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'VUS ou camion' }),
+    ).toBeChecked()
   })
 
   test('each car drawing stands for a range of consumption', async ({ page }) => {
@@ -179,7 +197,9 @@ test.describe('how it looks', () => {
   test('the place search', async ({ page }) => {
     await openAtBrossard(page)
     await page.getByRole('button', { name: /Changer d’endroit/ }).click()
-    await expect(page.getByRole('dialog', { name: 'Choisir un endroit' }).getByRole('button', { name: 'Ma position' })).toBeVisible()
+    await expect(
+      page.getByRole('dialog', { name: 'Choisir un endroit' }).getByRole('button', { name: 'Ma position' }),
+    ).toBeVisible()
     await expect(page).toHaveScreenshot('place-search.png')
   })
 
@@ -193,7 +213,9 @@ test.describe('how it looks', () => {
 
   test('the report sheet', async ({ page }) => {
     await openWithPosition(page)
-    await frontCard(page).getByRole('button', { name: /Voir les détails/ }).click()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
     await frontCard(page).getByRole('button', { name: 'Prix inexact ?' }).click()
     await expect(page.getByRole('dialog', { name: 'Signaler un prix inexact' })).toBeVisible()
     await expect(page).toHaveScreenshot('report.png')
@@ -216,7 +238,9 @@ test.describe('how it looks', () => {
     })
     test('an unfolded card', async ({ page }) => {
       await openWithPosition(page)
-      await frontCard(page).getByRole('button', { name: /Voir les détails/ }).click()
+      await frontCard(page)
+        .getByRole('button', { name: /Voir les détails/ })
+        .click()
       await expect(frontCard(page).getByRole('img', { name: /Prix des 7 derniers jours/ })).toBeVisible()
       await expect(page).toHaveScreenshot('dark-unfolded.png')
     })

@@ -9,7 +9,10 @@ export const fmtKm = (k: number) => (k < 10 ? fr(1).format(k) : fr(0).format(k))
 export const FUEL_LABEL: Record<Fuel, string> = { R: 'Régulier', S: 'Super', D: 'Diesel' }
 
 /** Street and town from "230 av. Murdoch, Rouyn-Noranda" */
-export function shortAddress(a: string) { const [street, city] = a.split(','); return { street: street?.trim() ?? a, city: city?.trim() ?? '' } }
+export function shortAddress(a: string) {
+  const [street, city] = a.split(',')
+  return { street: street?.trim() ?? a, city: city?.trim() ?? '' }
+}
 
 export const signedMoney = (d: number) => {
   const r = Math.round(d * 100) / 100
@@ -18,20 +21,37 @@ export const signedMoney = (d: number) => {
 export const stationName = (s: Station) => s.b ?? s.n
 export const stationWhere = (s: Station) => {
   const { street, city } = shortAddress(s.a)
-  const c = city && city === city.toUpperCase() ? city.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase()) : city
+  const c =
+    city && city === city.toUpperCase() ? city.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase()) : city
   return c ? `${street}, ${c}` : street
 }
 export const cityName = (s: Station) => {
   const { city } = shortAddress(s.a)
-  return city && city === city.toUpperCase() ? city.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase()) : city
+  return city && city === city.toUpperCase()
+    ? city.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase())
+    : city
 }
-export interface Place { name: string; lat: number; lon: number; n: number }
+export interface Place {
+  name: string
+  lat: number
+  lon: number
+  n: number
+}
 /** Every town that has a station, biggest first, placed on its middle station. Stands in for a real place search. */
 export function placeIndex(stations: Station[]): Place[] {
   const by = new Map<string, Station[]>()
-  for (const s of stations) { if (s.lat < 40) continue; const c = cityName(s); if (!c) continue; const g = by.get(c); if (g) g.push(s); else by.set(c, [s]) }
+  for (const s of stations) {
+    if (s.lat < 40) continue
+    const c = cityName(s)
+    if (!c) continue
+    const g = by.get(c)
+    if (g) g.push(s)
+    else by.set(c, [s])
+  }
   const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]
-  return [...by].map(([name, g]) => ({ name, n: g.length, lat: mid(g.map((s) => s.lat)), lon: mid(g.map((s) => s.lon)) })).sort((a, b) => b.n - a.n)
+  return [...by]
+    .map(([name, g]) => ({ name, n: g.length, lat: mid(g.map((s) => s.lat)), lon: mid(g.map((s) => s.lon)) }))
+    .sort((a, b) => b.n - a.n)
 }
 export const goUrl = (s: Station) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`
 

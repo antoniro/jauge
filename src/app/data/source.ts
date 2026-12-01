@@ -7,13 +7,19 @@ import type { Fuel, Snapshot } from '../domain/ranking'
 
 const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data'
 
-export interface Meta { generatedAt: string; since: string; stations: number }
+export interface Meta {
+  generatedAt: string
+  since: string
+  stations: number
+}
 
 async function get(path: string): Promise<Response | null> {
   try {
     const res = await fetch(`${DATA}/${path}`)
     return res.ok ? res : null
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 /** Current prices. Falls back to the snapshot shipped with the site when GitHub cannot be reached, so the app still opens. */

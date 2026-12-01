@@ -5,7 +5,10 @@ import { diff, historyFile, historyLine, looksBroken, parsePrice, stamp, station
 const feature = (over = {}) => ({
   geometry: { coordinates: [-73.49946, 45.53646] },
   properties: {
-    Name: 'Super gaz ltée #808', brand: 'Super Gaz', Address: '700 ch. de Chambly, Longueuil', Region: 'Montérégie',
+    Name: 'Super gaz ltée #808',
+    brand: 'Super Gaz',
+    Address: '700 ch. de Chambly, Longueuil',
+    Region: 'Montérégie',
     Prices: [
       { GasType: 'Régulier', Price: '139.9¢', IsAvailable: true },
       { GasType: 'Super', Price: '164.9¢', IsAvailable: true },
@@ -23,12 +26,21 @@ test('a price is read the way the feed writes it', () => {
 })
 
 test('the feed becomes a compact station list', () => {
-  const { stations, skipped, generatedAt } = toStations({ metadata: { generated_at: '2026-11-26T20:20:00.41Z' }, features: [feature()] })
+  const { stations, skipped, generatedAt } = toStations({
+    metadata: { generated_at: '2026-11-26T20:20:00.41Z' },
+    features: [feature()],
+  })
   assert.equal(generatedAt, '2026-11-26T20:20:00.41Z')
   assert.equal(skipped.length, 0)
   assert.deepEqual(stations[0], {
-    id: stationId('700 ch. de Chambly, Longueuil', 45.53646, -73.49946), n: 'Super gaz ltée #808', b: 'Super Gaz',
-    a: '700 ch. de Chambly, Longueuil', r: 'Montérégie', lat: 45.53646, lon: -73.49946, p: { R: 139.9, S: 164.9 },
+    id: stationId('700 ch. de Chambly, Longueuil', 45.53646, -73.49946),
+    n: 'Super gaz ltée #808',
+    b: 'Super Gaz',
+    a: '700 ch. de Chambly, Longueuil',
+    r: 'Montérégie',
+    lat: 45.53646,
+    lon: -73.49946,
+    p: { R: 139.9, S: 164.9 },
   })
 })
 
@@ -42,13 +54,17 @@ test('a station that cannot be placed is set aside, not kept at 0, 0', () => {
   assert.equal(skipped[0].reason, 'no usable position')
 })
 
-const at = '2026-11-26T20:20:00.41Z', later = '2026-11-26T21:05:00Z'
+const at = '2026-11-26T20:20:00.41Z',
+  later = '2026-11-26T21:05:00Z'
 const seconds = (iso) => Math.floor(new Date(iso).getTime() / 1000)
 const station = (p, t) => ({ id: 'abc', p, ...(t ? { t } : {}) })
 
 test('a station seen for the first time gets a starting line per fuel', () => {
   const { changes, stations } = diff([], [station({ R: 139.9, S: 164.9 })], at)
-  assert.deepEqual(changes, [{ id: 'abc', fuel: 'R', price: 139.9 }, { id: 'abc', fuel: 'S', price: 164.9 }])
+  assert.deepEqual(changes, [
+    { id: 'abc', fuel: 'R', price: 139.9 },
+    { id: 'abc', fuel: 'S', price: 164.9 },
+  ])
   assert.deepEqual(stations[0].t, { R: seconds(at), S: seconds(at) })
 })
 

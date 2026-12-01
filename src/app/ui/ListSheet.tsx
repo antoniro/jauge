@@ -32,32 +32,74 @@ export function ListSheet({ show, y, height, closedY, open, setOpen, relief, cou
   const scroller = useRef<HTMLDivElement>(null)
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
-    if (first.current) { first.current = false; y.set(closedY); return }
-    const a = animate(y, open ? 0 : closedY, spring); return () => a.stop()
+    if (first.current) {
+      first.current = false
+      y.set(closedY)
+      return
+    }
+    const a = animate(y, open ? 0 : closedY, spring)
+    return () => a.stop()
   }, [open, closedY]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!open) scroller.current?.scrollTo({ top: 0 }) }, [open])
+  useEffect(() => {
+    if (!open) scroller.current?.scrollTo({ top: 0 })
+  }, [open])
   if (!show) return null
   return (
-    <motion.section className="list-sheet" data-open={open || undefined} aria-label="Liste des stations"
+    <motion.section
+      className="list-sheet"
+      data-open={open || undefined}
+      aria-label="Liste des stations"
       style={{ y, height, ['--relief' as string]: `url(${relief})` }}
-      drag="y" dragControls={controls} dragListener={false}
-      dragConstraints={{ top: 0, bottom: closedY }} dragElastic={0.06} dragMomentum={false}
+      drag="y"
+      dragControls={controls}
+      dragListener={false}
+      dragConstraints={{ top: 0, bottom: closedY }}
+      dragElastic={0.06}
+      dragMomentum={false}
       onDragEnd={(_, info) => {
         const goOpen = info.velocity.y < -300 ? true : info.velocity.y > 300 ? false : y.get() < closedY / 2
-        if (goOpen === open) animate(y, goOpen ? 0 : closedY, spring); else setOpen(goOpen)
-      }}>
-      <div className="list-head" data-scrolled={(open && scrolled) || undefined} onPointerDown={(e) => controls.start(e)}>
+        if (goOpen === open) animate(y, goOpen ? 0 : closedY, spring)
+        else setOpen(goOpen)
+      }}
+    >
+      <div
+        className="list-head"
+        data-scrolled={(open && scrolled) || undefined}
+        onPointerDown={(e) => controls.start(e)}
+      >
         <span className="grab-handle" aria-hidden />
         <div className="list-head-row">
-          <div className="list-count"><p>{count}</p><p className="list-source">{SRC}</p></div>
+          <div className="list-count">
+            <p>{count}</p>
+            <p className="list-source">{SRC}</p>
+          </div>
           <button className="list-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-            {open ? <><IconMap />Carte</> : <><IconList />Liste</>}
+            {open ? (
+              <>
+                <IconMap />
+                Carte
+              </>
+            ) : (
+              <>
+                <IconList />
+                Liste
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      <motion.div className="list-scroll" ref={scroller} layoutScroll style={{ overflowY: open ? 'auto' : 'hidden' }} inert={!open}
-        onScroll={(e) => { const s = e.currentTarget.scrollTop > 8; if (s !== scrolled) setScrolled(s) }}>
+      <motion.div
+        className="list-scroll"
+        ref={scroller}
+        layoutScroll
+        style={{ overflowY: open ? 'auto' : 'hidden' }}
+        inert={!open}
+        onScroll={(e) => {
+          const s = e.currentTarget.scrollTop > 8
+          if (s !== scrolled) setScrolled(s)
+        }}
+      >
         {children}
       </motion.div>
     </motion.section>

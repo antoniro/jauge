@@ -16,14 +16,31 @@ export function PlaceChip({ label, locating, onClick }: { label: string; locatin
 }
 
 export function SettingsButton({ onClick }: { onClick: () => void }) {
-  return <button className="settings-button" onClick={onClick} aria-label="Réglages"><IconGear /></button>
+  return (
+    <button className="settings-button" onClick={onClick} aria-label="Réglages">
+      <IconGear />
+    </button>
+  )
 }
 
 /** Phone: where and settings on the left, fuel and litres on the right. */
-export function TopControls({ j, label, onPlace, onSettings }: { j: Jauge; label: string; onPlace: () => void; onSettings: () => void }) {
+export function TopControls({
+  j,
+  label,
+  onPlace,
+  onSettings,
+}: {
+  j: Jauge
+  label: string
+  onPlace: () => void
+  onSettings: () => void
+}) {
   return (
     <header className="top-controls">
-      <div className="place-controls"><PlaceChip label={label} locating={j.locating} onClick={onPlace} /><SettingsButton onClick={onSettings} /></div>
+      <div className="place-controls">
+        <PlaceChip label={label} locating={j.locating} onClick={onPlace} />
+        <SettingsButton onClick={onSettings} />
+      </div>
       <div className="fill-controls">
         <FuelSwitch j={j} id="top" />
         <LitresStepper value={j.fillL} onChange={j.setFillL} />

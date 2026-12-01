@@ -2,7 +2,10 @@
 import type { Fuel } from './ranking'
 
 /** A price change: from `t` (milliseconds) on, the price is `p`. `null` means the station stopped selling the fuel. */
-export interface Change { t: number; p: number | null }
+export interface Change {
+  t: number
+  p: number | null
+}
 
 /** Reads one monthly history file and keeps the lines of one fuel, oldest first. Lines that make no sense are dropped. */
 export function parseHistory(csv: string, fuel: Fuel): Change[] {
@@ -23,15 +26,22 @@ export function parseHistory(csv: string, fuel: Fuel): Change[] {
 export function monthsBetween(from: number, to: number): string[] {
   const out: string[] = []
   const d = new Date(from)
-  d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0)
-  while (d.getTime() <= to) { out.push(d.toISOString().slice(0, 7)); d.setUTCMonth(d.getUTCMonth() + 1) }
+  d.setUTCDate(1)
+  d.setUTCHours(0, 0, 0, 0)
+  while (d.getTime() <= to) {
+    out.push(d.toISOString().slice(0, 7))
+    d.setUTCMonth(d.getUTCMonth() + 1)
+  }
   return out
 }
 
 /** The price in force at a moment, or null if we know nothing that early (or the fuel was not sold). */
 export function priceAt(changes: Change[], t: number): number | null {
   let p: number | null = null
-  for (const c of changes) { if (c.t <= t) p = c.p; else break }
+  for (const c of changes) {
+    if (c.t <= t) p = c.p
+    else break
+  }
   return p
 }
 
@@ -42,6 +52,6 @@ export function priceAt(changes: Change[], t: number): number | null {
 export function period(changes: Change[], from: number, to: number) {
   const start = priceAt(changes, from)
   const inside = changes.filter((c) => c.t > from && c.t <= to)
-  const known = start != null ? from : inside.find((c) => c.p != null)?.t ?? null
+  const known = start != null ? from : (inside.find((c) => c.p != null)?.t ?? null)
   return { start, inside, known }
 }
