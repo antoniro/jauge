@@ -164,7 +164,7 @@ Shown once. The name, three lines saying what Jauge does, two buttons ("Autour d
 - No instruction text anywhere.
 - An action keeps one name everywhere: "Y aller", "Ma référence", "Meilleur plein", "Prix inexact ?".
 - The source line is "Prix déclarés par les stations à la Régie de l'énergie" (shortened to "…à la Régie" where space is tight).
-- Prices are normally at most half an hour old. When they could not be refreshed for more than an hour, the source line says when they date from instead, in full ink: "Prix du 22 nov. à 14 h, déclarés à la Régie". Old prices never pass for current ones.
+- Prices are normally at most half an hour old. When they could not be refreshed for more than an hour, the source line says so instead, in full ink: "Prix de la Régie pas à jour depuis le 22 nov. à 14 h" (on a phone, where the line is short, "Prix pas à jour depuis le 22 nov. à 14 h"). Old prices never pass for current ones.
 
 ## Not designed yet
 

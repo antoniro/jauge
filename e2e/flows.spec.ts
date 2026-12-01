@@ -262,14 +262,14 @@ test.describe('settings', () => {
 })
 
 test.describe('prices that could not be refreshed', () => {
-  test('say when they date from, instead of passing for current ones', async ({ page }) => {
+  test('say since when they are out of date, instead of passing for current ones', async ({ page }) => {
     await openWithPosition(page)
     await expect(page.getByText(/Prix déclarés par les stations à la Régie/).first()).toBeVisible()
     await page.route(`${DATA}stations.json`, (r) =>
       r.fulfill({ contentType: 'application/json', body: stationsAsOf('2026-11-22T19:10:00Z') }),
     )
     await page.reload()
-    await expect(page.getByText(/Prix du 22 nov\. à 14 h, déclarés à la Régie/).first()).toBeVisible()
+    await expect(page.getByText(/pas à jour depuis le 22 nov\. à 14 h/).first()).toBeVisible()
     await expect(page).toHaveScreenshot('stale-prices.png')
   })
 })

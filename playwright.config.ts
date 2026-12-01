@@ -10,7 +10,8 @@ export default defineConfig({
   // pictures of each screen, compared with the last accepted ones. They depend on the machine's fonts,
   // so they are not kept in the repository: `npm run e2e:accept` takes new ones.
   snapshotPathTemplate: 'e2e/__shots__/{projectName}/{arg}{ext}',
-  expect: { toHaveScreenshot: { animations: 'disabled', maxDiffPixelRatio: 0.001 } },
+  // a few dozen pixels move from run to run (a map sign lands half a pixel off); a changed word moves hundreds
+  expect: { toHaveScreenshot: { animations: 'disabled', maxDiffPixels: 100 } },
   use: {
     baseURL: `http://localhost:${PORT}`,
     channel: 'chrome',
