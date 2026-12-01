@@ -13,6 +13,8 @@ colors:
   cone: "#FF5B1F"
   sur-cone: "#000000"
   cone-encre: "#C83C00"
+  panneau: "#FFC629"
+  sur-panneau: "#000000"
   carte-terre: "#E9EBEF"
   carte-eau: "#C9D4E2"
   carte-route: "#FFFFFF"
@@ -171,6 +173,10 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 - **Cône** (`cone`): the only accent. It marks the best fill-up (its map sign, its card label, its price, its bar in the list), the main action ("Y aller" on the best card, "Autour de moi"), the needle of the icon, and the "now" dot of the price chart. Text on it is black (`sur-cone`).
 - **Cône encre** (`cone-encre`, `nuit-cone-encre` in dark): the same orange darkened or lightened so small orange marks stay readable on the surface. Used for small icons such as the place pin.
 
+### Signal
+
+- **Jaune panneau** (`panneau`, black on it): the yellow of a road warning sign. It appears in one place, the small warning triangle beside a message that something is not as it should be (prices out of date). It is never decoration, never a background, and never says anything about a price.
+
 ### Neutral
 
 - **Béton** (`beton` / `nuit-beton`): the page behind everything, and the welcome screen.
@@ -184,7 +190,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 
 ### Named Rules
 
-**The One Cone Rule.** Orange means "the best one" or "the main thing to do here". If a screen shows orange in a third meaning, remove it.
+**The One Cone Rule.** Orange means "the best one" or "the main thing to do here". If a screen shows orange in a third meaning, remove it. The only other colour is the yellow of the warning triangle, which is a sign, not an accent.
 
 **The No Traffic-Light Rule.** Prices are never coloured from green to red. Cheap and expensive are shown by rank, by the savings amount and by the length of a bar.
 
@@ -325,7 +331,7 @@ On a phone, a sheet rises from the bottom over a 42% black scrim, with a grab ha
 
 ### Icons
 
-Drawn as 1.7 px rounded strokes on a 16 or 18 px grid, in the text colour. No emoji, no typed symbols standing in for icons.
+Drawn by hand for this app (`src/app/ui/icons.tsx`), as 1.7 px rounded strokes on a 16 or 18 px grid, in the text colour. No emoji, no typed symbols standing in for icons. The one exception to the text colour is the warning triangle: filled Jaune panneau with a black mark, like the road sign.
 
 The app icon is an upright fuel gauge: F on top, E at the bottom, an orange needle, a small pump (`public/icon.svg`). Beside the name it is reduced to the arc and the needle.
 

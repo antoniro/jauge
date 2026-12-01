@@ -106,10 +106,11 @@ export const IconList = () => (
     <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />
   </svg>
 )
+/** A road warning sign: the one icon with a colour of its own (DESIGN.md, Jaune panneau). */
 export const IconWarning = () => (
-  <svg {...is}>
-    <path d="M8 2.4 14.4 13.4H1.6Z" />
-    <path d="M8 6.6v3.2M8 11.6v.1" />
+  <svg width={16} height={16} viewBox="0 0 16 16" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M8 2.2 14.6 13.6H1.4Z" fill="var(--warning)" stroke="var(--warning-edge)" strokeWidth={1.2} />
+    <path d="M8 6.5v3.2M8 11.7v.1" fill="none" stroke="var(--on-warning)" strokeWidth={1.6} />
   </svg>
 )
 export const IconCheckSmall = () => (

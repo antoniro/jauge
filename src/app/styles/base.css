@@ -112,10 +112,8 @@ body {
   font-weight: 600;
 }
 [data-out-of-date] svg {
-  width: 14px;
-  height: 14px;
   margin-right: 5px;
-  vertical-align: -2.5px;
+  vertical-align: -3px;
 }
 .toast {
   position: absolute;

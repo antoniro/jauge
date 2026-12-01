@@ -6,6 +6,9 @@
   /* "Cône": the one accent colour, for the best fill-up and the main action */
   --accent: #ff5b1f;
   --on-accent: #000;
+  /* "Jaune panneau": the yellow of a road warning sign, only for a warning */
+  --warning: #ffc629;
+  --on-warning: #000;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -25,6 +28,8 @@
   --shadow-2: 0 2px 2px rgba(20, 23, 28, 0.05), 0 22px 44px -18px rgba(20, 23, 28, 0.38);
   --shell: #cdd0d6;
   --accent-ink: #c83c00;
+  /* on a light surface the yellow sign needs its dark edge, like the real ones */
+  --warning-edge: #14171c;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -44,4 +49,5 @@
   --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 26px 50px -18px rgba(0, 0, 0, 0.9);
   --shell: #000000;
   --accent-ink: #ff7c4a;
+  --warning-edge: #ffc629;
 }
