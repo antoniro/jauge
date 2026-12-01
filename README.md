@@ -38,10 +38,29 @@ You need Node 22 or newer.
 ```sh
 npm install
 npm run dev     # the app, at http://localhost:5173/
-npm test        # the ranking rules, the history reader and the price collector
+npm test        # the rules (ranking, what the screen shows, history) and the price collector
 npm run e2e     # the main flows in a real browser, on fixed data (uses the Chrome installed on your machine)
+npm run lint    # oxlint; `npm run format` formats with Prettier
 npm run build   # type-check and build
 ```
+
+## How the code is organised
+
+```
+src/app/
+  domain/    the rules, with no browser and no React: ranking by real savings, where the person is
+             looking and what the screen shows there, price history, area prices
+  state/     what the screen remembers: settings, which card is in front, what is open
+  data/      where prices, history and the device's position come from
+  ui/        the components; ui/map/ is the only place that talks to MapLibre
+  styles/    one stylesheet per part of the screen; tokens.css holds the colours and fonts
+scripts/
+  collect/   the job that fetches the Régie's prices and records each change (run by GitHub)
+  relief/    paints the background relief images
+e2e/         browser tests of the main flows, on fixed data
+```
+
+A rule lives in `domain/` or `state/screen.ts` and has a test beside it; components only show what those modules worked out. The words used in the code are those of [`GLOSSARY.md`](GLOSSARY.md).
 
 ## Built with
 

@@ -4,6 +4,8 @@ When someone looks at another town, the first mockup placed them on a station in
 
 The cost is one more tap before savings appear when looking at another place. In exchange the app never shows a saving it cannot justify.
 
+It follows that in a place the reference station and the starting point are one and the same: picking another reference there moves the starting point with it. Keeping them apart would bring back distances measured from a spot nobody is standing on.
+
 ## Considered options
 
 - Use the centre of the town as a stand-in position: rejected, it invents a position.

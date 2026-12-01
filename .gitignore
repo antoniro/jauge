@@ -29,6 +29,7 @@ dist-ssr
 src/prototype/
 src/fable-main.tsx
 fable.html
+vite.mockups.config.ts
 
 # browser tests: the build they run on, their reports, and the reference pictures (they depend on the machine's fonts)
 dist-e2e

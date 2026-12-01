@@ -63,7 +63,9 @@ Jauge never pretends to know where the person is.
 - the list sorted by posted price, one line per station;
 - no cards.
 
-Tapping a station there makes it the **starting point**: it becomes the reference, and distances and savings are calculated from it as if the person were standing there. The cards appear. The × on "Ta référence" returns to the overview. Tapping another station without a card moves the starting point to it.
+Tapping a station there makes it the **starting point**: it becomes the reference, and distances and savings are calculated from it as if the person were standing there. The cards appear. The × on "Ta référence" returns to the overview.
+
+In a place, the reference and the starting point are always the same station. Tapping another station without a card moves both to it, and so does "Ma référence" in an unfolded card. If the person switches to a fuel the starting point does not sell, the screen returns to the overview for that fuel; switching back brings the starting point back.
 
 ![After choosing a starting point](img/anchored.webp)
 
@@ -93,6 +95,8 @@ The cards are the twelve best-ranked stations, best first, plus the reference if
 
 - Swiping the row, tapping a neighbour, tapping a sign on the map and tapping a list row all select a station. The map follows.
 - Tapping the name row of the selected card unfolds it in place. Tapping it again, pressing Escape, or (on a phone) tapping outside folds it.
+- Going to another station while a card is unfolded keeps the new card unfolded.
+- Escape closes one thing at a time: an open sheet first, then the unfolded card, then the open list.
 - Every card is the same height when folded: name, amounts, one comparison row, "Y aller".
 - A selected card that is not the best shows an orange "Meilleur plein" shortcut. The best station's page dot is orange.
 - "Y aller" opens directions in the person's maps app. The first time, it asks which one (Google Maps, Waze, Apple Plans); the answer can be changed in settings.
@@ -127,9 +131,9 @@ Changing fuel or litres updates every amount in place; numbers roll.
 
 - **Ta voiture**: three drawings, each a range of consumption (up to 7, 7.5 to 9.5, 10 and more, in L/100 km), plus a stepper for the exact number in steps of 0.5. The highlighted drawing follows the number.
 - **Rayon de recherche**: Auto, 5, 10, 25, 50 km.
-- **Itinéraire**: which maps app "Y aller" opens.
-- **Langue**: Français, English.
+- **Itinéraire**: which maps app "Y aller" opens (Google Maps, Waze, Apple Plans).
 - **Thème**: Auto (follows the device), Clair, Sombre.
+- **Langue** (Français, English) is drawn in the picture above but not offered yet: it arrives with the English wording.
 
 ## Reporting a wrong price
 
@@ -160,6 +164,7 @@ Shown once. The name, three lines saying what Jauge does, two buttons ("Autour d
 - No instruction text anywhere.
 - An action keeps one name everywhere: "Y aller", "Ma référence", "Meilleur plein", "Prix inexact ?".
 - The source line is "Prix déclarés par les stations à la Régie de l'énergie" (shortened to "…à la Régie" where space is tight).
+- Prices are normally at most half an hour old. When they could not be refreshed for more than an hour, the source line says when they date from instead, in full ink: "Prix du 22 nov. à 14 h, déclarés à la Régie". Old prices never pass for current ones.
 
 ## Not designed yet
 
@@ -179,8 +184,8 @@ The app started from the mockups and is replacing their stand-ins one by one. St
 | A station belongs to the nearest place name shown on the map | Official neighbourhood, town and region boundaries |
 | Place search only knows towns that have a station | A real place search (addresses, towns, postal codes) |
 | Brand badges are coloured placeholders | Real logos for the ten largest banners |
-| Route app, language and theme in settings do nothing; the theme follows the device | They work |
+| The app is in French only, with no language setting | English, following the device, with a switch in settings |
 | "Y aller" opens Google Maps directly | Asks once which app |
-| If our data cannot be reached, the app shows the snapshot shipped with the site | Falls back to the Régie's own feed when our data is more than an hour old |
+| If our data cannot be reached, the app shows the copy shipped with the site and says when its prices date from | Falls back to the Régie's own feed |
 
-Already replaced: prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, and the wide layout switches on by itself.
+Already replaced: prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, the wide layout switches on by itself, and the route app and theme settings do what they say.
