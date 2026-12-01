@@ -200,7 +200,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 ### Hierarchy
 
 - **Display** (`display`, `display-thin`): the welcome screen only. Three stacked lines, thin, heavy, thin: "Le plein / moins cher, / détour compris."
-- **Amount** (`amount`): the savings on a card. 28 px when the amount has more than five characters.
+- **Amount** (`amount`): the answer on a card, usually the savings. 34 px, or 28 px when it has more than five characters or is words ("Rien de mieux"). On a wide screen the docked card is read from further away: 40 px and 34 px.
 - **Price** (`price`): a price inside a sign or pill, always followed by a small "¢/L". 15 px on map signs, 20 to 21 px in pills.
 - **Title** (`title`): a station's name.
 - **Body** (`body`): buttons and inputs.
@@ -227,7 +227,7 @@ The working scale is 12, 14, 16, 20, 28 px. Sizes between two steps exist only f
 
 The map keeps the selected station and the starting point clear of these layers.
 
-**Wide screens.** A 420 px panel on the left holds the name, the same controls, and the full list, with the source line pinned at its bottom. The map takes the rest. The selected station's card is docked at the bottom left of the map, 360 px wide. Place search and settings open as a second panel beside the list. Nothing dims the map.
+**Wide screens.** A 420 px panel on the left holds the name, the same controls, and the full list, with the source line pinned at its bottom. The map takes the rest. The selected station's card is docked at the bottom left of the map, 400 px wide, with its answer set larger (see Typography). Place search and settings open as a second panel beside the list. Nothing dims the map.
 
 ![Wide screen](docs/design/img/wide.webp)
 
@@ -279,7 +279,8 @@ Brand badges are round. Until real logos are added, each banner has a placeholde
 
 ![A card unfolded](docs/design/img/unfolded.webp)
 
-- **Folded**, top to bottom: brand badge, name and address with a round chevron; the savings amount beside the price pill; one comparison row; the "Y aller" button with the distance inside it.
+- **Folded**, top to bottom: brand badge, name and address with a round chevron; the answer in large type beside the price pill; one comparison row; the "Y aller" button with the distance inside it.
+- **The answer** is what the person came for, so it is never pale. A gain is in Asphalte ("+2,58 $ d'économie"), a loss one step quieter in Gravier ("1,61 $ plus cher"). The reference saves nothing against itself, so its card answers the question it raises instead: "Rien de mieux autour", or what the best fill-up would save ("+4,64 $ ailleurs"). A zero is never shown as the answer.
 - **Label** on the top edge, left: "Le meilleur plein" (Cône) or "Ta référence" (outlined, with a small × when the person chose it).
 - **Way back**, top edge, right: an orange "Meilleur plein" pill on any selected card that is not the best.
 - **Unfolded**: the card grows upward in place. Under the comparison row appear where the savings come from (price difference, detour), the other two fuels, the price chart, then "Ma référence" and "Prix inexact ?". "Y aller" stays at the bottom. The chevron turns.

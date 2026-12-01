@@ -5,7 +5,7 @@
 import type { Place } from './places'
 import { around } from './places'
 import type { Ranked, Ranking } from './ranking'
-import { betterOption, rank } from './ranking'
+import { rank } from './ranking'
 import type { Fuel, Point, Station } from './station'
 
 export type Looking =
@@ -34,8 +34,6 @@ export interface RankingShown extends Ranking {
   referencePicked: boolean
   /** the best fill-up: the first of the list */
   best: Ranked
-  /** on a picked reference: the best fill-up, when it is worth mentioning */
-  better: Ranked | null
   /** the stations that get a card, in the order of the cards */
   cards: Ranked[]
 }
@@ -86,7 +84,6 @@ export function show(stations: Station[], looking: Looking, choices: Choices): S
     ...ranking,
     referencePicked,
     best: ranking.list[0],
-    better: referencePicked ? betterOption(ranking) : null,
     cards: cardsOf(ranking, referencePicked),
   }
 }

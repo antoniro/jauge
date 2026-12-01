@@ -213,6 +213,8 @@
   justify-content: space-between;
   gap: 12px;
   margin-top: 12px;
+  /* as tall as an amount with its words, so a card whose answer is words alone is not shorter */
+  min-height: 36px;
 }
 .card-savings {
   display: flex;
@@ -222,15 +224,26 @@
 }
 .card-savings b {
   display: block;
-  font: 800 34px/1 var(--font-num);
+  /* one line height whatever the size, so every folded card is as tall as the next */
+  font: 800 34px/34px var(--font-num);
   letter-spacing: -0.005em;
   white-space: nowrap;
 }
+/* a station that would cost more: still the answer about it, one step quieter than a gain */
 .card-savings[data-neg] b {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .card-savings[data-long] b {
   font-size: 28px;
+}
+/* on the reference with nothing better around, the answer is words, as loud as an amount */
+.card-savings[data-verdict] b {
+  font-size: 28px;
+  letter-spacing: 0;
+}
+/* a phone's card has no room for the word after it */
+.card-rail .card-savings[data-verdict] p {
+  display: none;
 }
 .card-savings p {
   margin: 0;

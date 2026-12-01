@@ -49,16 +49,11 @@ describe('with a position', () => {
     expect(shown.cards[1]).toBe(shown.reference)
   })
 
-  it('puts a reference the person picked in front, and tells them of a better option', () => {
+  it('puts a reference the person picked in front', () => {
     const shown = ranking(atPosition('dear'))
     expect(shown.referencePicked).toBe(true)
     expect(ids(shown)).toEqual(['dear', 'cheap', 'near'])
     expect(shown.cards[0]).toBe(shown.reference)
-    expect(shown.better?.station).toBe(cheap)
-  })
-
-  it('mentions no better option on the default reference', () => {
-    expect(ranking(atPosition()).better).toBeNull()
   })
 
   it('goes back to the closest station when the picked reference does not sell the fuel', () => {

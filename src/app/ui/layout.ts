@@ -47,7 +47,7 @@ export const WIDE = {
   topStrip: 70,
   /** between the panel and what sits beside it on the map */
   gap: 24,
-  cardWidth: 360,
+  cardWidth: 400,
   /** under the docked card */
   dockBottom: 28,
   /** a sheet opens as a second panel beside the list */

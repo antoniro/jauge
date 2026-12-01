@@ -58,7 +58,7 @@ test.describe('a place chosen by hand', () => {
       .nth(3)
       .click()
     await expect(frontCard(page)).toContainText('Ta référence')
-    await expect(frontCard(page).getByLabel('0,00 $')).toBeVisible()
+    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|ailleurs/)
     await expect(page).toHaveScreenshot('starting-point.png')
     // releasing it goes back to the overview
     await page.getByRole('button', { name: /Ne plus prendre cette station comme référence/ }).click()
@@ -188,7 +188,7 @@ test.describe('with a position', () => {
       .click()
     await frontCard(page).getByRole('button', { name: 'Ma référence' }).click()
     await expect(frontCard(page)).toContainText('Ta référence')
-    await expect(frontCard(page).getByLabel('0,00 $')).toBeVisible()
+    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|ailleurs/)
   })
 
   test('the price report sheet names the station and its price', async ({ page }) => {

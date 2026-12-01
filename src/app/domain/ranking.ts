@@ -89,7 +89,7 @@ export function rank(input: RankInput): Ranking | null {
   return { list, reference, radiusKm }
 }
 
-/** On a reference the person picked: the best fill-up, when it saves at least 50 cents more. */
+/** What the reference's card points to: the best fill-up, when going there instead saves at least 50 cents. */
 export function betterOption(ranking: Ranking): Ranked | null {
   const best = ranking.list[0]
   return best && !best.isReference && best.realSavings >= WORTH_MENTIONING ? best : null

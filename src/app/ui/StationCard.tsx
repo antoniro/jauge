@@ -1,11 +1,12 @@
-// A station's card: who, how much you save and its price, what it is compared with, "Y aller".
+// A station's card: who, the answer about it in large type, its price, what it is compared with, "Y aller".
 // The card in front unfolds in place to show the details.
 import { motion, useReducedMotion } from 'motion/react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { directionsUrl } from '../domain/directions'
 import { fmtKm, fmtMoney, fmtPrice, isNothing, signedMoney } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
+import { betterOption } from '../domain/ranking'
 import { stationName, stationWhere } from '../domain/station'
 import type { Settings } from '../state/settings'
 import type { Actions } from '../state/useScreen'
@@ -35,12 +36,12 @@ interface Props {
 export function StationCard({ ranked, front, unfolded, settings, shown, actions, draggedAt = NEVER_DRAGGED }: Props) {
   const spring = useReducedMotion() ? STILL : SPRING
   const { station, isReference } = ranked
-  const { reference, referencePicked, better } = shown
+  const { reference, referencePicked } = shown
   const isBest = ranked === shown.best
   const label = isReference ? 'Ta référence' : isBest ? 'Le meilleur plein' : null
   const open = front && unfolded
-  const loses = !isReference && ranked.realSavings < 0 && !isNothing(ranked.realSavings)
-  const amount = isReference ? '0,00' : loses ? fmtMoney(-ranked.realSavings) : signedMoney(ranked.realSavings)
+  /** on the reference: the best fill-up, when going there instead is worth it */
+  const elsewhere = isReference ? betterOption(shown) : null
   const justDragged = () => performance.now() - draggedAt.current < DRAG_COOLDOWN_MS
   const toggle = () => (unfolded ? actions.fold() : actions.unfold())
   /** A control inside a card that is not in front does nothing: the tap brings the card forward instead. */
@@ -50,6 +51,117 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     act()
   }
   const focusable = front ? 0 : -1
+  /** A row that leads to another station's card. */
+  const goTo = (to: Ranked, label: string, className: string, children: ReactNode) => (
+    <button
+      className={className}
+      tabIndex={focusable}
+      aria-label={label}
+      onClick={inFront(() => actions.select(to.station.id))}
+    >
+      {children}
+    </button>
+  )
+
+  // The answer in large type. On any station: what going there saves or costs. On the reference, which saves
+  // nothing against itself: whether there is better elsewhere.
+  let headline: ReactNode
+  if (!isReference) {
+    const loses = ranked.realSavings < 0 && !isNothing(ranked.realSavings)
+    const amount = loses ? fmtMoney(-ranked.realSavings) : signedMoney(ranked.realSavings)
+    headline = (
+      <div className="card-savings" data-neg={loses || undefined} data-long={amount.length > 5 || undefined}>
+        <b>
+          <Odometer value={`${amount} $`} />
+        </b>
+        <p>{loses ? 'plus cher' : 'd’économie'}</p>
+      </div>
+    )
+  } else if (elsewhere) {
+    const amount = signedMoney(elsewhere.realSavings)
+    headline = (
+      <div className="card-savings" data-long={amount.length > 5 || undefined}>
+        <b>
+          <Odometer value={`${amount} $`} />
+        </b>
+        <p>ailleurs</p>
+      </div>
+    )
+  } else {
+    headline = (
+      <div className="card-savings" data-verdict>
+        <b>Rien de mieux</b>
+        <p>autour</p>
+      </div>
+    )
+  }
+
+  // What the station is compared with. On the reference: why it is the reference, or the station to look at next.
+  const next = shown.list.find((other) => !other.isReference)
+  let comparison: ReactNode
+  if (!isReference) {
+    comparison = goTo(
+      reference,
+      `Comparée à ta référence : ${stationName(reference.station)}, ${fmtPrice(reference.price)} cents le litre. La voir`,
+      'compare-row',
+      <>
+        <i>vs</i>
+        <BrandBadge brand={reference.station.brand} size={22} />
+        <span>
+          <b>{stationName(reference.station)}</b>
+        </span>
+        <em>{fmtPrice(reference.price)}</em>
+      </>,
+    )
+  } else if (!referencePicked) {
+    comparison = (
+      <p className="compare-row">
+        <IconPin />
+        <span>
+          <b>La plus proche de toi</b>
+        </span>
+      </p>
+    )
+  } else if (elsewhere) {
+    comparison = goTo(
+      elsewhere,
+      `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre. La voir`,
+      'compare-row better',
+      <>
+        <BrandBadge brand={elsewhere.station.brand} size={22} />
+        <span>
+          <b>{stationName(elsewhere.station)}</b>
+          <small>meilleure option</small>
+        </span>
+        <em>{fmtPrice(elsewhere.price)}</em>
+      </>,
+    )
+  } else if (next) {
+    // the proof that nothing is better: the next station, and what it would cost
+    const amount = `${signedMoney(next.realSavings)} $`
+    comparison = goTo(
+      next,
+      `La station suivante : ${stationName(next.station)}, ${amount}. La voir`,
+      'compare-row next',
+      <>
+        <BrandBadge brand={next.station.brand} size={22} />
+        <span>
+          <b>{stationName(next.station)}</b>
+          <small>la suivante</small>
+        </span>
+        <em>{amount}</em>
+      </>,
+    )
+  } else {
+    comparison = (
+      <p className="compare-row">
+        <IconCheckSmall />
+        <span>
+          <b>Seule station autour</b>
+        </span>
+      </p>
+    )
+  }
 
   return (
     <motion.article
@@ -78,7 +190,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
           )}
         </p>
       )}
-      {front && !isBest && !(isReference && better) && (
+      {front && !isBest && !(referencePicked && elsewhere) && (
         <button className="back-to-best" aria-label="Revenir au meilleur plein" onClick={inFront(actions.backToBest)}>
           <IconBack />
           Meilleur plein
@@ -107,64 +219,13 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
         </span>
       </div>
       <div className="card-figures">
-        <div
-          className="card-savings"
-          data-neg={loses || isReference || undefined}
-          data-long={amount.length > 5 || undefined}
-        >
-          <b>
-            <Odometer value={`${amount} $`} />
-          </b>
-          <p>{loses ? 'plus cher' : 'd’économie'}</p>
-        </div>
+        {headline}
         <span className="price-pill card-price">
           <Odometer value={fmtPrice(ranked.price)} />
           <small>¢/L</small>
         </span>
       </div>
-      {!isReference ? (
-        <button
-          className="compare-row"
-          tabIndex={focusable}
-          aria-label={`Comparée à ta référence : ${stationName(reference.station)}, ${fmtPrice(reference.price)} cents le litre. La voir`}
-          onClick={inFront(() => actions.select(reference.station.id))}
-        >
-          <i>vs</i>
-          <BrandBadge brand={reference.station.brand} size={22} />
-          <span>
-            <b>{stationName(reference.station)}</b>
-          </span>
-          <em>{fmtPrice(reference.price)}</em>
-        </button>
-      ) : !referencePicked ? (
-        <p className="compare-row">
-          <IconPin />
-          <span>
-            <b>La plus proche de toi</b>
-          </span>
-        </p>
-      ) : better ? (
-        <button
-          className="compare-row better"
-          tabIndex={focusable}
-          aria-label={`Meilleure option : ${stationName(better.station)}, ${signedMoney(better.realSavings)} dollars. La voir`}
-          onClick={inFront(() => actions.select(better.station.id))}
-        >
-          <BrandBadge brand={better.station.brand} size={22} />
-          <span>
-            <b>{stationName(better.station)}</b>
-            <small>meilleure option</small>
-          </span>
-          <em>{signedMoney(better.realSavings)} $</em>
-        </button>
-      ) : (
-        <p className="compare-row">
-          <IconCheckSmall />
-          <span>
-            <b>Rien de mieux autour</b>
-          </span>
-        </p>
-      )}
+      {comparison}
       <div className="card-more" inert={!open}>
         <div className="card-more-clip">
           {front && (

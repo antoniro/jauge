@@ -106,6 +106,12 @@ export const IconList = () => (
     <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />
   </svg>
 )
+export const IconWarning = () => (
+  <svg {...is}>
+    <path d="M8 2.4 14.4 13.4H1.6Z" />
+    <path d="M8 6.6v3.2M8 11.6v.1" />
+  </svg>
+)
 export const IconCheckSmall = () => (
   <svg {...is}>
     <path d="m3.2 8.4 3.1 3.1 6.500-7" />

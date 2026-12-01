@@ -111,6 +111,12 @@ body {
   color: var(--ink);
   font-weight: 600;
 }
+[data-out-of-date] svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2.5px;
+}
 .toast {
   position: absolute;
   z-index: 50;

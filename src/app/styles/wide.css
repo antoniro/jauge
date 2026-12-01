@@ -85,6 +85,18 @@
   transform: none;
   width: var(--docked-card-width);
 }
+/* on a wide screen the card is read from further away: the answer is set larger */
+.card-dock .card-figures {
+  min-height: 41px;
+}
+.card-dock .card-savings b {
+  font-size: 40px;
+  line-height: 40px;
+}
+.card-dock .card-savings[data-long] b,
+.card-dock .card-savings[data-verdict] b {
+  font-size: 34px;
+}
 .wide .search-here {
   top: 20px;
   left: calc(var(--panel-width) + (100% - var(--panel-width)) / 2);
