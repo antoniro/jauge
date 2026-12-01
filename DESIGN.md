@@ -14,6 +14,8 @@ colors:
   sur-cone: "#000000"
   cone-encre: "#C83C00"
   panneau: "#FFC629"
+  perte: "#9E4B45"
+  nuit-perte: "#DC928B"
   sur-panneau: "#000000"
   carte-terre: "#E9EBEF"
   carte-eau: "#C9D4E2"
@@ -176,6 +178,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 ### Signal
 
 - **Jaune panneau** (`panneau`, black on it): the yellow of a road warning sign. It appears in one place, the small warning triangle beside a message that something is not as it should be (prices out of date). It is never decoration, never a background, and never says anything about a price.
+- **Perte** (`perte` / `nuit-perte`): a greyed red for one thing only, an amount that is a loss: "1,61 $ plus cher" on a card, "−1,61 $" in the list. The amount alone takes it, never its row, its bar or its price. The minus sign and the words "plus cher" still say it without the colour.
 
 ### Neutral
 
@@ -192,7 +195,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 
 **The One Cone Rule.** Orange means "the best one" or "the main thing to do here". If a screen shows orange in a third meaning, remove it. The only other colour is the yellow of the warning triangle, which is a sign, not an accent.
 
-**The No Traffic-Light Rule.** Prices are never coloured from green to red. Cheap and expensive are shown by rank, by the savings amount and by the length of a bar.
+**The No Traffic-Light Rule.** Prices are never coloured from green to red. Cheap and expensive are shown by rank, by the savings amount and by the length of a bar. A savings amount that is a loss is written in Perte; that is the only red, and there is no green: a gain is in Asphalte and the best one in Cône.
 
 **The Flip Rule.** In dark mode the sign colour becomes light and its text black. Do not keep black signs on a dark map.
 
@@ -286,7 +289,7 @@ Brand badges are round. Until real logos are added, each banner has a placeholde
 ![A card unfolded](docs/design/img/unfolded.webp)
 
 - **Folded**, top to bottom: brand badge, name and address with a round chevron; the answer in large type beside the price pill; one comparison row; the "Y aller" button with the distance inside it.
-- **The answer** is what the person came for, so it is never pale. A gain is in Asphalte ("+2,58 $ d'économie"), a loss one step quieter in Gravier ("1,61 $ plus cher"). The reference saves nothing against itself, so its card answers the question it raises instead: "Rien de mieux autour", or what the best fill-up would save ("+4,64 $ ailleurs"). A zero is never shown as the answer.
+- **The answer** is what the person came for, so it is never pale. A gain is in Asphalte ("+2,58 $ d'économie"), a loss in Perte ("1,61 $ plus cher"). The reference saves nothing against itself, so its card answers the question it raises instead: "Rien de mieux autour", or what the best fill-up would save ("+4,64 $ ailleurs"). A zero is never shown as the answer.
 - **Label** on the top edge, left: "Le meilleur plein" (Cône) or "Ta référence" (outlined, with a small × when the person chose it).
 - **Way back**, top edge, right: an orange "Meilleur plein" pill on any selected card that is not the best.
 - **Unfolded**: the card grows upward in place. Under the comparison row appear where the savings come from (price difference, detour), the other two fuels, the price chart, then "Ma référence" and "Prix inexact ?". "Y aller" stays at the bottom. The chevron turns.

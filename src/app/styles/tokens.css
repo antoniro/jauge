@@ -30,6 +30,8 @@
   --accent-ink: #c83c00;
   /* on a light surface the yellow sign needs its dark edge, like the real ones */
   --warning-edge: #14171c;
+  /* "Perte": a greyed red, only for an amount that is a loss */
+  --loss: #9e4b45;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -50,4 +52,5 @@
   --shell: #000000;
   --accent-ink: #ff7c4a;
   --warning-edge: #ffc629;
+  --loss: #dc928b;
 }

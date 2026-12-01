@@ -229,9 +229,9 @@
   letter-spacing: -0.005em;
   white-space: nowrap;
 }
-/* a station that would cost more: still the answer about it, one step quieter than a gain */
+/* a station that would cost more: the amount is a loss, in the muted red kept for losses */
 .card-savings[data-neg] b {
-  color: var(--ink-2);
+  color: var(--loss);
 }
 .card-savings[data-long] b {
   font-size: 28px;

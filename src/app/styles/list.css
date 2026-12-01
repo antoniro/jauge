@@ -240,7 +240,7 @@
   justify-content: flex-end;
 }
 .list-row-savings[data-neg] {
-  color: var(--ink-3);
+  color: var(--loss);
 }
 /* the reference row carries an outlined tag instead of an amount */
 .list-row-ref {
