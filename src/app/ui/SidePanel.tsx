@@ -6,17 +6,15 @@ import type { Controls } from './TopControls'
 import { PlaceChip, SettingsButton } from './TopControls'
 import { Wordmark } from './Wordmark'
 
-const SOURCE = 'Prix déclarés par les stations à la Régie de l’énergie'
-
-export function SidePanel({
-  controls,
-  count,
-  children,
-}: {
+interface Props {
   controls: Controls
   count: ReactNode
+  /** where the prices come from */
+  source: ReactNode
   children: ReactNode
-}) {
+}
+
+export function SidePanel({ controls, count, source, children }: Props) {
   return (
     <aside className="side-panel" aria-label="Stations">
       <div className="side-panel-top">
@@ -33,7 +31,7 @@ export function SidePanel({
         {count && <p className="side-panel-count">{count}</p>}
       </div>
       <div className="side-panel-list">{children}</div>
-      <p className="side-panel-source">{SOURCE}</p>
+      {source}
     </aside>
   )
 }

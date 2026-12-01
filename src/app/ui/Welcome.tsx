@@ -59,7 +59,7 @@ export function Welcome({ dark, wide, locating, onNear, onChoose }: Props) {
         </button>
       </motion.div>
       <motion.div {...rise(6)}>
-        <SourceLine />
+        <SourceLine className="source-line" />
       </motion.div>
     </motion.div>
   )

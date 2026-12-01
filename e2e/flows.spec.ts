@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { DATA, openAtBrossard, openWithPosition, prepare, stationsUnchangedSince } from './support.ts'
+import { DATA, openAtBrossard, openWithPosition, prepare, stationsAsOf, stationsUnchangedSince } from './support.ts'
 
 const cards = (page: import('@playwright/test').Page) => page.locator('article')
 const frontCard = (page: import('@playwright/test').Page) => page.locator('article[data-on]')
@@ -237,6 +237,40 @@ test.describe('settings', () => {
     await expect(settings.getByRole('radio', { name: 'Voiture moyenne' })).toBeChecked()
     await settings.getByRole('button', { name: 'Consomme plus' }).click() // 10,0
     await expect(settings.getByRole('radio', { name: 'VUS ou camion' })).toBeChecked()
+  })
+})
+
+test.describe('settings', () => {
+  test('"Y aller" opens the maps app chosen in the settings', async ({ page }) => {
+    await openWithPosition(page)
+    const go = frontCard(page).getByRole('link', { name: /Y aller/ })
+    await expect(go).toHaveAttribute('href', /google\.com\/maps\/dir/)
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'Waze' }).click()
+    await expect(go).toHaveAttribute('href', /waze\.com/)
+  })
+
+  test('the theme follows the device until one is chosen, and the choice is remembered', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'Sombre' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  })
+})
+
+test.describe('prices that could not be refreshed', () => {
+  test('say when they date from, instead of passing for current ones', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(page.getByText(/Prix déclarés par les stations à la Régie/).first()).toBeVisible()
+    await page.route(`${DATA}stations.json`, (r) =>
+      r.fulfill({ contentType: 'application/json', body: stationsAsOf('2026-11-22T19:10:00Z') }),
+    )
+    await page.reload()
+    await expect(page.getByText(/Prix du 22 nov\. à 14 h, déclarés à la Régie/).first()).toBeVisible()
+    await expect(page).toHaveScreenshot('stale-prices.png')
   })
 })
 

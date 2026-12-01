@@ -7,10 +7,8 @@ import MainScreen from './MainScreen'
 import { useSettings } from './state/settings'
 import { useStations } from './state/useStations'
 import './styles/tokens.css'
+import { WIDE_FROM, cssVariables } from './ui/layout'
 import './styles/base.css'
-
-/** From this width on, the list sits beside the map instead of under it. */
-const WIDE_FROM = 900
 
 function useDarkDevice() {
   const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
@@ -24,9 +22,10 @@ function useDarkDevice() {
 }
 
 export default function App() {
-  const { stations } = useStations()
+  const { stations, staleSince } = useStations()
   const [settings, changeSettings] = useSettings()
-  const dark = useDarkDevice()
+  const deviceIsDark = useDarkDevice()
+  const dark = settings.theme === 'auto' ? deviceIsDark : settings.theme === 'dark'
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight })
 
@@ -42,9 +41,10 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={box} className="app">
+      <div ref={box} className="app" style={cssVariables}>
         <MainScreen
           stations={stations}
+          staleSince={staleSince}
           settings={settings}
           onSettings={changeSettings}
           dark={dark}

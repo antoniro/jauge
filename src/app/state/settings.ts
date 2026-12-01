@@ -1,12 +1,25 @@
 // What the person set once for the whole app, remembered between visits.
 import { useCallback, useEffect, useState } from 'react'
+import type { RouteApp } from '../domain/directions'
 import type { Choices } from '../domain/looking'
 import { keep, recall } from './kept'
 
-export type Settings = Choices
+export interface Settings extends Choices {
+  /** the maps app "Y aller" opens */
+  routeApp: RouteApp
+  /** 'auto' follows the device */
+  theme: 'auto' | 'light' | 'dark'
+}
 
 const KEY = 'jauge.settings'
-const DEFAULTS: Settings = { fuel: 'R', fillLitres: 50, consumption: 8, radiusKm: null }
+const DEFAULTS: Settings = {
+  fuel: 'R',
+  fillLitres: 50,
+  consumption: 8,
+  radiusKm: null,
+  routeApp: 'google',
+  theme: 'auto',
+}
 
 export type ChangeSettings = (change: Partial<Settings>) => void
 

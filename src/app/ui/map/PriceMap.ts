@@ -50,6 +50,9 @@ const SAME_SPOT_KM = 0.08
 /** A move that begins this soon after we moved the camera is ours, not the person's. */
 const OUR_MOVE_MS = 80
 
+/** Air kept between what the map frames and what covers it, in px: a sign rises above its station and is wider than it. */
+const ROOM = { above: 20, below: 24, beside: 64 }
+
 /** How much room each kind of sign takes, in px: [width, height]. They follow styles/map.css. */
 const SIGN = { selected: [96, 46], reference: [74, 52], plain: [62, 34], quiet: [50, 28] } as const
 /** A quiet tag sits this far above its station, clear of the dot. */
@@ -79,8 +82,8 @@ export interface View {
   selected: Station | null
   /** what to show when no station is selected */
   bounds: Bounds | null
-  /** what the controls, the cards and the list cover, in px */
-  margins: { top: number; bottom: number; left: number }
+  /** how much of the map the controls, the cards and the list cover on each side, in px */
+  cover: { top: number; bottom: number; left: number }
 }
 
 interface ScreenLabel extends PlaceLabel {
@@ -250,10 +253,15 @@ export class PriceMap {
    * Moves the camera. With a selected station: shows it and the starting point, with a dotted line between them.
    * Without: shows the bounds asked for, or failing that the St. Lawrence valley.
    */
-  lookAt({ start, selected, bounds, margins }: View) {
+  lookAt({ start, selected, bounds, cover }: View) {
     this.whenReady(() => {
       this.start = start
-      this.padding = { top: margins.top, bottom: margins.bottom + 24, left: margins.left, right: 64 }
+      this.padding = {
+        top: cover.top + ROOM.above,
+        bottom: cover.bottom + ROOM.below,
+        left: cover.left + ROOM.beside,
+        right: ROOM.beside,
+      }
       const route = this.map.getSource<maplibregl.GeoJSONSource>('route')!
       if (!start || !selected) {
         route.setData(NO_FEATURES)

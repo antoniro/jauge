@@ -7,7 +7,6 @@ import type { ReactNode } from 'react'
 import { IconList, IconMap } from './icons'
 import { SPRING, STILL } from './motion'
 
-const SOURCE = 'Prix déclarés par les stations à la Régie'
 /** A flick faster than this (px/s) opens or closes the sheet wherever it was let go. */
 const FLICK = 300
 
@@ -21,10 +20,12 @@ interface Props {
   /** the embossed relief behind the head, as an image URL */
   relief: string
   count: ReactNode
+  /** where the prices come from */
+  source: ReactNode
   children: ReactNode
 }
 
-export function ListSheet({ y, height, closedY, open, onOpen, relief, count, children }: Props) {
+export function ListSheet({ y, height, closedY, open, onOpen, relief, count, source, children }: Props) {
   const spring = useReducedMotion() ? STILL : SPRING
   const controls = useDragControls()
   const scroller = useRef<HTMLDivElement>(null)
@@ -65,7 +66,7 @@ export function ListSheet({ y, height, closedY, open, onOpen, relief, count, chi
         <div className="list-head-row">
           <div className="list-count">
             <p>{count}</p>
-            <p className="list-source">{SOURCE}</p>
+            {source}
           </div>
           <button className="list-toggle" onClick={() => onOpen(!open)} aria-expanded={open}>
             {open ? (

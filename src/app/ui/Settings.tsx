@@ -1,11 +1,10 @@
-// The settings sheet: the car (its size and consumption), the search radius, the route app, language and theme.
-import { useState } from 'react'
+// The settings sheet: the car and what it consumes, the search radius, the maps app for directions, the theme.
 import type { ChangeSettings, Settings as SettingsType } from '../state/settings'
 import { clamp } from './clamp'
 import { IconMinus, IconPlus } from './icons'
 import { Segmented } from './Segmented'
 
-const car = {
+const drawing = {
   width: 46,
   height: 26,
   viewBox: '0 0 46 26',
@@ -16,41 +15,43 @@ const car = {
   strokeLinejoin: 'round',
   'aria-hidden': true,
 } as const
-const CarSmall = () => (
-  <svg {...car}>
-    <path d="M11 19H8.500v-5l3.500-1 3.500-5H26l4.500 5 5 1.200V19H34M17 19h11" />
-    <circle cx="14" cy="19" r="3" />
-    <circle cx="31" cy="19" r="3" />
-  </svg>
-)
-const CarMid = () => (
-  <svg {...car}>
-    <path d="M8 19H4.500v-4.500l5-1.500 4-5.500h14l5.500 5.500 8 1.500V19h-3M14.500 19h17" />
-    <circle cx="11.200" cy="19" r="3.200" />
-    <circle cx="34.800" cy="19" r="3.200" />
-  </svg>
-)
-const CarBig = () => (
-  <svg {...car}>
-    <path d="M7.500 20H3.500V9c0-1.700 1.300-3 3-3h20.500l6 6 9 1.800V20h-3M15 20h16.500M23 6v6.500h10" />
-    <circle cx="11.200" cy="20" r="3.700" />
-    <circle cx="35.200" cy="20" r="3.700" />
-  </svg>
-)
 
-/** Each drawing stands for a range of consumption; tapping it sets a typical value inside that range. */
+/** Each drawing stands for a range of consumption (up to `upTo`); tapping it sets a typical value of that range. */
 const CARS = [
-  { v: 6.5, max: 7, t: <CarSmall />, name: 'Petite voiture' },
-  { v: 8, max: 9.5, t: <CarMid />, name: 'Voiture moyenne' },
-  { v: 11, max: Infinity, t: <CarBig />, name: 'VUS ou camion' },
+  {
+    name: 'Petite voiture',
+    upTo: 7,
+    typical: 6.5,
+    path: 'M11 19H8.5v-5l3.5-1 3.5-5H26l4.5 5 5 1.2V19H34M17 19h11',
+    wheels: [14, 31, 19, 3],
+  },
+  {
+    name: 'Voiture moyenne',
+    upTo: 9.5,
+    typical: 8,
+    path: 'M8 19H4.5v-4.5l5-1.5 4-5.5h14l5.5 5.5 8 1.5V19h-3M14.5 19h17',
+    wheels: [11.2, 34.8, 19, 3.2],
+  },
+  {
+    name: 'VUS ou camion',
+    upTo: Infinity,
+    typical: 11,
+    path: 'M7.5 20H3.5V9c0-1.7 1.3-3 3-3h20.5l6 6 9 1.8V20h-3M15 20h16.5M23 6v6.5h10',
+    wheels: [11.2, 35.2, 20, 3.7],
+  },
 ]
+const MIN_CONSUMPTION = 3
+const MAX_CONSUMPTION = 20
+const STEP = 0.5
+const oneDecimal = new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1 })
 
 export function Settings({ settings, onChange }: { settings: SettingsType; onChange: ChangeSettings }) {
-  const [nav, setNav] = useState('google'),
-    [lang, setLang] = useState('fr'),
-    [theme, setTheme] = useState('auto')
-  const cons = settings.consumption
-  const step = (d: number) => onChange({ consumption: clamp(Math.round((cons + d) * 2) / 2, 3, 20) })
+  const { consumption } = settings
+  const car = CARS.find((c) => consumption <= c.upTo)
+  const step = (by: number) => {
+    const halves = Math.round((consumption + by) / STEP) * STEP
+    onChange({ consumption: clamp(halves, MIN_CONSUMPTION, MAX_CONSUMPTION) })
+  }
   return (
     <div className="settings">
       <h2>Réglages</h2>
@@ -58,26 +59,33 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
       <section>
         <h3>Ta voiture</h3>
         <div className="car-sizes" role="radiogroup" aria-label="Taille de ta voiture">
-          {CARS.map((c) => (
-            <button
-              key={c.v}
-              role="radio"
-              aria-checked={c === CARS.find((k) => cons <= k.max)}
-              aria-label={c.name}
-              onClick={() => onChange({ consumption: c.v })}
-            >
-              {c.t}
-            </button>
-          ))}
+          {CARS.map((c) => {
+            const [front, rear, axle, radius] = c.wheels
+            return (
+              <button
+                key={c.name}
+                role="radio"
+                aria-checked={c === car}
+                aria-label={c.name}
+                onClick={() => onChange({ consumption: c.typical })}
+              >
+                <svg {...drawing}>
+                  <path d={c.path} />
+                  <circle cx={front} cy={axle} r={radius} />
+                  <circle cx={rear} cy={axle} r={radius} />
+                </svg>
+              </button>
+            )
+          })}
         </div>
         <div className="consumption-stepper">
-          <button onClick={() => step(-0.5)} disabled={cons <= 3} aria-label="Consomme moins">
+          <button onClick={() => step(-STEP)} disabled={consumption <= MIN_CONSUMPTION} aria-label="Consomme moins">
             <IconMinus />
           </button>
           <span aria-live="polite">
-            <b>{new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1 }).format(cons)}</b> L / 100 km
+            <b>{oneDecimal.format(consumption)}</b> L / 100 km
           </span>
-          <button onClick={() => step(0.5)} disabled={cons >= 20} aria-label="Consomme plus">
+          <button onClick={() => step(STEP)} disabled={consumption >= MAX_CONSUMPTION} aria-label="Consomme plus">
             <IconPlus />
           </button>
         </div>
@@ -88,7 +96,7 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
         <Segmented
           label="Rayon de recherche"
           value={settings.radiusKm ?? 0}
-          onChange={(v) => onChange({ radiusKm: v || null })}
+          onChange={(km) => onChange({ radiusKm: km || null })}
           options={[
             { v: 0, t: 'Auto' },
             { v: 5, t: '5 km' },
@@ -103,8 +111,8 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
         <h3>Itinéraire</h3>
         <Segmented
           label="Application pour l’itinéraire"
-          value={nav}
-          onChange={setNav}
+          value={settings.routeApp}
+          onChange={(routeApp) => onChange({ routeApp })}
           options={[
             { v: 'google', t: 'Google Maps' },
             { v: 'waze', t: 'Waze' },
@@ -113,32 +121,18 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
         />
       </section>
 
-      <section className="settings-pair">
-        <div>
-          <h3>Langue</h3>
-          <Segmented
-            label="Langue"
-            value={lang}
-            onChange={setLang}
-            options={[
-              { v: 'fr', t: 'Français' },
-              { v: 'en', t: 'English' },
-            ]}
-          />
-        </div>
-        <div>
-          <h3>Thème</h3>
-          <Segmented
-            label="Thème"
-            value={theme}
-            onChange={setTheme}
-            options={[
-              { v: 'auto', t: 'Auto' },
-              { v: 'light', t: 'Clair' },
-              { v: 'dark', t: 'Sombre' },
-            ]}
-          />
-        </div>
+      <section>
+        <h3>Thème</h3>
+        <Segmented
+          label="Thème"
+          value={settings.theme}
+          onChange={(theme) => onChange({ theme })}
+          options={[
+            { v: 'auto', t: 'Auto' },
+            { v: 'light', t: 'Clair' },
+            { v: 'dark', t: 'Sombre' },
+          ]}
+        />
       </section>
     </div>
   )

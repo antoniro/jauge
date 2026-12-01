@@ -7,7 +7,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 420px;
+  width: var(--panel-width);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -78,19 +78,19 @@
 .card-dock {
   position: absolute;
   z-index: 6;
-  left: 444px;
-  bottom: 28px;
+  left: calc(var(--panel-width) + var(--panel-gap));
+  bottom: var(--dock-bottom);
 }
 .card-dock .station-card {
   transform: none;
-  width: 360px;
+  width: var(--docked-card-width);
 }
 .wide .search-here {
   top: 20px;
-  left: calc(420px + (100% - 420px) / 2);
+  left: calc(var(--panel-width) + (100% - var(--panel-width)) / 2);
 }
 .wide .toast {
-  left: 444px;
+  left: calc(var(--panel-width) + var(--panel-gap));
   right: auto;
   top: 20px;
 }
@@ -100,9 +100,9 @@
   z-index: 7;
   top: 12px;
   bottom: 12px;
-  left: 432px;
+  left: calc(var(--panel-width) + var(--sheet-gap));
   right: auto;
-  width: 400px;
+  width: var(--sheet-width);
   max-height: none;
   border-radius: 26px;
   box-shadow: var(--shadow-2);
@@ -120,7 +120,7 @@
 /* on the first-open screen there is no list to sit beside: the panel comes to the middle, above it */
 .welcome ~ .sheet[data-wide] {
   z-index: 21;
-  left: calc(50% - 200px);
+  left: calc(50% - var(--sheet-width) / 2);
 }
 
 /* ---------- first open ---------- */

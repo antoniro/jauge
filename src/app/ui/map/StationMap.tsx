@@ -19,10 +19,10 @@ interface Props {
   start: Point | null
   /** what to show when no station is selected */
   bounds: Bounds | null
-  /** what the controls, the cards and the list cover, in px */
-  marginTop: number
-  marginBottom: number
-  marginLeft: number
+  /** how much of the map the controls, the cards and the list cover on each side, in px */
+  coverTop: number
+  coverBottom: number
+  coverLeft: number
   onPick: (id: string) => void
   onAway: (place: Place | null) => void
 }
@@ -34,7 +34,7 @@ export default function StationMap(props: Props) {
 
 function ThemedMap(props: Props) {
   const { dark, stations, fuel, signs, bestId, referenceId, selected, position, start, bounds } = props
-  const { marginTop, marginBottom, marginLeft, onPick, onAway } = props
+  const { coverTop, coverBottom, coverLeft, onPick, onAway } = props
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<PriceMap>(null)
 
@@ -52,9 +52,9 @@ function ThemedMap(props: Props) {
   }, [stations, fuel, signs, bestId, referenceId, selected])
   useEffect(() => map.current!.showPosition(position), [position])
   useEffect(() => {
-    const margins = { top: marginTop, bottom: marginBottom, left: marginLeft }
-    map.current!.lookAt({ start, selected, bounds, margins })
-  }, [start, selected, bounds, marginTop, marginBottom, marginLeft])
+    const cover = { top: coverTop, bottom: coverBottom, left: coverLeft }
+    map.current!.lookAt({ start, selected, bounds, cover })
+  }, [start, selected, bounds, coverTop, coverBottom, coverLeft])
 
   return <div ref={box} className="station-map" />
 }

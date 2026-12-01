@@ -5,8 +5,8 @@ import type { RefObject } from 'react'
 import { directionsUrl } from '../domain/directions'
 import { fmtKm, fmtMoney, fmtPrice, isNothing, signedMoney } from '../domain/format'
 import type { Card, RankingShown } from '../domain/looking'
-import type { Fuel } from '../domain/station'
 import { stationName, stationWhere } from '../domain/station'
+import type { Settings } from '../state/settings'
 import type { Actions } from '../state/useScreen'
 import { BrandBadge } from './BrandBadge'
 import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconPin } from './icons'
@@ -25,14 +25,14 @@ export interface CardProps {
   front: boolean
   /** the card in front shows its details */
   unfolded: boolean
-  fuel: Fuel
+  settings: Settings
   shown: RankingShown
   actions: Actions
   /** when the rail holding the card was last dragged; a docked card never is */
   draggedAt?: RefObject<number>
 }
 
-export function StationCard({ card, front, unfolded, fuel, shown, actions, draggedAt = NEVER_DRAGGED }: CardProps) {
+export function StationCard({ card, front, unfolded, settings, shown, actions, draggedAt = NEVER_DRAGGED }: CardProps) {
   const spring = useReducedMotion() ? STILL : SPRING
   const { ranked } = card
   const { station, isReference } = ranked
@@ -171,14 +171,14 @@ export function StationCard({ card, front, unfolded, fuel, shown, actions, dragg
         <div className="card-more-clip">
           {front && (
             <div className="card-more-inner">
-              <StationDetails fuel={fuel} ranked={ranked} shown={shown} actions={actions} />
+              <StationDetails fuel={settings.fuel} ranked={ranked} shown={shown} actions={actions} />
             </div>
           )}
         </div>
       </div>
       <a
         className={`go-button${isBest ? '' : ' quiet'}`}
-        href={directionsUrl(station)}
+        href={directionsUrl(settings.routeApp, station)}
         target="_blank"
         rel="noreferrer"
         tabIndex={focusable}

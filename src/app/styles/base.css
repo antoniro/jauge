@@ -104,6 +104,13 @@ body {
   text-align: center;
   text-wrap: balance;
 }
+/* prices that could not be refreshed: the line says when they date from, in full ink so that it is noticed */
+.source-line[data-stale],
+.list-source[data-stale],
+.side-panel-source[data-stale] {
+  color: var(--ink);
+  font-weight: 600;
+}
 .toast {
   position: absolute;
   z-index: 50;

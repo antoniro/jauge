@@ -1,44 +1,35 @@
 // Phone: the controls over the map, the cards above the list's head, and the list that opens over the map.
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
-import type { ReactNode } from 'react'
 import { useMemo } from 'react'
-import type { Shown } from '../domain/looking'
-import type { Fuel } from '../domain/station'
-import type { Screen } from '../state/screen'
-import type { Actions } from '../state/useScreen'
 import { CardRail } from './CardRail'
+import type { LayoutProps } from './layout'
+import { CARD_HEIGHT, PHONE } from './layout'
 import { ListSheet } from './ListSheet'
 import { paintRelief } from './relief'
-import type { Controls } from './TopControls'
+import { SourceLine } from './SourceLine'
+import { StationCount } from './StationList'
 import { TopControls } from './TopControls'
 
-/** The list's head: all that shows of it when closed. */
-export const LIST_PEEK = 80
-/** The top controls stay visible above the open list. */
-const TOP_CONTROLS = 108
-
-interface Props {
-  height: number
-  dark: boolean
-  controls: Controls
-  shown: Shown
-  /** index of the card in front */
-  front: number
-  screen: Screen
-  fuel: Fuel
-  actions: Actions
-  count: ReactNode
-  list: ReactNode
-}
-
-export function PhoneLayout({ height, dark, controls, shown, front, screen, fuel, actions, count, list }: Props) {
+export function PhoneLayout({
+  height,
+  dark,
+  controls,
+  shown,
+  front,
+  screen,
+  settings,
+  actions,
+  staleSince,
+  list,
+}: LayoutProps) {
   const still = useReducedMotion()
   const relief = useMemo(() => paintRelief(390, 340, dark), [dark])
   // where the list sheet sits; the cards and the darkening of the map follow it
-  const sheetHeight = height - TOP_CONTROLS
-  const closedY = sheetHeight - LIST_PEEK
+  const sheetHeight = height - PHONE.topControls
+  const closedY = sheetHeight - PHONE.listPeek
   const listY = useMotionValue(closedY)
   const darkening = useTransform(listY, [closedY, 0], [0, 0.4])
+  const railBottom = PHONE.listPeek + PHONE.railGap
   const unfolded = shown.kind === 'ranking' && screen.unfolded
   return (
     <>
@@ -63,13 +54,13 @@ export function PhoneLayout({ height, dark, controls, shown, front, screen, fuel
           shown={shown}
           front={front}
           unfolded={unfolded}
-          fuel={fuel}
+          settings={settings}
           actions={actions}
           listOpen={screen.listOpen}
           listY={listY}
           closedY={closedY}
-          bottom={LIST_PEEK + 12}
-          moreMax={height - LIST_PEEK - 12 - 232 - 30}
+          bottom={railBottom}
+          moreMax={height - railBottom - CARD_HEIGHT - PHONE.headroom}
         />
       )}
       {shown.kind !== 'nothing' && (
@@ -80,7 +71,8 @@ export function PhoneLayout({ height, dark, controls, shown, front, screen, fuel
           open={screen.listOpen}
           onOpen={actions.setListOpen}
           relief={relief}
-          count={count}
+          count={<StationCount shown={shown} />}
+          source={<SourceLine className="list-source" short staleSince={staleSince} />}
         >
           {list}
         </ListSheet>

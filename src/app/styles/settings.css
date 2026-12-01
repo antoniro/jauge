@@ -13,11 +13,6 @@
   font-weight: 600;
   color: var(--ink-2);
 }
-.settings-pair {
-  display: grid;
-  gap: 20px;
-}
-
 /* three car drawings, each standing for a range of consumption */
 .car-sizes {
   display: grid;

@@ -10,6 +10,11 @@ const history = (price: (fuel: string) => string) =>
   ['R', 'S', 'D'].map((f) => `2026-11-24T14:00:00Z,${f},${price(f)}\n`).join('') +
   '2026-11-25T15:10:00Z,R,144.9\n2026-11-26T12:40:00Z,R,141.9\n'
 
+/** The stations, with prices dating from `iso`. By default they are ten minutes old; older, the collector has stopped. */
+export function stationsAsOf(iso: string) {
+  return JSON.stringify({ ...JSON.parse(stations), generatedAt: iso })
+}
+
 /** The same stations, as if none of their prices had changed since `iso`. */
 export function stationsUnchangedSince(iso: string) {
   const t = Date.parse(iso) / 1000
@@ -22,7 +27,9 @@ export const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data/'
 
 export async function prepare(page: Page) {
   await page.clock.setFixedTime(NOW)
-  await page.route(`${DATA}stations.json`, (r) => r.fulfill({ contentType: 'application/json', body: stations }))
+  await page.route(`${DATA}stations.json`, (r) =>
+    r.fulfill({ contentType: 'application/json', body: stationsAsOf('2026-11-26T21:20:00Z') }),
+  )
   await page.route(`${DATA}meta.json`, (r) =>
     r.fulfill({ json: { generatedAt: '2026-11-26T20:25:00Z', since: '2026-11-24T14:00:00Z', stations: 344 } }),
   )
