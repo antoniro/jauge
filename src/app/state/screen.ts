@@ -1,10 +1,11 @@
 // What is on the main screen besides the data: where the person is looking, which card is in front,
-// and what is open over the map. Each function below is one thing the person can do; none of them touches
+// and what is open over the map. Each function below is one thing that can happen; none of them touches
 // the browser, so the rules can be tested on their own. Rules: docs/design/behaviour.md.
 import type { Looking, Shown } from '../domain/looking'
 import type { Place } from '../domain/places'
 
-export type Sheet = 'place' | 'settings' | { report: string }
+/** 'report' is the price report of the station whose card is in front. */
+export type Sheet = 'place' | 'settings' | 'report'
 
 export interface Screen {
   looking: Looking
@@ -40,12 +41,12 @@ export function wander(screen: Screen, away: Place | null): Screen {
   return same ? screen : { ...screen, away }
 }
 
-/** Which card is in front. */
+/** Which card is in front: the selected station's, or the first one. -1 when there are no cards. */
 export function frontCard(shown: Shown, selectedId: string | null): number {
   if (shown.kind !== 'ranking') return -1
   return Math.max(
     0,
-    shown.cards.findIndex((card) => card.ranked.station.id === selectedId),
+    shown.cards.findIndex((ranked) => ranked.station.id === selectedId),
   )
 }
 
@@ -58,11 +59,11 @@ export const select = (screen: Screen, id: string | null): Screen => ({ ...scree
 export function pick(screen: Screen, shown: Shown, id: string): Screen {
   if (shown.kind === 'nothing') return screen
   const closed = { ...screen, listOpen: false }
-  const hasCard = shown.kind === 'ranking' && shown.cards.some((card) => card.ranked.station.id === id)
+  const hasCard = shown.kind === 'ranking' && shown.cards.some((ranked) => ranked.station.id === id)
   return hasCard ? select(closed, id) : makeReference(closed, id)
 }
 
-/** In a place chosen by hand the reference is the starting point, so this moves both. */
+/** In a place chosen by hand the reference is the starting point, so this moves both. With a position, only the reference. */
 export function makeReference(screen: Screen, id: string): Screen {
   const { looking } = screen
   if (looking.at === 'nowhere') return screen
@@ -70,15 +71,25 @@ export function makeReference(screen: Screen, id: string): Screen {
   return { ...screen, looking: moved, selectedId: null }
 }
 
-/** Back to the closest station as reference, or in a place chosen by hand, back to its overview. */
+/**
+ * With a position: back to the closest station as reference, staying on the station that was released.
+ * In a place chosen by hand: back to its overview.
+ */
 export function dropReference(screen: Screen): Screen {
   const { looking } = screen
-  if (looking.at === 'position') return { ...screen, looking: { ...looking, referenceId: null }, selectedId: null }
-  if (looking.at === 'place') {
-    return { ...screen, looking: { ...looking, startId: null }, selectedId: null, unfolded: false }
+  if (looking.at === 'position') {
+    return { ...screen, looking: { ...looking, referenceId: null }, selectedId: looking.referenceId }
   }
+  if (looking.at === 'place') return lookAt({ ...looking, startId: null })
   return screen
 }
+
+/** The answer for another fuel is its own best fill-up, not the station that was in front (nor a report about its price). */
+export const changeFuel = (screen: Screen): Screen => ({
+  ...screen,
+  selectedId: null,
+  sheet: screen.sheet === 'report' ? null : screen.sheet,
+})
 
 /** Unfolding always shows the card, so the list steps aside. */
 export const unfold = (screen: Screen): Screen => ({ ...screen, unfolded: true, listOpen: false })

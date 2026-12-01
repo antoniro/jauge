@@ -16,7 +16,7 @@ export function PhoneLayout({
   screen,
   settings,
   actions,
-  staleSince,
+  outOfDateSince,
   list,
 }: LayoutProps) {
   const still = useReducedMotion()
@@ -67,7 +67,7 @@ export function PhoneLayout({
           open={screen.listOpen}
           onOpen={actions.setListOpen}
           count={<StationCount shown={shown} />}
-          source={<SourceLine className="list-source" short staleSince={staleSince} />}
+          source={<SourceLine className="list-source" short outOfDateSince={outOfDateSince} />}
         >
           {list}
         </ListSheet>

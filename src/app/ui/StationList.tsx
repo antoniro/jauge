@@ -26,15 +26,13 @@ interface Props {
 /** "23 stations à moins de 10 km", or in an overview "23 stations autour de Brossard". */
 export function StationCount({ shown }: { shown: Shown }) {
   if (shown.kind === 'nothing') return null
-  const count = shown.kind === 'overview' ? shown.stations.length : shown.ranking.list.length
+  const count = shown.kind === 'overview' ? shown.stations.length : shown.list.length
   return (
     <>
       <b>
         {count} {count > 1 ? 'stations' : 'station'}
       </b>{' '}
-      <span>
-        {shown.kind === 'overview' ? `autour de ${shown.place.name}` : `à moins de ${shown.ranking.radiusKm} km`}
-      </span>
+      <span>{shown.kind === 'overview' ? `autour de ${shown.place.name}` : `à moins de ${shown.radiusKm} km`}</span>
     </>
   )
 }
@@ -119,7 +117,7 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
   if (shown.kind === 'ranking') {
     // the bars are drawn against the best savings; a cent at least, so nothing divides by zero
     const best = Math.max(0.01, shown.best.realSavings)
-    rows = shown.ranking.list.map((ranked, i) => rankedRow(ranked, i, best, !shown.referencePicked))
+    rows = shown.list.map((ranked, i) => rankedRow(ranked, i, best, !shown.referencePicked))
   }
   return <ol className="station-list">{rows}</ol>
 }

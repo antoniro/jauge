@@ -19,7 +19,7 @@ const ranking = (looking: Looking, with_: Partial<Choices> = {}) => {
   expect(shown.kind).toBe('ranking')
   return shown as RankingShown
 }
-const ids = (shown: RankingShown) => shown.cards.map((card) => card.ranked.station.id)
+const ids = (shown: RankingShown) => shown.cards.map((ranked) => ranked.station.id)
 
 describe('nothing to show', () => {
   it('before the person says where to look', () => {
@@ -45,14 +45,15 @@ describe('with a position', () => {
   it('gives the best fill-up the first card and leaves the default reference where it ranks', () => {
     const shown = ranking(atPosition())
     expect(ids(shown)).toEqual(['cheap', 'near', 'dear'])
-    expect(shown.cards.map((card) => card.label)).toEqual(['best', 'reference', null])
+    expect(shown.cards[0]).toBe(shown.best)
+    expect(shown.cards[1]).toBe(shown.reference)
   })
 
   it('puts a reference the person picked in front, and tells them of a better option', () => {
     const shown = ranking(atPosition('dear'))
     expect(shown.referencePicked).toBe(true)
     expect(ids(shown)).toEqual(['dear', 'cheap', 'near'])
-    expect(shown.cards[0].label).toBe('reference')
+    expect(shown.cards[0]).toBe(shown.reference)
     expect(shown.better?.station).toBe(cheap)
   })
 
@@ -70,7 +71,8 @@ describe('with a position', () => {
     const many = Array.from({ length: 14 }, (_, i) => station(`s${i}`, 0.002 + i * 0.0001, 140))
     const shown = show([near, ...many], atPosition(), choices) as RankingShown
     expect(shown.cards).toHaveLength(13)
-    expect(shown.cards.at(-1)).toMatchObject({ label: 'reference', ranked: { station: near } })
+    expect(shown.cards.at(-1)).toBe(shown.reference)
+    expect(shown.reference.station).toBe(near)
   })
 })
 

@@ -63,6 +63,7 @@ A station's price changes for one month, oldest first, one line per change, no h
 Time (UTC), fuel, new price. An empty price means the station stopped selling that fuel. Between two lines for the same fuel, the price did not change.
 
 - A station's first line for a fuel is the price we saw when we first met it, not a change.
+- Each file can be read on its own: before a fuel's first change of the month, it repeats the line of the price that held until then, with that line's own (earlier) date. Files written before 1 December 2026 do not.
 - To draw 30 days, the app reads this month's file and last month's.
 
 ### `meta.json`

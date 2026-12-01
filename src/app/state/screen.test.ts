@@ -80,15 +80,24 @@ describe('"Ma référence"', () => {
 })
 
 describe('releasing the reference', () => {
-  it('with a position, goes back to the closest station', () => {
+  it('with a position, goes back to the closest station and stays on the station released', () => {
     const next = on.dropReference(screenAt({ ...atPosition, referenceId: 's3' }, { unfolded: true }))
     expect(next.looking).toEqual(atPosition)
-    expect(next.unfolded).toBe(true)
+    expect(next).toMatchObject({ selectedId: 's3', unfolded: true })
   })
   it('in a place, goes back to the overview', () => {
-    const next = on.dropReference(screenAt({ ...atPlace, startId: 's3' }, { unfolded: true }))
-    expect(next.looking).toEqual(atPlace)
-    expect(next.unfolded).toBe(false)
+    const next = on.dropReference(screenAt({ ...atPlace, startId: 's3' }, { unfolded: true, sheet: 'report' }))
+    expect(next).toEqual(on.firstScreen(atPlace, false))
+  })
+})
+
+describe('switching fuel', () => {
+  it('brings the first card back in front, and closes a report about the old price', () => {
+    const next = on.changeFuel(screenAt(atPosition, { selectedId: 's3', sheet: 'report', unfolded: true }))
+    expect(next).toMatchObject({ selectedId: null, sheet: null, unfolded: true })
+  })
+  it('leaves the settings open', () => {
+    expect(on.changeFuel(screenAt(atPosition, { sheet: 'settings' })).sheet).toBe('settings')
   })
 })
 
@@ -106,7 +115,7 @@ describe('unfolding a card', () => {
 
 describe('Escape', () => {
   it('closes one thing at a time: the sheet, then the card, then the list', () => {
-    let screen = screenAt(atPosition, { sheet: { report: 's1' }, unfolded: true, listOpen: true })
+    let screen = screenAt(atPosition, { sheet: 'report', unfolded: true, listOpen: true })
     screen = on.closeTopLayer(screen)
     expect(screen).toMatchObject({ sheet: null, unfolded: true, listOpen: true })
     screen = on.closeTopLayer(screen)

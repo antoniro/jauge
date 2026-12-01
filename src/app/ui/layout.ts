@@ -17,7 +17,7 @@ export interface LayoutProps {
   settings: Settings
   actions: Actions
   /** when the prices date from, if they are not current */
-  staleSince: number | null
+  outOfDateSince: number | null
   /** the station list, the same rows in both layouts */
   list: ReactNode
 }

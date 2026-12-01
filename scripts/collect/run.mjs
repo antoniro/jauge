@@ -3,7 +3,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { diff, historyFile, historyLine, looksBroken, stamp, toStations } from './lib.mjs'
+import { diff, historyFile, historyLines, looksBroken, stamp, toStations } from './lib.mjs'
 
 const FEED = 'https://regieessencequebec.ca/stations.geojson.gz'
 const out = process.argv[2]
@@ -56,10 +56,11 @@ if (changes.length === 0 && quietFor < 30 * 60_000) {
   console.log(`${at}: no price changed.`)
   process.exit(0)
 }
-for (const c of changes) {
-  const file = join(out, historyFile(c.id, at))
+for (const change of changes) {
+  const file = join(out, historyFile(change.id, at))
   mkdirSync(dirname(file), { recursive: true })
-  appendFileSync(file, historyLine(at, c.fuel, c.price))
+  const soFar = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  appendFileSync(file, historyLines(soFar, change, at))
 }
 mkdirSync(out, { recursive: true })
 writeFileSync(join(out, 'stations.json'), JSON.stringify({ generatedAt: at, stations }))

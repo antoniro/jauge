@@ -46,7 +46,7 @@ export function priceAt(changes: Change[], moment: number): number | null {
 }
 
 /** A price in force from `at` on. */
-export interface Step {
+interface Step {
   at: number
   price: number
 }

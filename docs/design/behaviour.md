@@ -41,7 +41,7 @@ The reference is the station the person would have gone to anyway.
 
 1. By default it is the closest station that sells the chosen fuel.
 2. The person can pick another one. Tapping a station that has no card (a grey dot, a light price tag, or a list row outside the first twelve) makes it the reference. So does "Ma référence" in any unfolded card.
-3. A picked reference goes to the front of the cards with a "Ta référence ×" label. Its comparison row names the best fill-up and what it would save ("meilleure option +1,53 $"), or says "Rien de mieux autour". The × returns to the default.
+3. A picked reference goes to the front of the cards with a "Ta référence ×" label. Its comparison row names the best fill-up and what it would save ("meilleure option +1,53 $"), or says "Rien de mieux autour". The × returns to the default reference; the card of the station that was released stays in front.
 4. Tapping a station that already has a card only brings that card forward. It does not change the reference.
 
 Everything recalculates against the reference at once: cards, list, map.
@@ -59,8 +59,8 @@ Jauge never pretends to know where the person is.
 ![Overview of a place](img/overview.webp)
 
 - the map fitted to the place;
-- every station's price (the few cheapest get the solid signs);
-- the list sorted by posted price, one line per station;
+- every station's price (the few lowest get the solid signs, and the lowest of all takes the orange, since nothing is ranked yet);
+- the list sorted by posted price, one line per station: the stations the map of the place shows, and any other within the search radius of its middle;
 - no cards.
 
 Tapping a station there makes it the **starting point**: it becomes the reference, and distances and savings are calculated from it as if the person were standing there. The cards appear. The × on "Ta référence" returns to the overview.
@@ -164,7 +164,7 @@ Shown once. The name, three lines saying what Jauge does, two buttons ("Autour d
 - No instruction text anywhere.
 - An action keeps one name everywhere: "Y aller", "Ma référence", "Meilleur plein", "Prix inexact ?".
 - The source line is "Prix déclarés par les stations à la Régie de l'énergie" (shortened to "…à la Régie" where space is tight).
-- Prices are normally at most half an hour old. When they could not be refreshed for more than an hour, the source line says so instead, in full ink: "Prix de la Régie pas à jour depuis le 22 nov. à 14 h" (on a phone, where the line is short, "Prix pas à jour depuis le 22 nov. à 14 h"). Old prices never pass for current ones.
+- Prices are asked for again every five minutes while the app is open and in view, so they are normally at most half an hour old. When they could not be refreshed for more than an hour, the source line says so instead, in full ink: "Prix de la Régie pas à jour depuis le 22 nov. à 14 h" (on a phone, where the line is short, "Prix pas à jour depuis le 22 nov. à 14 h"). Old prices never pass for current ones.
 
 ## Not designed yet
 

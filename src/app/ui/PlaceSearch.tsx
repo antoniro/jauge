@@ -19,6 +19,11 @@ export function PlaceSearch({ towns, locating, onTown, onMyPosition }: Props) {
     const wanted = plain(query.trim())
     return (wanted ? towns.filter((town) => plain(town.name).includes(wanted)) : towns).slice(0, SHOWN_AT_ONCE)
   }, [query, towns])
+  /** Names that two towns share: those rows also say which region they are in. */
+  const shared = useMemo(() => {
+    const seen = new Set<string>()
+    return new Set(towns.filter((town) => seen.size === seen.add(town.name).size).map((town) => town.name))
+  }, [towns])
   return (
     <div className="place-search">
       <label className="search-field">
@@ -43,13 +48,14 @@ export function PlaceSearch({ towns, locating, onTown, onMyPosition }: Props) {
           </button>
         </li>
         {found.map((town) => (
-          <li key={town.name}>
+          <li key={`${town.name}|${town.region}`}>
             <button className="place-row" onClick={() => onTown(town)}>
               <span className="place-row-icon">
                 <IconPinMark />
               </span>
               <b>{town.name}</b>
               <small>
+                {shared.has(town.name) && `${town.region} · `}
                 {town.stations} {town.stations > 1 ? 'stations' : 'station'}
               </small>
             </button>

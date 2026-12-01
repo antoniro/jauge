@@ -26,14 +26,14 @@ function byArea(stations: Station[], fuel: Fuel, areaOf: (station: Station) => s
   return groups
 }
 
-const cheapest = (group: Station[], fuel: Fuel) => group.reduce((a, b) => (b.prices[fuel]! < a.prices[fuel]! ? b : a))
+const lowestOf = (group: Station[], fuel: Fuel) => group.reduce((a, b) => (b.prices[fuel]! < a.prices[fuel]! ? b : a))
 
-/** One price per administrative region, placed on the region's middle station. */
+/** One price per administrative region, placed in the middle of the region's stations. */
 export function regionPrices(stations: Station[], fuel: Fuel): AreaPrice[] {
   return [...byArea(stations, fuel, (s) => s.region)]
     .filter(([, group]) => group.length >= REGION_MIN_STATIONS)
     .map(([name, group]) => {
-      const lowest = cheapest(group, fuel)
+      const lowest = lowestOf(group, fuel)
       const lat = middle(group.map((s) => s.lat))
       const lon = middle(group.map((s) => s.lon))
       return { name, lowest, price: lowest.prices[fuel]!, lat, lon }
@@ -64,7 +64,7 @@ export function placePrices(
   const prices = new Map<string, AreaPrice>()
   for (const [key, group] of groups) {
     const { name, lat, lon } = labels.get(key)!
-    const lowest = cheapest(group, fuel)
+    const lowest = lowestOf(group, fuel)
     prices.set(key, { name, lat, lon, lowest, price: lowest.prices[fuel]! })
   }
   return prices

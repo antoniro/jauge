@@ -61,7 +61,7 @@ test.describe('a place chosen by hand', () => {
     await expect(frontCard(page).getByLabel('0,00 $')).toBeVisible()
     await expect(page).toHaveScreenshot('starting-point.png')
     // releasing it goes back to the overview
-    await page.getByRole('button', { name: /Revenir à la station la plus proche/ }).click()
+    await page.getByRole('button', { name: /Ne plus prendre cette station comme référence/ }).click()
     await expect(cards(page)).toHaveCount(0)
     await expect(page.getByText('autour de Brossard').first()).toBeVisible()
   })
@@ -207,6 +207,75 @@ test.describe('with a position', () => {
   })
 })
 
+test.describe('the fuel', () => {
+  test('switching it puts the best fill-up for that fuel in front', async ({ page }, info) => {
+    await openWithPosition(page)
+    await openList(page, info.project.name === 'wide')
+    await page.getByRole('button', { name: /^3\. / }).click()
+    await expect(frontCard(page)).not.toContainText('Le meilleur plein')
+    await page.getByRole('radio', { name: 'Diesel' }).click()
+    const first = await page.locator('.list-row').first().getAttribute('aria-label')
+    const name = await frontCard(page).getByRole('heading').innerText()
+    expect(first).toContain(`1. ${name},`)
+    await expect(page.getByRole('button', { name: 'Revenir au meilleur plein' })).toHaveCount(0)
+  })
+
+  test('a station that would cost more says so, in words', async ({ page }, info) => {
+    await openWithPosition(page)
+    // a small fill-up: the detour soon costs more than the price saves
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '5 litres de moins' }).click()
+    await expect(page.getByLabel('10 litres')).toBeVisible()
+    await openList(page, info.project.name === 'wide')
+    await page.locator('.list-row:has(.list-row-savings[data-neg])').first().click()
+    await expect(frontCard(page).locator('.card-savings')).toContainText('plus cher')
+    await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', /^\d+,\d\d \$$/)
+  })
+})
+
+test.describe('the map', () => {
+  test('tapping a price sign brings that station forward', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const sign = page.locator('.price-sign:not(.quiet):not(.on):not(.best):not(.ref)').first()
+    const price = await sign.innerText()
+    await sign.dispatchEvent('click')
+    await expect(frontCard(page).locator('.card-price .odometer')).toHaveAttribute('aria-label', price)
+    await expect(frontCard(page)).not.toContainText('Le meilleur plein')
+  })
+
+  test('"Chercher ici" appears once the starting point is out of view, and opens an overview there', async ({
+    page,
+  }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    await expect(here).toHaveCount(0)
+    const { width } = page.viewportSize()!
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(width - 30, 200)
+      await page.mouse.down()
+      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
+      await page.mouse.up()
+    }
+    await here.click()
+    await expect(cards(page)).toHaveCount(0)
+    await expect(page.getByText(/autour de/).first()).toBeVisible()
+  })
+
+  test('from far away it shows one price per region', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const map = page.locator('.station-map')
+    await expect(map).toHaveAttribute('data-band', 'near')
+    await page.mouse.move(900, 300)
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 400)
+    await expect(map).toHaveAttribute('data-band', 'region')
+    await expect(page.locator('.area-bubble.region:not(.mini)').first()).toBeVisible()
+    await expect(page.locator('.price-sign span').first()).toHaveCSS('opacity', '0') // station signs step back
+  })
+})
+
 test.describe('settings', () => {
   test('litres and the car change the savings, and are remembered', async ({ page }) => {
     await openWithPosition(page)
@@ -238,9 +307,7 @@ test.describe('settings', () => {
     await settings.getByRole('button', { name: 'Consomme plus' }).click() // 10,0
     await expect(settings.getByRole('radio', { name: 'VUS ou camion' })).toBeChecked()
   })
-})
 
-test.describe('settings', () => {
   test('"Y aller" opens the maps app chosen in the settings', async ({ page }) => {
     await openWithPosition(page)
     const go = frontCard(page).getByRole('link', { name: /Y aller/ })
@@ -324,6 +391,7 @@ test.describe('how it looks', () => {
         .getByRole('button', { name: /Voir les détails/ })
         .click()
       await expect(frontCard(page).getByRole('img', { name: /Prix des 7 derniers jours/ })).toBeVisible()
+      await expect(frontCard(page).locator('.price-chart-line path.step')).toHaveCount(1) // the history has arrived
       await expect(page).toHaveScreenshot('dark-unfolded.png')
     })
     test('first open', async ({ page }) => {

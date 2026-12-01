@@ -105,9 +105,9 @@ body {
   text-wrap: balance;
 }
 /* prices that could not be refreshed: the line says when they date from, in full ink so that it is noticed */
-.source-line[data-stale],
-.list-source[data-stale],
-.side-panel-source[data-stale] {
+.source-line[data-out-of-date],
+.list-source[data-out-of-date],
+.side-panel-source[data-out-of-date] {
   color: var(--ink);
   font-weight: 600;
 }

@@ -1,7 +1,7 @@
 // Pure logic of the price collector: no network, no files. See docs/data.md for the file formats.
 import { createHash } from 'node:crypto'
 
-export const FUEL_KEY = { Régulier: 'R', Super: 'S', Diesel: 'D' }
+const FUEL_KEY = { Régulier: 'R', Super: 'S', Diesel: 'D' }
 export const FUELS = ['R', 'S', 'D']
 
 /** Quebec, generously. A station outside this box has no usable position (the feed has at least one at 0, 0). */
@@ -29,25 +29,26 @@ export const parsePrice = (text) => {
 export function toStations(feed) {
   const stations = [],
     skipped = []
-  for (const f of feed.features ?? []) {
-    const p = f.properties ?? {}
-    const [lon, lat] = f.geometry?.coordinates ?? []
+  for (const feature of feed.features ?? []) {
+    const listed = feature.properties ?? {}
+    const [lon, lat] = feature.geometry?.coordinates ?? []
     if (typeof lat !== 'number' || typeof lon !== 'number' || !inQuebec(lat, lon)) {
-      skipped.push({ name: p.Name ?? null, address: p.Address ?? null, reason: 'no usable position' })
+      skipped.push({ name: listed.Name ?? null, address: listed.Address ?? null, reason: 'no usable position' })
       continue
     }
     const prices = {}
-    for (const x of p.Prices ?? []) {
-      const k = FUEL_KEY[x.GasType]
-      const price = x.IsAvailable ? parsePrice(x.Price) : null
-      if (k && price != null) prices[k] = price
+    for (const posted of listed.Prices ?? []) {
+      const fuel = FUEL_KEY[posted.GasType]
+      const price = posted.IsAvailable ? parsePrice(posted.Price) : null
+      if (fuel && price != null) prices[fuel] = price
     }
+    // short keys: the file holds some 2,500 stations (docs/data.md)
     stations.push({
-      id: stationId(p.Address, lat, lon),
-      n: p.Name,
-      b: !p.brand || p.brand === 'Aucun' ? null : p.brand,
-      a: p.Address,
-      r: p.Region,
+      id: stationId(listed.Address, lat, lon),
+      n: listed.Name,
+      b: !listed.brand || listed.brand === 'Aucun' ? null : listed.brand,
+      a: listed.Address,
+      r: listed.Region,
       lat: +lat.toFixed(5),
       lon: +lon.toFixed(5),
       p: prices,
@@ -61,7 +62,8 @@ export const stamp = (iso) => new Date(iso).toISOString().replace(/\.\d+Z$/, 'Z'
 
 /**
  * Compares the stations seen now with those of the previous run.
- * Returns the price changes to append to the history, and the stations carrying, per fuel, when its price last changed (`t`, unix seconds).
+ * Returns the price changes to append to the history (each with the price it replaces and since when that one held),
+ * and the stations carrying, per fuel, when its price last changed (`t`, unix seconds).
  * - a station or fuel seen for the first time gets a line too, so every history starts with a known price;
  * - a fuel that is no longer sold gets a line with an empty price;
  * - a station that left the feed gets nothing: we cannot know why.
@@ -80,7 +82,8 @@ export function diff(previous, stations, at) {
         if (now != null && old?.t?.[fuel] != null) t[fuel] = old.t[fuel]
         continue
       }
-      changes.push({ id: s.id, fuel, price: now })
+      const held = was != null && old.t?.[fuel] != null ? { price: was, since: old.t[fuel] } : null
+      changes.push({ id: s.id, fuel, price: now, held })
       if (now != null) t[fuel] = seconds
     }
     return { ...s, t }
@@ -91,6 +94,18 @@ export function diff(previous, stations, at) {
 /** One file per station per month, so the app only ever downloads a few small files for a chart. */
 export const historyFile = (id, at) => `h/${stamp(at).slice(0, 7)}/${id}.csv`
 export const historyLine = (at, fuel, price) => `${stamp(at)},${fuel},${price ?? ''}\n`
+
+/**
+ * What to add to a station's file of the month for one price change, given what the file already holds.
+ * When it is the fuel's first line of the month, the price that held until now goes first, with its own earlier
+ * date: each month's file then says on its own which price was in force before its first change.
+ */
+export function historyLines(fileSoFar, change, at) {
+  const fuelIsThere = fileSoFar.split('\n').some((line) => line.split(',')[1] === change.fuel)
+  const carried =
+    change.held && !fuelIsThere ? historyLine(new Date(change.held.since * 1000), change.fuel, change.held.price) : ''
+  return carried + historyLine(at, change.fuel, change.price)
+}
 
 /** A feed that suddenly lost most of its stations is broken, not news. */
 export const looksBroken = (previousCount, count) => count === 0 || (previousCount > 0 && count < previousCount * 0.5)

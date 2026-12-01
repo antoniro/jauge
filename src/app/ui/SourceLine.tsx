@@ -9,14 +9,15 @@ interface Props {
   /** where space is tight: the shortest wording that still says it */
   short?: boolean
   /** when the prices date from, if they are not current */
-  staleSince?: number | null
+  outOfDateSince?: number | null
 }
 
-export function SourceLine({ className, short = false, staleSince = null }: Props) {
-  if (staleSince != null) {
+export function SourceLine({ className, short = false, outOfDateSince = null }: Props) {
+  if (outOfDateSince != null) {
     return (
-      <p className={className} data-stale>
-        {short ? 'Prix' : 'Prix de la Régie'} pas à jour depuis le {day.format(staleSince)} à {hour.format(staleSince)}
+      <p className={className} data-out-of-date>
+        {short ? 'Prix' : 'Prix de la Régie'} pas à jour depuis le {day.format(outOfDateSince)} à{' '}
+        {hour.format(outOfDateSince)}
       </p>
     )
   }

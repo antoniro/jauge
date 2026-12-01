@@ -2,7 +2,7 @@
 import '@fontsource-variable/big-shoulders'
 import '@fontsource-variable/instrument-sans'
 import { MotionConfig } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import MainScreen from './MainScreen'
 import { useSettings } from './state/settings'
 import { useStations } from './state/useStations'
@@ -22,14 +22,15 @@ function useDarkDevice() {
 }
 
 export default function App() {
-  const { stations, staleSince } = useStations()
+  const { stations, outOfDateSince } = useStations()
   const [settings, changeSettings] = useSettings()
   const deviceIsDark = useDarkDevice()
   const dark = settings.theme === 'auto' ? deviceIsDark : settings.theme === 'dark'
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight })
 
-  useEffect(() => {
+  // before the first paint: every colour hangs on this attribute
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }, [dark])
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function App() {
       <div ref={box} className="app" style={cssVariables}>
         <MainScreen
           stations={stations}
-          staleSince={staleSince}
+          outOfDateSince={outOfDateSince}
           settings={settings}
           onSettings={changeSettings}
           dark={dark}

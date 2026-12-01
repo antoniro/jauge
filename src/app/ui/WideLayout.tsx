@@ -14,27 +14,26 @@ export function WideLayout({
   screen,
   settings,
   actions,
-  staleSince,
+  outOfDateSince,
   list,
 }: LayoutProps) {
-  const card = shown.kind === 'ranking' ? shown.cards[front] : undefined
   return (
     <>
       <SidePanel
         controls={controls}
         count={shown.kind !== 'nothing' && <StationCount shown={shown} />}
-        source={<SourceLine className="side-panel-source" staleSince={staleSince} />}
+        source={<SourceLine className="side-panel-source" outOfDateSince={outOfDateSince} />}
       >
         {list}
       </SidePanel>
-      {shown.kind === 'ranking' && card && (
+      {shown.kind === 'ranking' && (
         <div
           className="card-dock"
           style={{ ['--more-max' as string]: `${height - WIDE.dockBottom - CARD_HEIGHT - WIDE.headroom}px` }}
         >
           <StationCard
-            key={card.ranked.station.id}
-            card={card}
+            key={shown.cards[front].station.id}
+            ranked={shown.cards[front]}
             front
             unfolded={screen.unfolded}
             settings={settings}

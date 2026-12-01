@@ -80,13 +80,13 @@ export function CardRail({
           // a flick carries on to the next card
           const landed = clamp(Math.round((-x.get() - drag.velocity.x * 0.18) / PITCH), 0, cards.length - 1)
           if (landed === front) animate(x, -landed * PITCH, spring)
-          else actions.select(cards[landed].ranked.station.id)
+          else actions.select(cards[landed].station.id)
         }}
       >
-        {cards.map((card, i) => (
+        {cards.map((ranked, i) => (
           <StationCard
-            key={card.ranked.station.id}
-            card={card}
+            key={ranked.station.id}
+            ranked={ranked}
             front={i === front}
             unfolded={unfolded}
             settings={settings}
@@ -97,11 +97,11 @@ export function CardRail({
         ))}
       </motion.div>
       <div className="page-dots" aria-hidden>
-        {cards.map((card, i) => (
+        {cards.map((ranked, i) => (
           <i
-            key={card.ranked.station.id}
+            key={ranked.station.id}
             data-on={i === front || undefined}
-            data-best={card.ranked === shown.best || undefined}
+            data-best={ranked === shown.best || undefined}
           />
         ))}
       </div>

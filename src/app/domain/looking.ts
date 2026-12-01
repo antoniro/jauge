@@ -25,34 +25,30 @@ export interface Choices {
   radiusKm: number | null
 }
 
-export interface Card {
-  ranked: Ranked
-  label: 'best' | 'reference' | null
+/** Stations ranked by real savings from a starting point. */
+export interface RankingShown extends Ranking {
+  kind: 'ranking'
+  /** the starting point: the person's position, or the station they tapped in a place */
+  start: Point
+  /** the reference is one the person picked, not the closest station by default */
+  referencePicked: boolean
+  /** the best fill-up: the first of the list */
+  best: Ranked
+  /** on a picked reference: the best fill-up, when it is worth mentioning */
+  better: Ranked | null
+  /** the stations that get a card, in the order of the cards */
+  cards: Ranked[]
 }
 
 export type Shown =
   | { kind: 'nothing' }
   /** A place before a starting point is picked: its stations by posted price. Nothing is ranked by real savings. */
   | { kind: 'overview'; place: Place; stations: Station[] }
-  | {
-      kind: 'ranking'
-      /** the starting point: the person's position, or the station they tapped in a place */
-      start: Point
-      ranking: Ranking
-      reference: Ranked
-      /** the reference is one the person picked, not the closest station by default */
-      referencePicked: boolean
-      /** the best fill-up */
-      best: Ranked
-      /** on a picked reference: the best fill-up, when it is worth mentioning */
-      better: Ranked | null
-      cards: Card[]
-    }
-export type RankingShown = Extract<Shown, { kind: 'ranking' }>
+  | RankingShown
 
 /** How many of the best stations get a card, and a solid sign on the map. */
 const CARD_COUNT = 12
-/** In an overview nothing is ranked: the cheapest few simply get the solid signs. */
+/** In an overview nothing is ranked: the few lowest posted prices simply get the solid signs. */
 const OVERVIEW_SIGNS = 8
 const OVERVIEW_KM = 10
 
@@ -82,14 +78,12 @@ export function show(stations: Station[], looking: Looking, choices: Choices): S
   }
 
   const ranking = rank({ stations, from: start, ...choices, referenceId })
-  const { reference } = ranking
-  if (!reference) return NOTHING
-  const referencePicked = reference.station.id === referenceId
+  if (!ranking) return NOTHING
+  const referencePicked = ranking.reference.station.id === referenceId
   return {
     kind: 'ranking',
     start,
-    ranking,
-    reference,
+    ...ranking,
     referencePicked,
     best: ranking.list[0],
     better: referencePicked ? betterOption(ranking) : null,
@@ -98,22 +92,15 @@ export function show(stations: Station[], looking: Looking, choices: Choices): S
 }
 
 /** The best stations, best first. A picked reference goes in front; the default one stays where it ranks, or last. */
-function cardsOf(ranking: Ranking, referencePicked: boolean): Card[] {
-  const cards = ranking.list
-    .slice(0, CARD_COUNT)
-    .map((ranked, i): Card => ({ ranked, label: ranked.isReference ? 'reference' : i === 0 ? 'best' : null }))
-  const at = cards.findIndex((card) => card.ranked.isReference)
-  const own: Card = { ranked: ranking.reference!, label: 'reference' }
-  if (referencePicked) {
-    if (at >= 0) cards.splice(at, 1)
-    cards.unshift(own)
-  } else if (at < 0) cards.push(own)
-  return cards
+function cardsOf({ list, reference }: Ranking, referencePicked: boolean): Ranked[] {
+  const cards = list.slice(0, CARD_COUNT)
+  if (referencePicked) return [reference, ...cards.filter((ranked) => ranked !== reference)]
+  return cards.includes(reference) ? cards : [...cards, reference]
 }
 
 /** The stations that get a solid sign on the map, most important first. */
 export function signsOf(shown: Shown): Station[] {
-  if (shown.kind === 'ranking') return shown.cards.map((card) => card.ranked.station)
+  if (shown.kind === 'ranking') return shown.cards.map((ranked) => ranked.station)
   if (shown.kind === 'overview') return shown.stations.slice(0, OVERVIEW_SIGNS)
   return []
 }

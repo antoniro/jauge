@@ -1,5 +1,5 @@
 // The shape of the price chart's line.
-export interface XY {
+interface XY {
   x: number
   y: number
 }

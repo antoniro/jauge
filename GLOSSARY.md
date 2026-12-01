@@ -30,6 +30,10 @@ _Avoid_: Wrong price, app error, bug
 A Posted price that has not changed for 3 days or more, which usually means the Station stopped updating it with the Régie.
 _Avoid_: Old price, outdated price, frozen price
 
+**Out-of-date prices**:
+Posted prices the app could not refresh for more than an hour. The app then says since when, instead of showing them as current. Not the same as a Stale price, which is about one Station.
+_Avoid_: Stale data, old prices
+
 **Price change**:
 The moment a Station's Posted price for a Fuel type becomes a different number. A Station can have several in one day.
 _Avoid_: Update, tick
@@ -49,7 +53,7 @@ How much fuel the person's vehicle uses, in litres per 100 km. It defaults to 8 
 _Avoid_: Mileage, efficiency, MPG
 
 **Search radius**:
-How far around the person the app looks for Stations to rank. It defaults to 10 km, widens to 25 km when fewer than 5 Stations are found, and the person can change it.
+How far around the Starting point the app looks for Stations to rank (and, in an Overview, how far around the middle of the Place it lists them). It defaults to 10 km, widens to 25 km when fewer than 5 Stations are found, and the person can change it.
 _Avoid_: Range, zone, area
 
 **Reference station**:

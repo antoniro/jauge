@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { diff, historyFile, historyLine, looksBroken, parsePrice, stamp, stationId, toStations } from './lib.mjs'
+import {
+  diff,
+  historyFile,
+  historyLine,
+  historyLines,
+  looksBroken,
+  parsePrice,
+  stamp,
+  stationId,
+  toStations,
+} from './lib.mjs'
 
 const feature = (over = {}) => ({
   geometry: { coordinates: [-73.49946, 45.53646] },
@@ -62,8 +72,8 @@ const station = (p, t) => ({ id: 'abc', p, ...(t ? { t } : {}) })
 test('a station seen for the first time gets a starting line per fuel', () => {
   const { changes, stations } = diff([], [station({ R: 139.9, S: 164.9 })], at)
   assert.deepEqual(changes, [
-    { id: 'abc', fuel: 'R', price: 139.9 },
-    { id: 'abc', fuel: 'S', price: 164.9 },
+    { id: 'abc', fuel: 'R', price: 139.9, held: null },
+    { id: 'abc', fuel: 'S', price: 164.9, held: null },
   ])
   assert.deepEqual(stations[0].t, { R: seconds(at), S: seconds(at) })
 })
@@ -78,14 +88,15 @@ test('an unchanged price writes nothing and keeps the time of its last change', 
 test('a changed price writes one line and restarts its clock', () => {
   const first = diff([], [station({ R: 139.9, S: 164.9 })], at).stations
   const { changes, stations } = diff(first, [station({ R: 141.9, S: 164.9 })], later)
-  assert.deepEqual(changes, [{ id: 'abc', fuel: 'R', price: 141.9 }])
+  // with the price it replaces, and since when that one held
+  assert.deepEqual(changes, [{ id: 'abc', fuel: 'R', price: 141.9, held: { price: 139.9, since: seconds(at) } }])
   assert.deepEqual(stations[0].t, { R: seconds(later), S: seconds(at) })
 })
 
 test('a fuel that is no longer sold writes a line with no price', () => {
   const first = diff([], [station({ R: 139.9, D: 189.9 })], at).stations
   const { changes, stations } = diff(first, [station({ R: 139.9 })], later)
-  assert.deepEqual(changes, [{ id: 'abc', fuel: 'D', price: null }])
+  assert.deepEqual(changes, [{ id: 'abc', fuel: 'D', price: null, held: { price: 189.9, since: seconds(at) } }])
   assert.deepEqual(stations[0].t, { R: seconds(at) })
 })
 
@@ -99,6 +110,19 @@ test('history is one file per station per month, one line per change', () => {
   assert.equal(historyFile('abc', at), 'h/2026-11/abc.csv')
   assert.equal(historyLine(at, 'R', 139.9), '2026-11-26T20:20:00Z,R,139.9\n')
   assert.equal(historyLine(at, 'D', null), '2026-11-26T20:20:00Z,D,\n')
+})
+
+test("a fuel's first line of a month is preceded by the price that held until then", () => {
+  const change = { id: 'abc', fuel: 'R', price: 141.9, held: { price: 139.9, since: seconds(at) } }
+  const nextMonth = '2026-12-03T09:00:00Z'
+  // an empty file, or one that only has other fuels: the month's file must stand on its own
+  const lines = '2026-11-26T20:20:00Z,R,139.9\n2026-12-03T09:00:00Z,R,141.9\n'
+  assert.equal(historyLines('', change, nextMonth), lines)
+  assert.equal(historyLines('2026-12-01T10:00:00Z,D,189.9\n', change, nextMonth), lines)
+  // the fuel is already there: only the change
+  assert.equal(historyLines('2026-12-01T10:00:00Z,R,139.9\n', change, nextMonth), '2026-12-03T09:00:00Z,R,141.9\n')
+  // nothing held before (first seen, or the fuel was not sold): only the change
+  assert.equal(historyLines('', { ...change, held: null }, nextMonth), '2026-12-03T09:00:00Z,R,141.9\n')
 })
 
 test('a feed that lost most of its stations is treated as broken', () => {

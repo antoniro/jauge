@@ -18,8 +18,6 @@
   --line: rgba(20, 23, 28, 0.1);
   --pill: #000000;
   --on-pill: #ffffff;
-  --sign: #000000;
-  --on-sign: #ffffff;
   --map-land: #e9ebef;
   --map-water: #c9d4e2;
   --map-road: #ffffff;
@@ -39,8 +37,6 @@
   --line: rgba(255, 255, 255, 0.1);
   --pill: #f1f3f6;
   --on-pill: #000000;
-  --sign: #000000;
-  --on-sign: #ffffff;
   --map-land: #14171b;
   --map-water: #07090b;
   --map-road: #2b3037;

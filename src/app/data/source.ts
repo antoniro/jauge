@@ -69,20 +69,34 @@ function loadMeta(): Promise<Meta | null> {
   return meta
 }
 
+/** The text of one station's history file for a month ("2026-11"); empty when it has none. */
+export type ReadMonth = (stationId: string, month: string) => Promise<string>
+const readSavedMonth: ReadMonth = async (stationId, month) => (await get(`h/${month}/${stationId}.csv`))?.text() ?? ''
+/** Nothing was collected before this moment, so older months are not asked for. */
+const collectedSince = async () => Date.parse((await loadMeta())?.since ?? '') || 0
+
 /**
- * One station's price changes for one fuel over a period, oldest first.
- * A price that did not change during the period has no line in those months' files: then the station itself
- * says since when it has been charging its current price.
+ * One station's price changes for one fuel over a period, oldest first, including the last change before the
+ * period when the files have it (each month's file repeats the price that held when the month began).
+ * A price that did not change at all lately has no line in those files: then the station itself says since when
+ * it has been charging the price it posts.
  */
-export async function loadHistory(station: Station, fuel: Fuel, from: number, to: number): Promise<Change[]> {
-  // nothing was collected before `since`, so older months are not asked for
-  const since = Date.parse((await loadMeta())?.since ?? '')
-  const months = monthsBetween(Number.isNaN(since) ? from : Math.max(from, since), to)
-  const files = await Promise.all(months.map((month) => get(`h/${month}/${station.id}.csv`)))
-  const texts = await Promise.all(files.map((file) => (file ? file.text() : '')))
-  const changes = texts.flatMap((text) => parseHistory(text, fuel))
+export async function loadHistory(
+  station: Station,
+  fuel: Fuel,
+  from: number,
+  to: number,
+  read: ReadMonth = readSavedMonth,
+  since: Promise<number> = collectedSince(),
+): Promise<Change[]> {
+  const months = monthsBetween(Math.max(from, await since), to)
+  const texts = await Promise.all(months.map((month) => read(station.id, month)))
+  const changes = texts
+    .flatMap((text) => parseHistory(text, fuel))
+    // a line repeated at the top of the next month's file
+    .filter((change, i, all) => change.at !== all[i - 1]?.at)
   const price = station.prices[fuel]
   const changedAt = station.changedAt[fuel]
-  if (!changes.length && price != null && changedAt != null) return [{ at: changedAt, price: price }]
+  if (!changes.length && price != null && changedAt != null) return [{ at: changedAt, price }]
   return changes
 }

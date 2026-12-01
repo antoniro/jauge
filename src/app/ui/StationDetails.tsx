@@ -1,7 +1,5 @@
 // What a station's card unfolds to show: why the savings are what they are, its other fuels, the price chart,
 // "Ma référence" and "Prix inexact ?".
-import { useCallback } from 'react'
-import { loadHistory } from '../data/source'
 import { FUEL_LABEL, fmtKm, fmtMoney, fmtPrice, isNothing, signedMoney } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
@@ -16,13 +14,14 @@ interface Props {
   ranked: Ranked
   shown: RankingShown
   actions: Actions
+  /** the card is unfolded: the details are in view */
+  open: boolean
 }
 
-export function StationDetails({ fuel, ranked, shown, actions }: Props) {
+export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
   const { station, isReference } = ranked
   const { reference, referencePicked } = shown
   const { id } = station
-  const history = useCallback((from: number, to: number) => loadHistory(station, fuel, from, to), [station, fuel])
   return (
     <>
       {!isReference && (
@@ -53,7 +52,7 @@ export function StationDetails({ fuel, ranked, shown, actions }: Props) {
           </p>
         ))}
       </div>
-      <PriceChart key={fuel} price={ranked.price} load={history} />
+      <PriceChart key={fuel} station={station} fuel={fuel} inView={open} />
       <div className="card-actions">
         <button
           className="outline-button"
@@ -71,7 +70,7 @@ export function StationDetails({ fuel, ranked, shown, actions }: Props) {
           className="outline-button"
           onClick={(e) => {
             e.stopPropagation()
-            actions.openSheet({ report: id })
+            actions.openSheet('report')
           }}
         >
           <IconFlag />

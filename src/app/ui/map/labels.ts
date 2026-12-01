@@ -24,7 +24,7 @@ export function placeLabelLayers(map: maplibregl.Map): LabelLayer[] {
 }
 
 /** A place name and where it is on screen, in px. */
-export interface ScreenLabel extends PlaceLabel {
+interface ScreenLabel extends PlaceLabel {
   x: number
   y: number
 }

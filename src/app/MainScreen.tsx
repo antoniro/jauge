@@ -36,7 +36,7 @@ const StationMap = lazy(() => import('./ui/map/StationMap'))
 interface Props {
   stations: Station[]
   /** when the prices date from, if they are not current */
-  staleSince: number | null
+  outOfDateSince: number | null
   settings: SettingsType
   onSettings: ChangeSettings
   dark: boolean
@@ -45,7 +45,7 @@ interface Props {
   height: number
 }
 
-export default function MainScreen({ stations, staleSince, settings, onSettings, dark, wide, height }: Props) {
+export default function MainScreen({ stations, outOfDateSince, settings, onSettings, dark, wide, height }: Props) {
   const { screen, shown, front, locating, notice, actions } = useScreen(stations, settings)
   const { looking, sheet } = screen
   const { fuel } = settings
@@ -53,9 +53,9 @@ export default function MainScreen({ stations, staleSince, settings, onSettings,
   const signs = useMemo(() => signsOf(shown), [shown])
 
   const ranking = shown.kind === 'ranking' ? shown : null
-  const selected = ranking?.cards[front].ranked.station ?? null
+  const selected = ranking?.cards[front] ?? null
   const unfolded = ranking != null && screen.unfolded
-  const reported = typeof sheet === 'object' && ranking?.ranking.list.find((r) => r.station.id === sheet?.report)
+  const reported = sheet === 'report' ? selected : null
 
   const controls: Controls = {
     placeName: placeName(looking),
@@ -65,8 +65,7 @@ export default function MainScreen({ stations, staleSince, settings, onSettings,
     fillLitres: settings.fillLitres,
     onFuel: (fuel: Fuel) => {
       onSettings({ fuel })
-      // the answer for another fuel is its own best fill-up, not the station that was in front
-      actions.select(null)
+      actions.changeFuel()
     },
     onLitres: (fillLitres) => onSettings({ fillLitres }),
     onPlace: () => actions.openSheet('place'),
@@ -80,12 +79,12 @@ export default function MainScreen({ stations, staleSince, settings, onSettings,
     screen,
     settings,
     actions,
-    staleSince,
+    outOfDateSince,
     list: (
       <StationList
         fuel={fuel}
         shown={shown}
-        selectedId={selected?.id}
+        selectedId={selected?.station.id}
         onPick={actions.pick}
         onUnfold={actions.unfold}
       />
@@ -108,7 +107,7 @@ export default function MainScreen({ stations, staleSince, settings, onSettings,
           signs={signs}
           bestId={ranking ? ranking.best.station.id : signs[0]?.id}
           referenceId={ranking?.reference.station.id}
-          selected={selected}
+          selected={selected?.station ?? null}
           position={looking.at === 'position' ? looking.position : null}
           start={ranking?.start ?? null}
           bounds={!ranking && looking.at === 'place' ? looking.place.bounds : null}
@@ -134,7 +133,7 @@ export default function MainScreen({ stations, staleSince, settings, onSettings,
       <Sheet open={sheet === 'settings'} onClose={actions.closeSheet} wide={wide} label="Réglages">
         <Settings settings={settings} onChange={onSettings} />
       </Sheet>
-      <Sheet open={Boolean(reported)} onClose={actions.closeSheet} wide={wide} label="Signaler un prix inexact">
+      <Sheet open={reported != null} onClose={actions.closeSheet} wide={wide} label="Signaler un prix inexact">
         {reported && <ReportPrice fuel={fuel} ranked={reported} />}
       </Sheet>
     </div>

@@ -54,13 +54,13 @@ const OUR_MOVE_MS = 80
 const ROOM = { above: 20, below: 24, beside: 64 }
 
 /** Which of the solid signs stand out. */
-export interface Marks {
+interface Marks {
   bestId?: string
   referenceId?: string
   selectedId?: string
 }
 
-export interface View {
+interface View {
   /** the starting point, when there is one */
   start: Point | null
   selected: Station | null
@@ -125,6 +125,7 @@ export class PriceMap {
   private movedByUsAt = 0
   /** the camera has been put somewhere once: from then on it glides instead of jumping */
   private placed = false
+  private lastView = ''
 
   constructor(box: HTMLElement, dark: boolean) {
     this.box = box
@@ -196,6 +197,10 @@ export class PriceMap {
    */
   lookAt({ start, selected, bounds, cover }: View) {
     this.whenReady(() => {
+      // asked again for the same view (the prices were refreshed, say): the person may have moved the map since
+      const view = JSON.stringify([start && lngLat(start), selected && lngLat(selected), bounds, cover])
+      if (view === this.lastView) return
+      this.lastView = view
       this.start = start
       this.padding = {
         top: cover.top + ROOM.above,
@@ -422,7 +427,7 @@ export class PriceMap {
     })
   }
 
-  /** Whatever would sit on top of something more important shrinks to a dot (the "mini" style). */
+  /** Whatever would sit on top of something more important steps back (the "mini" style: a sign shrinks to a dot, a tag or a bubble hides). */
   private declutter() {
     const taken: Box[] = []
     const settle = (tags: Iterable<Tag>, boxAt: (tag: Tag, x: number, y: number) => Box) => {

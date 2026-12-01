@@ -25,8 +25,11 @@ export interface Station extends Point {
 /** What a station is called on screen: its banner, or its own name when it has none. */
 export const stationName = (s: Station) => s.brand ?? s.name
 
+/** "37 rue Ontario, CP 69, Notre-Dame-du-Nord": the street comes first and the town last, whatever is in between. */
 function addressParts(address: string) {
-  const [street, town = ''] = address.split(',').map((part) => part.trim())
+  const parts = address.split(',').map((part) => part.trim())
+  const street = parts[0]
+  const town = parts.length > 1 ? parts[parts.length - 1] : ''
   // the Régie writes some towns in capitals
   const shouted = town !== '' && town === town.toUpperCase()
   return { street, town: shouted ? town.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase()) : town }

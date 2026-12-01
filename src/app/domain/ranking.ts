@@ -19,8 +19,8 @@ export interface Ranked {
 export interface Ranking {
   /** highest real savings first */
   list: Ranked[]
-  /** null only when no station sells the fuel */
-  reference: Ranked | null
+  reference: Ranked
+  /** the search radius that was used */
   radiusKm: number
 }
 
@@ -33,9 +33,9 @@ export interface RankInput {
   /** litres per 100 km */
   consumption: number
   /** null = automatic: 10 km, widened to 25 km when fewer than 5 stations are found */
-  radiusKm?: number | null
-  /** the reference the person picked; without it, the closest station selling the fuel */
-  referenceId?: string | null
+  radiusKm: number | null
+  /** the reference the person picked; null = the closest station selling the fuel */
+  referenceId: string | null
 }
 
 const RADIUS_KM = 10
@@ -58,16 +58,17 @@ export function straightKm(a: Point, b: Point) {
 
 export const roadKm = (a: Point, b: Point) => straightKm(a, b) * ROAD_FACTOR
 
-export function rank(input: RankInput): Ranking {
+/** Null when no station sells the fuel. */
+export function rank(input: RankInput): Ranking | null {
   const { fuel, fillLitres, consumption } = input
   const selling = input.stations
     .filter((s) => s.prices[fuel] != null)
     .map((station) => ({ station, price: station.prices[fuel]!, km: roadKm(input.from, station) }))
     .sort((a, b) => a.km - b.km)
-  let radiusKm = input.radiusKm ?? RADIUS_KM
-  if (!selling.length) return { list: [], reference: null, radiusKm }
+  if (!selling.length) return null
 
   const ref = (input.referenceId && selling.find((x) => x.station.id === input.referenceId)) || selling[0]
+  let radiusKm = input.radiusKm ?? RADIUS_KM
   let inside = selling.filter((x) => x.km <= radiusKm)
   if (inside.length < ENOUGH_STATIONS && input.radiusKm == null) {
     radiusKm = WIDER_RADIUS_KM
@@ -76,14 +77,16 @@ export function rank(input: RankInput): Ranking {
   // a picked reference stays in the list even outside the radius
   if (!inside.includes(ref)) inside.push(ref)
 
-  const list = inside.map((x): Ranked => {
+  const compare = (x: (typeof selling)[number]): Ranked => {
     const extraKm = Math.max(0, x.km - ref.km) * 2
     const detourCost = ((extraKm * consumption) / 100) * (ref.price / 100)
     const priceSaving = ((ref.price - x.price) / 100) * fillLitres
     return { ...x, extraKm, detourCost, priceSaving, realSavings: priceSaving - detourCost, isReference: x === ref }
-  })
+  }
+  const reference = compare(ref)
+  const list = inside.map((x) => (x === ref ? reference : compare(x)))
   list.sort((a, b) => b.realSavings - a.realSavings || a.km - b.km)
-  return { list, reference: list.find((r) => r.isReference)!, radiusKm }
+  return { list, reference, radiusKm }
 }
 
 /** On a reference the person picked: the best fill-up, when it saves at least 50 cents more. */

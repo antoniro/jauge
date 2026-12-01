@@ -2,9 +2,11 @@
 // A smooth line: flat while the price holds, a soft ramp at each change, the area fading out underneath, a bold dot
 // for "now". Every change shows, several in one day included. Slide along it to read the price at any moment.
 import { useEffect, useId, useState } from 'react'
+import { loadHistory } from '../data/source'
 import { fmtPrice } from '../domain/format'
 import type { Change } from '../domain/history'
 import { priceAt, priceLine } from '../domain/history'
+import type { Fuel, Station } from '../domain/station'
 import { linePath } from './chartLine'
 import { clamp } from './clamp'
 import { Segmented } from './Segmented'
@@ -48,32 +50,36 @@ function caption(knownFrom: number | undefined, lastChange: number | undefined, 
 }
 
 interface Props {
-  /** the posted price now */
-  price: number
-  load: (from: number, to: number) => Promise<Change[]>
+  station: Station
+  fuel: Fuel
+  /** the chart can be seen: its history is only downloaded then */
+  inView: boolean
 }
 
-export function PriceChart({ price, load }: Props) {
+export function PriceChart({ station, fuel, inView }: Props) {
+  const price = station.prices[fuel]!
   const gradient = useId()
   const [days, setDays] = useState(7)
   const [now] = useState(() => Date.now())
-  const [changes, setChanges] = useState<Change[]>([])
+  const [changes, setChanges] = useState<Change[] | null>(null)
   /** the moment under the finger, while sliding along the line */
   const [reading, setReading] = useState<number | null>(null)
 
   const today = startOfDay(now)
+  const loaded = changes != null
   useEffect(() => {
+    if (!inView || loaded) return
     let wanted = true
-    load(today - LOADED_DAYS * DAY, now).then((loaded) => wanted && setChanges(loaded))
+    loadHistory(station, fuel, today - LOADED_DAYS * DAY, now).then((history) => wanted && setChanges(history))
     return () => {
       wanted = false
     }
-  }, [load, today, now])
+  }, [inView, loaded, station, fuel, today, now])
 
   // the time axis: whole days, ending with today
   const from = today - (days - 1) * DAY
   const to = today + DAY
-  const line = priceLine(changes, from, now)
+  const line = priceLine(changes ?? [], from, now)
   const known = line.length > 0
   const prices = known ? line.map((step) => step.price) : [price]
   const low = Math.min(...prices)
@@ -115,10 +121,10 @@ export function PriceChart({ price, load }: Props) {
         />
         <p aria-live="off">
           {reading == null ? (
-            caption(line[0]?.at, changes.findLast((change) => change.price != null)?.at, from, now)
+            caption(line[0]?.at, changes?.findLast((change) => change.price != null)?.at, from, now)
           ) : (
             <>
-              <b>{fmtPrice(priceAt(changes, reading) ?? price)}</b>{' '}
+              <b>{fmtPrice(priceAt(line, reading) ?? price)}</b>{' '}
               {(days > 7 ? dayMonthHour : weekdayHour).format(reading)}
             </>
           )}
@@ -188,7 +194,7 @@ export function PriceChart({ price, load }: Props) {
           </>
         )}
         {reading != null && <path className="cursor" d={`M${x(reading).toFixed(1)} ${PLOT.top - 4}V${BOTTOM}`} />}
-        <circle className="now" cx={x(dot)} cy={y(priceAt(changes, dot) ?? price)} r="5.5" />
+        <circle className="now" cx={x(dot)} cy={y(priceAt(line, dot) ?? price)} r="5.5" />
         {days === 7
           ? dayStarts.map((t, i) => (
               <text

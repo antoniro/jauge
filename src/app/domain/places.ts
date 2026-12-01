@@ -12,37 +12,53 @@ export interface Place extends Point {
   bounds: Bounds
 }
 
-/** A town, with how many stations it has. */
 export interface Town extends Place {
+  /** its administrative region: two towns can share a name */
+  region: string
+  /** how many stations it has */
   stations: number
 }
 
 /** The middle value: unlike the average, one stray station cannot drag it away. */
-export const middle = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1]
+export const middle = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]
 
-/** Every town that has a station, biggest first, placed on its middle station. Stands in for a real place search. */
+/** Every town that has a station, biggest first. Stands in for a real place search. */
 export function townsWithStations(stations: Station[]): Town[] {
-  const byTown = new Map<string, Station[]>()
+  const groups = new Map<string, Station[]>()
   for (const s of stations) {
     const town = townOf(s)
     if (!town) continue
-    const group = byTown.get(town)
+    const key = `${town}|${s.region}`
+    const group = groups.get(key)
     if (group) group.push(s)
-    else byTown.set(town, [s])
+    else groups.set(key, [s])
   }
-  return [...byTown]
-    .map(([name, group]) => {
+  return [...groups.values()]
+    .map((group): Town => {
       const lats = group.map((s) => s.lat)
       const lons = group.map((s) => s.lon)
-      const bounds: Bounds = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]
-      return { name, stations: group.length, lat: middle(lats), lon: middle(lons), bounds }
+      return {
+        name: townOf(group[0]),
+        region: group[0].region,
+        stations: group.length,
+        // in the middle of its stations
+        lat: middle(lats),
+        lon: middle(lons),
+        bounds: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
+      }
     })
     .sort((a, b) => b.stations - a.stations)
 }
 
-/** The stations around a place that sell a fuel, lowest posted price first: the list of an overview. */
-export function around(stations: Station[], place: Point, fuel: Fuel, reachKm: number): Station[] {
+const inside = ([west, south, east, north]: Bounds, p: Point) =>
+  p.lon >= west && p.lon <= east && p.lat >= south && p.lat <= north
+
+/**
+ * The stations of an overview: those selling the fuel that the map of the place shows, and any other within
+ * reach of its middle, lowest posted price first.
+ */
+export function around(stations: Station[], place: Place, fuel: Fuel, reachKm: number): Station[] {
   return stations
-    .filter((s) => s.prices[fuel] != null && roadKm(place, s) <= reachKm)
+    .filter((s) => s.prices[fuel] != null && (inside(place.bounds, s) || roadKm(place, s) <= reachKm))
     .sort((a, b) => a.prices[fuel]! - b.prices[fuel]! || roadKm(place, a) - roadKm(place, b))
 }

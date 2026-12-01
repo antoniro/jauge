@@ -4,7 +4,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import type { RefObject } from 'react'
 import { directionsUrl } from '../domain/directions'
 import { fmtKm, fmtMoney, fmtPrice, isNothing, signedMoney } from '../domain/format'
-import type { Card, RankingShown } from '../domain/looking'
+import type { RankingShown } from '../domain/looking'
+import type { Ranked } from '../domain/ranking'
 import { stationName, stationWhere } from '../domain/station'
 import type { Settings } from '../state/settings'
 import type { Actions } from '../state/useScreen'
@@ -14,13 +15,12 @@ import { SPRING, STILL } from './motion'
 import { Odometer } from './Odometer'
 import { StationDetails } from './StationDetails'
 
-const LABEL = { best: 'Le meilleur plein', reference: 'Ta référence' }
 /** A tap that ends a drag of the rail is not a tap on the card. */
 const DRAG_COOLDOWN_MS = 250
 const NEVER_DRAGGED = { current: 0 }
 
 interface Props {
-  card: Card
+  ranked: Ranked
   /** in front: the selected card. The others are smaller and only come forward when tapped. */
   front: boolean
   /** the card in front shows its details */
@@ -32,12 +32,12 @@ interface Props {
   draggedAt?: RefObject<number>
 }
 
-export function StationCard({ card, front, unfolded, settings, shown, actions, draggedAt = NEVER_DRAGGED }: Props) {
+export function StationCard({ ranked, front, unfolded, settings, shown, actions, draggedAt = NEVER_DRAGGED }: Props) {
   const spring = useReducedMotion() ? STILL : SPRING
-  const { ranked } = card
   const { station, isReference } = ranked
   const { reference, referencePicked, better } = shown
   const isBest = ranked === shown.best
+  const label = isReference ? 'Ta référence' : isBest ? 'Le meilleur plein' : null
   const open = front && unfolded
   const loses = !isReference && ranked.realSavings < 0 && !isNothing(ranked.realSavings)
   const amount = isReference ? '0,00' : loses ? fmtMoney(-ranked.realSavings) : signedMoney(ranked.realSavings)
@@ -45,7 +45,7 @@ export function StationCard({ card, front, unfolded, settings, shown, actions, d
   const toggle = () => (unfolded ? actions.fold() : actions.unfold())
   /** A control inside a card that is not in front does nothing: the tap brings the card forward instead. */
   const inFront = (act: () => void) => (e: React.MouseEvent) => {
-    if (!front) return
+    if (!front || justDragged()) return
     e.stopPropagation()
     act()
   }
@@ -64,13 +64,13 @@ export function StationCard({ card, front, unfolded, settings, shown, actions, d
         if (!front && !justDragged()) actions.select(station.id)
       }}
     >
-      {card.label && (
+      {label && (
         <p className="card-label">
-          {LABEL[card.label]}
+          {label}
           {isReference && referencePicked && (
             <button
               tabIndex={focusable}
-              aria-label="Revenir à la station la plus proche comme référence"
+              aria-label="Ne plus prendre cette station comme référence"
               onClick={inFront(actions.dropReference)}
             >
               <IconCloseSmall />
@@ -90,9 +90,7 @@ export function StationCard({ card, front, unfolded, settings, shown, actions, d
         tabIndex={focusable}
         aria-expanded={open}
         aria-label={`${stationName(station)}, ${stationWhere(station)}. ${open ? 'Replier' : 'Voir les détails'}`}
-        onClick={(e) => {
-          if (!justDragged()) inFront(toggle)(e)
-        }}
+        onClick={inFront(toggle)}
         onKeyDown={(e) => {
           if (e.key !== 'Enter' && e.key !== ' ') return
           e.preventDefault()
@@ -171,7 +169,7 @@ export function StationCard({ card, front, unfolded, settings, shown, actions, d
         <div className="card-more-clip">
           {front && (
             <div className="card-more-inner">
-              <StationDetails fuel={settings.fuel} ranked={ranked} shown={shown} actions={actions} />
+              <StationDetails fuel={settings.fuel} ranked={ranked} shown={shown} actions={actions} open={open} />
             </div>
           )}
         </div>
@@ -184,8 +182,8 @@ export function StationCard({ card, front, unfolded, settings, shown, actions, d
         tabIndex={focusable}
         draggable={false}
         onClick={(e) => {
-          if (!front) e.preventDefault()
-          e.stopPropagation()
+          // on a card that is not in front, or at the end of a drag, the tap is not for the link
+          if (!front || justDragged()) e.preventDefault()
         }}
       >
         <span>
