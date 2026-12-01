@@ -121,6 +121,18 @@ test.describe('with a position', () => {
     await expect(card.getByRole('button', { name: /Voir les détails/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  test('a price that has not changed lately still gets its line on the chart', async ({ page }) => {
+    await openWithPosition(page)
+    // no change recorded in the months the chart asks for: the station itself says since when its price holds
+    await page.route('https://raw.githubusercontent.com/antoniro/jauge/data/h/**', (r) => r.fulfill({ status: 404 }))
+    await page.reload()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    await expect(frontCard(page).getByText('changé il y a 1 h')).toBeVisible()
+    await expect(frontCard(page).locator('.price-chart-line path.step')).toHaveCount(1)
+  })
+
   test('tapping the selected row of the list unfolds its card', async ({ page }, info) => {
     await openWithPosition(page)
     const wide = info.project.name === 'wide'

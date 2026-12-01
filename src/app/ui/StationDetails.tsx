@@ -22,7 +22,7 @@ export function StationDetails({ fuel, ranked, shown, actions }: Props) {
   const { station, isReference } = ranked
   const { reference, referencePicked } = shown
   const { id } = station
-  const history = useCallback((from: number, to: number) => loadHistory(id, fuel, from, to), [id, fuel])
+  const history = useCallback((from: number, to: number) => loadHistory(station, fuel, from, to), [station, fuel])
   return (
     <>
       {!isReference && (
@@ -53,7 +53,7 @@ export function StationDetails({ fuel, ranked, shown, actions }: Props) {
           </p>
         ))}
       </div>
-      <PriceChart price={ranked.price} load={history} />
+      <PriceChart key={fuel} price={ranked.price} load={history} />
       <div className="card-actions">
         <button
           className="outline-button"

@@ -69,12 +69,20 @@ function loadMeta(): Promise<Meta | null> {
   return meta
 }
 
-/** One station's price changes for one fuel over a period, oldest first. A month with no file has no changes. */
-export async function loadHistory(id: string, fuel: Fuel, from: number, to: number): Promise<Change[]> {
+/**
+ * One station's price changes for one fuel over a period, oldest first.
+ * A price that did not change during the period has no line in those months' files: then the station itself
+ * says since when it has been charging its current price.
+ */
+export async function loadHistory(station: Station, fuel: Fuel, from: number, to: number): Promise<Change[]> {
   // nothing was collected before `since`, so older months are not asked for
   const since = Date.parse((await loadMeta())?.since ?? '')
   const months = monthsBetween(Number.isNaN(since) ? from : Math.max(from, since), to)
-  const files = await Promise.all(months.map((month) => get(`h/${month}/${id}.csv`)))
+  const files = await Promise.all(months.map((month) => get(`h/${month}/${station.id}.csv`)))
   const texts = await Promise.all(files.map((file) => (file ? file.text() : '')))
-  return texts.flatMap((text) => parseHistory(text, fuel))
+  const changes = texts.flatMap((text) => parseHistory(text, fuel))
+  const price = station.prices[fuel]
+  const changedAt = station.changedAt[fuel]
+  if (!changes.length && price != null && changedAt != null) return [{ t: changedAt, p: price }]
+  return changes
 }

@@ -45,13 +45,20 @@ export function priceAt(changes: Change[], t: number): number | null {
   return p
 }
 
+/** A price in force from `t` on. */
+export interface Step {
+  t: number
+  p: number
+}
+
 /**
- * What a chart needs for the period [from, to]: where the line starts, and the changes inside the period.
- * `known` is the first moment we know a price in that period: later than `from` when the history is younger than the period.
+ * The line a chart draws for the period [from, to]: where it starts, then each price change after that.
+ * It starts at `from` when a price was already in force then, and later when the history is younger than the period.
+ * Empty when nothing is known. (A fuel that stopped being sold for a while keeps its last price on the line.)
  */
-export function period(changes: Change[], from: number, to: number) {
-  const start = priceAt(changes, from)
-  const inside = changes.filter((c) => c.t > from && c.t <= to)
-  const known = start != null ? from : (inside.find((c) => c.p != null)?.t ?? null)
-  return { start, inside, known }
+export function priceLine(changes: Change[], from: number, to: number): Step[] {
+  const sold = changes.filter((c): c is Step => c.p != null)
+  const before = priceAt(sold, from)
+  const inside = sold.filter((c) => c.t > from && c.t <= to)
+  return before == null ? inside : [{ t: from, p: before }, ...inside]
 }
