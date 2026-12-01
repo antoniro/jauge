@@ -320,7 +320,7 @@ Brand badges are round. Until real logos are added, each banner has a placeholde
 - **Fuel switch**: three words in a Papier pill; the selected one sits on an Enseigne thumb that slides between them.
 - **Litres stepper**: minus, a pump icon with the number and "L", plus. The number rolls.
 - **Segmented control**: Papier 2 track, selected option on Enseigne. Used in settings and on the chart.
-- **Car size**: three line drawings of a small car, a car and a truck. Each stands for a range of consumption; the highlighted one follows the number.
+- **Car size**: three vehicles from the icon sets: a small car, a car and an SUV. Each stands for a range of consumption; the highlighted one follows the number.
 
 ### List rows
 
@@ -334,7 +334,7 @@ On a phone, a sheet rises from the bottom over a 42% black scrim, with a grab ha
 
 ### Icons
 
-From [Lucide](https://lucide.dev) (ISC licence), all set the same way in `src/app/ui/icons.tsx`: rounded 1.7 px strokes at 16 or 18 px, in the text colour. No emoji, no typed symbols standing in for icons. Two exceptions: the arrow of "Y aller" is solid, and the warning triangle is filled Jaune panneau with a black edge and mark, like the road sign. The gauge beside the name, the car drawings of the settings and the brand badges are drawn for this app.
+From [Lucide](https://lucide.dev) (ISC licence), all set the same way in `src/app/ui/icons.tsx`: rounded 1.7 px strokes at 16 or 18 px, in the text colour. No emoji, no typed symbols standing in for icons. Two exceptions: the arrow of "Y aller" is solid, and the warning triangle is filled Jaune panneau with a black edge and mark, like the road sign. The vehicles of the settings are three shapes at three sizes (28, 40 and 50 px), so that small, medium and large read at a glance; the small car and the SUV come from [Tabler](https://tabler.io/icons) (MIT licence), which draws in the same style, because Lucide has a single car seen from the side and no SUV. Only two things are drawn for this app: the gauge beside the name, which is its logo, and the brand badges, which stand in for real logos.
 
 The app icon is an upright fuel gauge: F on top, E at the bottom, an orange needle, a small pump (`public/icon.svg`). Beside the name it is reduced to the arc and the needle.
 

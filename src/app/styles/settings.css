@@ -38,16 +38,6 @@
   background: var(--pill);
   color: var(--on-pill);
 }
-.car-sizes svg {
-  width: 66px;
-  height: 37px;
-}
-.car-sizes button:nth-child(1) svg {
-  transform: scale(0.86);
-}
-.car-sizes button:nth-child(3) svg {
-  transform: scale(1.12);
-}
 
 /* − 8,0 L / 100 km + */
 .consumption-stepper {

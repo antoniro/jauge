@@ -1,8 +1,12 @@
 // The app's icons, from Lucide (https://lucide.dev, ISC licence), all set the same way: rounded 1.7 px strokes
 // in the text colour, at 18 px or 16 px (DESIGN.md, Icons). The rest of the app only knows the names below,
-// which say what an icon is for here. The car drawings of the settings are in Settings.tsx.
+// which say what an icon is for here. Two vehicles come from Tabler (https://tabler.io/icons, MIT licence),
+// which draws in the same style: Lucide has one car seen from the side, and no SUV.
+import type { Icon as TablerIcon } from '@tabler/icons-react'
+import { IconCar as TablerCar, IconCarSuv as TablerSuv } from '@tabler/icons-react'
 import type { LucideIcon, LucideProps } from 'lucide-react'
 import {
+  Car,
   Check,
   ChevronDown,
   Flag,
@@ -47,6 +51,19 @@ export const IconMap = icon(MapSheet, 16)
 export const IconLocate = icon(LocateFixed, 16)
 export const IconCheckSmall = icon(Check, 16)
 export const IconCloseSmall = icon(X, 12)
+/**
+ * The vehicles of the settings: three shapes, each larger than the one before, so that small, medium and large
+ * read at a glance. They are the buttons' whole content.
+ */
+/** A Tabler icon set like ours. Its stroke grows with its size, so it is scaled back to 1.7 px. */
+const tablerIcon = (Icon: TablerIcon, size: number) =>
+  function AppIcon() {
+    return <Icon size={size} stroke={(1.7 * 24) / size} aria-hidden />
+  }
+export const IconCarSmall = tablerIcon(TablerCar, 28)
+export const IconCar = icon(Car, 40)
+export const IconSuv = tablerIcon(TablerSuv, 50)
+
 /** "Y aller": the one solid icon, like the arrow of a maps app. */
 export const IconGo = icon(Navigation, 16, { fill: 'currentColor' })
 /** A road warning sign: the one icon with a colour of its own (DESIGN.md, Jaune panneau). */
