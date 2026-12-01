@@ -31,46 +31,55 @@ function noise(seed) {
 }
 
 const LEVELS = 9
-/** How far an edge's highlight or shadow reaches, in px. */
-const REACH = 7
+/** How far an edge's highlight and its shadow reach, in px of the drawing. */
+const HIGHLIGHT_REACH = 2
+const SHADOW_REACH = 7
 
-/** Paints the relief and returns its pixels, three bytes (red, green, blue) each. */
-export function paintRelief(width, height, dark, seed) {
+/**
+ * Paints the relief and returns its pixels, three bytes (red, green, blue) each.
+ * `width` and `height` are the size of the drawing; `scale` is how many pixels are painted for each of its px,
+ * so the same drawing can be made sharp for dense screens and large windows.
+ */
+export function paintRelief(width, height, dark, seed, scale = 1) {
+  const columns = Math.round(width * scale)
+  const rows = Math.round(height * scale)
   const at = noise(seed)
   // the ground is cut into flat levels, like stacked sheets of paper
-  const level = new Int8Array(width * height)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
+  const level = new Int8Array(columns * rows)
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const x = column / scale
+      const y = row / scale
       const h = at(x / 120, y / 120) + 0.35 * at(x / 52 + 9, y / 52 + 3) + (x / width - 0.5) * 0.5
-      level[y * width + x] = Math.floor((h * 0.62 + 0.5) * LEVELS)
+      level[row * columns + column] = Math.floor((h * 0.62 + 0.5) * LEVELS)
     }
   }
   const base = dark ? [15, 17, 21] : [230, 232, 236]
   const highlight = dark ? 16 : 20
   const shadow = dark ? 9 : 34
-  const pixels = new Uint8ClampedArray(width * height * 3)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const here = level[y * width + x]
+  const pixels = new Uint8ClampedArray(columns * rows * 3)
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const here = level[row * columns + column]
       let shade = (here - LEVELS / 2) * (dark ? 0.9 : 0.7)
       // light from the top left: an edge that rises towards it catches light, one that drops casts a soft shadow
-      for (let k = 1; k <= REACH; k++) {
-        if (x - k < 0 || y - k < 0) break
-        const step = here - level[(y - k) * width + (x - k)]
+      for (let k = 1; k <= SHADOW_REACH * scale; k++) {
+        if (column - k < 0 || row - k < 0) break
+        const step = here - level[(row - k) * columns + (column - k)]
+        if (step === 0) continue
+        const distance = Math.max(1, k / scale)
         if (step > 0) {
-          if (k <= 2) shade += highlight / k
-          break
+          if (distance <= HIGHLIGHT_REACH) shade += highlight / distance
+        } else {
+          shade -= shadow * (1 - (distance - 1) / SHADOW_REACH) * 0.55
         }
-        if (step < 0) {
-          shade -= shadow * (1 - (k - 1) / REACH) * 0.55
-          break
-        }
+        break
       }
-      const i = (y * width + x) * 3
+      const i = (row * columns + column) * 3
       pixels[i] = base[0] + shade
       pixels[i + 1] = base[1] + shade
       pixels[i + 2] = base[2] + shade * 1.05
     }
   }
-  return pixels
+  return { columns, rows, pixels }
 }
