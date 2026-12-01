@@ -10,14 +10,23 @@ const history = (price: (fuel: string) => string) =>
   ['R', 'S', 'D'].map((f) => `2026-11-24T14:00:00Z,${f},${price(f)}\n`).join('') +
   '2026-11-25T15:10:00Z,R,144.9\n2026-11-26T12:40:00Z,R,141.9\n'
 
+/** The same stations, as if none of their prices had changed since `iso`. */
+export function stationsUnchangedSince(iso: string) {
+  const t = Date.parse(iso) / 1000
+  const saved = JSON.parse(stations)
+  for (const s of saved.stations) s.t = { R: t, S: t, D: t }
+  return JSON.stringify(saved)
+}
+
+export const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data/'
+
 export async function prepare(page: Page) {
   await page.clock.setFixedTime(NOW)
-  const data = 'https://raw.githubusercontent.com/antoniro/jauge/data/'
-  await page.route(`${data}stations.json`, (r) => r.fulfill({ contentType: 'application/json', body: stations }))
-  await page.route(`${data}meta.json`, (r) =>
+  await page.route(`${DATA}stations.json`, (r) => r.fulfill({ contentType: 'application/json', body: stations }))
+  await page.route(`${DATA}meta.json`, (r) =>
     r.fulfill({ json: { generatedAt: '2026-11-26T20:25:00Z', since: '2026-11-24T14:00:00Z', stations: 344 } }),
   )
-  await page.route(`${data}h/**`, (r) => r.fulfill({ contentType: 'text/plain', body: history(() => '139.9') }))
+  await page.route(`${DATA}h/**`, (r) => r.fulfill({ contentType: 'text/plain', body: history(() => '139.9') }))
   // an empty map style: the map is ready at once and draws nothing behind our own layers
   await page.route('https://tiles.openfreemap.org/**', (r) =>
     r.request().url().includes('/styles/') ? r.fulfill({ json: { version: 8, sources: {}, layers: [] } }) : r.abort(),

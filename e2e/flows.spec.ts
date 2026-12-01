@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openAtBrossard, openWithPosition, prepare } from './support.ts'
+import { DATA, openAtBrossard, openWithPosition, prepare, stationsUnchangedSince } from './support.ts'
 
 const cards = (page: import('@playwright/test').Page) => page.locator('article')
 const frontCard = (page: import('@playwright/test').Page) => page.locator('article[data-on]')
@@ -123,13 +123,16 @@ test.describe('with a position', () => {
 
   test('a price that has not changed lately still gets its line on the chart', async ({ page }) => {
     await openWithPosition(page)
-    // no change recorded in the months the chart asks for: the station itself says since when its price holds
-    await page.route('https://raw.githubusercontent.com/antoniro/jauge/data/h/**', (r) => r.fulfill({ status: 404 }))
+    // prices that last changed five weeks ago: no change is recorded in the months the chart asks for
+    await page.route(`${DATA}stations.json`, (r) =>
+      r.fulfill({ contentType: 'application/json', body: stationsUnchangedSince('2026-10-20T14:00:00Z') }),
+    )
+    await page.route(`${DATA}h/**`, (r) => r.fulfill({ status: 404 }))
     await page.reload()
     await frontCard(page)
       .getByRole('button', { name: /Voir les détails/ })
       .click()
-    await expect(frontCard(page).getByText('changé il y a 1 h')).toBeVisible()
+    await expect(frontCard(page).getByText('inchangé depuis 37 jours')).toBeVisible()
     await expect(frontCard(page).locator('.price-chart-line path.step')).toHaveCount(1)
   })
 
