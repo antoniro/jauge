@@ -1,7 +1,7 @@
 // The settings sheet: the car (its size and consumption), the search radius, the route app, language and theme.
 import { useState } from 'react'
-import { clamp } from '../domain/format'
-import type { Jauge } from '../state'
+import type { ChangeSettings, Settings as SettingsType } from '../state/settings'
+import { clamp } from './clamp'
 import { IconMinus, IconPlus } from './icons'
 import { Segmented } from './Segmented'
 
@@ -45,12 +45,12 @@ const CARS = [
   { v: 11, max: Infinity, t: <CarBig />, name: 'VUS ou camion' },
 ]
 
-export function Settings({ j }: { j: Jauge }) {
+export function Settings({ settings, onChange }: { settings: SettingsType; onChange: ChangeSettings }) {
   const [nav, setNav] = useState('google'),
     [lang, setLang] = useState('fr'),
     [theme, setTheme] = useState('auto')
-  const cons = j.consL100
-  const step = (d: number) => j.setConsL100(clamp(Math.round((cons + d) * 2) / 2, 3, 20))
+  const cons = settings.consumption
+  const step = (d: number) => onChange({ consumption: clamp(Math.round((cons + d) * 2) / 2, 3, 20) })
   return (
     <div className="settings">
       <h2>Réglages</h2>
@@ -64,7 +64,7 @@ export function Settings({ j }: { j: Jauge }) {
               role="radio"
               aria-checked={c === CARS.find((k) => cons <= k.max)}
               aria-label={c.name}
-              onClick={() => j.setConsL100(c.v)}
+              onClick={() => onChange({ consumption: c.v })}
             >
               {c.t}
             </button>
@@ -87,8 +87,8 @@ export function Settings({ j }: { j: Jauge }) {
         <h3>Rayon de recherche</h3>
         <Segmented
           label="Rayon de recherche"
-          value={j.radiusKm ?? 0}
-          onChange={(v) => j.setRadiusKm(v || null)}
+          value={settings.radiusKm ?? 0}
+          onChange={(v) => onChange({ radiusKm: v || null })}
           options={[
             { v: 0, t: 'Auto' },
             { v: 5, t: '5 km' },

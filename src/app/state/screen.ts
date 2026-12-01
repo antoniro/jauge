@@ -1,0 +1,93 @@
+// What is on the main screen besides the data: where the person is looking, which card is in front,
+// and what is open over the map. Each function below is one thing the person can do; none of them touches
+// the browser, so the rules can be tested on their own. Rules: docs/design/behaviour.md.
+import type { Looking, Shown } from '../domain/looking'
+import type { Place } from '../domain/places'
+
+export type Sheet = 'place' | 'settings' | { report: string }
+
+export interface Screen {
+  looking: Looking
+  /** the station whose card is in front; null = the first card (a picked reference, else the best fill-up) */
+  selectedId: string | null
+  /** the card in front shows its details */
+  unfolded: boolean
+  /** phone: the list covers the map */
+  listOpen: boolean
+  sheet: Sheet | null
+  /** first visit: the screen that says what Jauge does and asks where to look */
+  welcome: boolean
+  /** the person moved the map away from their starting point: where "Chercher ici" would look */
+  away: Place | null
+}
+
+export const firstScreen = (looking: Looking, welcome: boolean): Screen => ({
+  looking,
+  selectedId: null,
+  unfolded: false,
+  listOpen: false,
+  sheet: null,
+  welcome,
+  away: null,
+})
+
+/** Start looking somewhere else: everything about the previous spot is forgotten, and whatever was open closes. */
+export const lookAt = (looking: Looking): Screen => firstScreen(looking, false)
+
+/** The map says where "Chercher ici" would look (null when the starting point is back in view). */
+export function wander(screen: Screen, away: Place | null): Screen {
+  const same = screen.away?.name === away?.name && screen.away?.lat === away?.lat && screen.away?.lon === away?.lon
+  return same ? screen : { ...screen, away }
+}
+
+/** Which card is in front. */
+export function frontCard(shown: Shown, selectedId: string | null): number {
+  if (shown.kind !== 'ranking') return -1
+  return Math.max(
+    0,
+    shown.cards.findIndex((card) => card.ranked.station.id === selectedId),
+  )
+}
+
+export const select = (screen: Screen, id: string | null): Screen => ({ ...screen, selectedId: id })
+
+/**
+ * A station was tapped, on the map or in the list. One that has a card comes forward.
+ * Any other becomes the reference (and in a place chosen by hand, the starting point).
+ */
+export function pick(screen: Screen, shown: Shown, id: string): Screen {
+  if (shown.kind === 'nothing') return screen
+  const closed = { ...screen, listOpen: false }
+  const hasCard = shown.kind === 'ranking' && shown.cards.some((card) => card.ranked.station.id === id)
+  return hasCard ? select(closed, id) : makeReference(closed, id)
+}
+
+/** In a place chosen by hand the reference is the starting point, so this moves both. */
+export function makeReference(screen: Screen, id: string): Screen {
+  const { looking } = screen
+  if (looking.at === 'nowhere') return screen
+  const moved: Looking = looking.at === 'position' ? { ...looking, referenceId: id } : { ...looking, startId: id }
+  return { ...screen, looking: moved, selectedId: null }
+}
+
+/** Back to the closest station as reference, or in a place chosen by hand, back to its overview. */
+export function dropReference(screen: Screen): Screen {
+  const { looking } = screen
+  if (looking.at === 'position') return { ...screen, looking: { ...looking, referenceId: null }, selectedId: null }
+  if (looking.at === 'place') {
+    return { ...screen, looking: { ...looking, startId: null }, selectedId: null, unfolded: false }
+  }
+  return screen
+}
+
+/** Unfolding always shows the card, so the list steps aside. */
+export const unfold = (screen: Screen): Screen => ({ ...screen, unfolded: true, listOpen: false })
+export const fold = (screen: Screen): Screen => ({ ...screen, unfolded: false })
+
+/** Escape closes one thing at a time: the sheet on top, then the unfolded card, then the open list. */
+export function closeTopLayer(screen: Screen): Screen {
+  if (screen.sheet) return { ...screen, sheet: null }
+  if (screen.unfolded) return fold(screen)
+  if (screen.listOpen) return { ...screen, listOpen: false }
+  return screen
+}

@@ -24,16 +24,27 @@ export async function prepare(page: Page) {
   )
 }
 
+/** Brossard as the place search gives it: its name, its middle, and the box around its stations. */
+const brossard = {
+  name: 'Brossard',
+  lat: 45.45742,
+  lon: -73.46451,
+  bounds: bounds((JSON.parse(stations).stations as Saved[]).filter((s) => /, brossard$/i.test(s.a))),
+}
+type Saved = { a: string; lat: number; lon: number }
+function bounds(group: Saved[]) {
+  const lats = group.map((s) => s.lat)
+  const lons = group.map((s) => s.lon)
+  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]
+}
+
 /** Opens the app as someone who already chose to look at Brossard. */
 export async function openAtBrossard(page: Page) {
   await prepare(page)
-  await page.addInitScript(() => {
+  await page.addInitScript((place) => {
     if (!localStorage.getItem('jauge.start'))
-      localStorage.setItem(
-        'jauge.start',
-        JSON.stringify({ kind: 'place', name: 'Brossard', lat: 45.45742, lon: -73.46451 }),
-      )
-  })
+      localStorage.setItem('jauge.start', JSON.stringify({ at: 'place', place }))
+  }, brossard)
   await page.goto('/')
 }
 
@@ -43,7 +54,7 @@ export async function openWithPosition(page: Page) {
   await page.context().grantPermissions(['geolocation'])
   await page.context().setGeolocation({ latitude: 45.4574, longitude: -73.4645 })
   await page.addInitScript(() => {
-    if (!localStorage.getItem('jauge.start')) localStorage.setItem('jauge.start', JSON.stringify({ kind: 'position' }))
+    if (!localStorage.getItem('jauge.start')) localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' }))
   })
   await page.goto('/')
 }

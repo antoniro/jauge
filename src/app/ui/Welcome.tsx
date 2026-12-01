@@ -1,31 +1,28 @@
 // First open: what Jauge does, and where to look (around me, or a place chosen by hand).
 import { motion, useReducedMotion } from 'motion/react'
 import { useMemo } from 'react'
-import type { Jauge } from '../state'
 import { IconLocate, IconSearch } from './icons'
 import { SPRING, STILL } from './motion'
-import { SourceLine, Wordmark } from './pieces'
 import { paintRelief } from './relief'
+import { SourceLine } from './SourceLine'
+import { Wordmark } from './Wordmark'
 
-export function Welcome({
-  j,
-  dark,
-  wide,
-  onNear,
-  onChoose,
-}: {
-  j: Jauge
+interface Props {
   dark: boolean
   wide: boolean
+  locating: boolean
   onNear: () => void
   onChoose: () => void
-}) {
+}
+
+export function Welcome({ dark, wide, locating, onNear, onChoose }: Props) {
   const still = useReducedMotion()
   const relief = useMemo(() => (wide ? paintRelief(720, 450, dark, 11) : paintRelief(390, 844, dark, 11)), [dark, wide])
-  const rise = (i: number) => ({
+  /** each line rises into place a little after the one above it */
+  const rise = (step: number) => ({
     initial: { opacity: 0, y: still ? 0 : 26 },
     animate: { opacity: 1, y: 0 },
-    transition: still ? STILL : { ...SPRING, delay: 0.12 + i * 0.09 },
+    transition: still ? STILL : { ...SPRING, delay: 0.12 + step * 0.09 },
   })
   return (
     <motion.div
@@ -50,8 +47,8 @@ export function Welcome({
         </motion.span>
       </h1>
       <motion.div className="welcome-actions" {...rise(5)}>
-        <button className="go-button" onClick={onNear} aria-busy={j.locating}>
-          <span className={j.locating ? 'spinning' : ''}>
+        <button className="go-button" onClick={onNear} aria-busy={locating}>
+          <span className={locating ? 'spinning' : ''}>
             <IconLocate />
           </span>
           Autour de moi

@@ -1,5 +1,5 @@
 // A station's price history: one change per line, as saved by the collector (formats: docs/data.md).
-import type { Fuel } from './ranking'
+import type { Fuel } from './station'
 
 /** A price change: from `t` (milliseconds) on, the price is `p`. `null` means the station stopped selling the fuel. */
 export interface Change {

@@ -1,91 +1,77 @@
-// What a station's card unfolds to show: why the savings are what they are, its other fuels, the price chart, and the reference switch.
-import { useMemo } from 'react'
-import { FUEL_LABEL, fmtKm, fmtMoney, fmtPrice, signedMoney } from '../domain/format'
-import type { Fuel, Ranked } from '../domain/ranking'
-import { FUELS } from '../domain/ranking'
-import type { Jauge } from '../state'
+// What a station's card unfolds to show: why the savings are what they are, its other fuels, the price chart,
+// "Ma référence" and "Prix inexact ?".
+import { useCallback } from 'react'
+import { loadHistory } from '../data/source'
+import { FUEL_LABEL, fmtKm, fmtMoney, fmtPrice, isNothing, signedMoney } from '../domain/format'
+import type { RankingShown } from '../domain/looking'
+import type { Ranked } from '../domain/ranking'
+import type { Fuel } from '../domain/station'
+import { FUELS } from '../domain/station'
+import type { Actions } from '../state/useScreen'
 import { IconCheck, IconFlag, IconPinMark } from './icons'
 import { PriceChart } from './PriceChart'
 
-/** Loads a station's recorded price changes for one fuel over a period. */
-export type HistoryLoader = (
-  id: string,
-  fuel: Fuel,
-  from: number,
-  to: number,
-) => Promise<{ t: number; p: number | null }[]>
+interface Props {
+  fuel: Fuel
+  ranked: Ranked
+  shown: RankingShown
+  actions: Actions
+}
 
-export function StationDetails({
-  j,
-  r,
-  base,
-  ownRef,
-  onMakeRef,
-  onDropRef,
-  onReport,
-  history,
-}: {
-  j: Jauge
-  r: Ranked
-  base: Ranked | null
-  ownRef: boolean
-  onMakeRef: () => void
-  onDropRef: () => void
-  onReport: () => void
-  history: HistoryLoader
-}) {
-  const id = r.s.id,
-    fuel = j.fuel
-  const load = useMemo(() => (from: number, to: number) => history(id, fuel, from, to), [history, id, fuel])
-  const others = FUELS.filter((f: Fuel) => f !== j.fuel)
+export function StationDetails({ fuel, ranked, shown, actions }: Props) {
+  const { station, isReference } = ranked
+  const { reference, referencePicked } = shown
+  const { id } = station
+  const history = useCallback((from: number, to: number) => loadHistory(id, fuel, from, to), [id, fuel])
   return (
     <>
-      {!r.isBaseline && base && (
+      {!isReference && (
         <div className="savings-why" aria-label="D’où vient ce montant">
           <p>
             <span>
               Prix
               <small>
-                {fmtPrice(r.price)} contre {fmtPrice(base.price)}
+                {fmtPrice(ranked.price)} contre {fmtPrice(reference.price)}
               </small>
             </span>
-            <em>{signedMoney(r.priceSaving)} $</em>
+            <em>{signedMoney(ranked.priceSaving)} $</em>
           </p>
           <p>
             <span>
-              Détour<small>≈ {fmtKm(r.extraKm)} km de plus, aller-retour</small>
+              Détour
+              <small>≈ {fmtKm(ranked.extraKm)} km de plus, aller-retour</small>
             </span>
-            <em>{r.detourCost > 0.004 ? `−${fmtMoney(r.detourCost)}` : fmtMoney(0)} $</em>
+            <em>{isNothing(ranked.detourCost) ? fmtMoney(0) : `−${fmtMoney(ranked.detourCost)}`} $</em>
           </p>
         </div>
       )}
       <div className="other-fuels">
-        {others.map((f) => (
-          <p key={f}>
-            <span>{FUEL_LABEL[f]}</span>
-            <b>{r.s.p[f] == null ? '—' : fmtPrice(r.s.p[f]!)}</b>
+        {FUELS.filter((other) => other !== fuel).map((other) => (
+          <p key={other}>
+            <span>{FUEL_LABEL[other]}</span>
+            <b>{station.prices[other] == null ? '—' : fmtPrice(station.prices[other])}</b>
           </p>
         ))}
       </div>
-      <PriceChart price={r.price} load={load} />
+      <PriceChart price={ranked.price} load={history} />
       <div className="card-actions">
         <button
           className="outline-button"
-          aria-pressed={r.isBaseline}
-          disabled={r.isBaseline && !ownRef}
+          aria-pressed={isReference}
+          disabled={isReference && !referencePicked}
           onClick={(e) => {
             e.stopPropagation()
-            if (r.isBaseline) onDropRef()
-            else onMakeRef()
+            if (isReference) actions.dropReference()
+            else actions.makeReference(id)
           }}
         >
-          {r.isBaseline ? <IconCheck /> : <IconPinMark />}Ma référence
+          {isReference ? <IconCheck /> : <IconPinMark />}Ma référence
         </button>
         <button
           className="outline-button"
           onClick={(e) => {
             e.stopPropagation()
-            onReport()
+            actions.openSheet({ report: id })
           }}
         >
           <IconFlag />

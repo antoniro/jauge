@@ -1,49 +1,57 @@
-// The global controls: the place chip and the settings button; on a phone they sit over the map with the fuel switch and the litres.
-import type { Jauge } from '../state'
+// The global controls: where the person is looking, settings, the fuel and the litres.
+import type { Fuel } from '../domain/station'
+import { FuelSwitch } from './FuelSwitch'
 import { IconDown, IconGear, IconLocate, IconPinMark } from './icons'
 import { LitresStepper } from './LitresStepper'
-import { FuelSwitch } from './pieces'
+
+/** What the global controls show and change, the same on a phone and on a wide screen. */
+export interface Controls {
+  placeName: string
+  /** looking around the person's own position, not a place chosen by hand */
+  atPosition: boolean
+  locating: boolean
+  fuel: Fuel
+  fillLitres: number
+  onFuel: (fuel: Fuel) => void
+  onLitres: (litres: number) => void
+  onPlace: () => void
+  onSettings: () => void
+}
 
 /** Where the person is looking; opens the place search. */
-export function PlaceChip({ label, locating, onClick }: { label: string; locating: boolean; onClick: () => void }) {
+export function PlaceChip({ placeName, atPosition, locating, onPlace }: Controls) {
   return (
-    <button className="place-chip" onClick={onClick} aria-label={`Tu regardes autour de : ${label}. Changer d’endroit`}>
-      <span className={locating ? 'spinning' : ''}>{label === 'Ma position' ? <IconLocate /> : <IconPinMark />}</span>
-      <span>{label}</span>
+    <button
+      className="place-chip"
+      onClick={onPlace}
+      aria-label={`Tu regardes autour de : ${placeName}. Changer d’endroit`}
+    >
+      <span className={locating ? 'spinning' : ''}>{atPosition ? <IconLocate /> : <IconPinMark />}</span>
+      <span>{placeName}</span>
       <IconDown />
     </button>
   )
 }
 
-export function SettingsButton({ onClick }: { onClick: () => void }) {
+export function SettingsButton({ onSettings }: Controls) {
   return (
-    <button className="settings-button" onClick={onClick} aria-label="Réglages">
+    <button className="settings-button" onClick={onSettings} aria-label="Réglages">
       <IconGear />
     </button>
   )
 }
 
-/** Phone: where and settings on the left, fuel and litres on the right. */
-export function TopControls({
-  j,
-  label,
-  onPlace,
-  onSettings,
-}: {
-  j: Jauge
-  label: string
-  onPlace: () => void
-  onSettings: () => void
-}) {
+/** Phone: where and settings on the left, fuel and litres on the right, over the map. */
+export function TopControls(controls: Controls) {
   return (
     <header className="top-controls">
       <div className="place-controls">
-        <PlaceChip label={label} locating={j.locating} onClick={onPlace} />
-        <SettingsButton onClick={onSettings} />
+        <PlaceChip {...controls} />
+        <SettingsButton {...controls} />
       </div>
       <div className="fill-controls">
-        <FuelSwitch j={j} id="top" />
-        <LitresStepper value={j.fillL} onChange={j.setFillL} />
+        <FuelSwitch fuel={controls.fuel} onChange={controls.onFuel} />
+        <LitresStepper value={controls.fillLitres} onChange={controls.onLitres} />
       </div>
     </header>
   )

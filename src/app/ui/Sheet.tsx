@@ -1,33 +1,20 @@
-// A sheet: rises from the bottom over a scrim on a phone (drag it down to close), slides in from the left beside the list on a wide screen.
+// A sheet: rises from the bottom over a scrim on a phone (drag it down to close), slides in beside the list on a wide screen.
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react'
-import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { IconClose } from './icons'
 import { SPRING, STILL } from './motion'
 
-export function Sheet({
-  open,
-  onClose,
-  wide,
-  label,
-  children,
-}: {
+interface Props {
   open: boolean
   onClose: () => void
   wide: boolean
   label: string
   children: ReactNode
-}) {
+}
+
+export function Sheet({ open, onClose, wide, label, children }: Props) {
   const controls = useDragControls()
   const still = useReducedMotion()
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  }, [open, onClose])
   const hidden = wide ? { x: '-100%', opacity: 0 } : { y: '100%' }
   return (
     <AnimatePresence>
@@ -47,7 +34,6 @@ export function Sheet({
           key="sheet"
           className="sheet"
           data-wide={wide || undefined}
-          data-own-keys
           role="dialog"
           aria-modal
           aria-label={label}
@@ -60,8 +46,8 @@ export function Sheet({
           dragListener={false}
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={{ top: 0, bottom: 0.7 }}
-          onDragEnd={(_, i) => {
-            if (i.offset.y > 110 || i.velocity.y > 600) onClose()
+          onDragEnd={(_, drag) => {
+            if (drag.offset.y > 110 || drag.velocity.y > 600) onClose()
           }}
         >
           <div className="sheet-grab" onPointerDown={(e) => controls.start(e)}>

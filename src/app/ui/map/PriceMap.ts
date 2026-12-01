@@ -1,0 +1,540 @@
+// The map of stations and prices. MapLibre is driven from this file and from no other:
+// the rest of the app only says what to show (stations, signs, a position) and where to look.
+//
+// What the map shows depends on how far out it is zoomed (docs/design/behaviour.md, "The map"):
+//   near    a price on every station: solid signs for those that have a card, light tags for the others
+//   area    solid signs, dots, and one bubble per town or neighbourhood with its lowest price
+//   region  one bubble per administrative region with its lowest price
+import * as maplibregl from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import type { AreaPrice, PlaceLabel } from '../../domain/areas'
+import { placePrices, regionPrices } from '../../domain/areas'
+import type { Bounds, Place } from '../../domain/places'
+import { roadKm, straightKm } from '../../domain/ranking'
+import type { Fuel, Point, Station } from '../../domain/station'
+import type { Box } from './declutter'
+import { claim } from './declutter'
+import { areaBubble, priceSign } from './markers'
+import type { LabelLayer } from './style'
+import { cssColour, placeLabelLayers, recolour, styleUrl, withoutPatterns } from './style'
+
+maplibregl.setWorkerUrl(workerUrl)
+
+type Band = 'near' | 'area' | 'region'
+const REGIONS_BELOW_ZOOM = 9.3
+const EVERY_PRICE_FROM_ZOOM = 12.2
+const bandAt = (zoom: number): Band =>
+  zoom < REGIONS_BELOW_ZOOM ? 'region' : zoom >= EVERY_PRICE_FROM_ZOOM ? 'near' : 'area'
+
+/** The St. Lawrence valley, where most stations are: what the map shows before the person says where to look. */
+const QUEBEC: Bounds = [-74.9, 45, -70.8, 47.2]
+const QUEBEC_MIDDLE: Point = { lat: (QUEBEC[1] + QUEBEC[3]) / 2, lon: (QUEBEC[0] + QUEBEC[2]) / 2 }
+
+const MAX_QUIET_TAGS = 80
+const MAX_AREA_BUBBLES = 60
+/** A station farther than this from every place name on screen (px) belongs to none of them: it stays a dot. */
+const AREA_REACH = 170
+/** The kinds of place names that get a bubble. Islands, provinces and countries do not. */
+const PLACE_KINDS = new Set(['city', 'town', 'village', 'hamlet', 'suburb', 'quarter', 'neighbourhood'])
+const SHORT_REGION: Record<string, string> = {
+  'Gaspésie-Îles-de-la-Madeleine': 'Gaspésie',
+  'Saguenay-Lac-Saint-Jean': 'Saguenay',
+  'Abitibi-Témiscamingue': 'Abitibi',
+}
+
+/** "Chercher ici" is offered once the starting point is off screen and at least this far from the middle of the map. */
+const AWAY_KM = 1.5
+/** A station this close to the starting point is the starting point (a station tapped in a place). */
+const SAME_SPOT_KM = 0.08
+/** A move that begins this soon after we moved the camera is ours, not the person's. */
+const OUR_MOVE_MS = 80
+
+/** How much room each kind of sign takes, in px: [width, height]. They follow styles/map.css. */
+const SIGN = { selected: [96, 46], reference: [74, 52], plain: [62, 34], quiet: [50, 28] } as const
+/** A quiet tag sits this far above its station, clear of the dot. */
+const QUIET_LIFT = 8
+const BUBBLE_HEIGHT = 48
+const BUBBLE_GAP = 3
+
+/** One of our markers on the map. */
+interface Tag {
+  key: string
+  marker: maplibregl.Marker
+  el: HTMLElement
+  price: number
+  /** a bubble's width, measured once it is laid out */
+  width?: number
+}
+
+export interface Marks {
+  bestId?: string
+  referenceId?: string
+  selectedId?: string
+}
+
+export interface View {
+  /** the starting point, when there is one */
+  start: Point | null
+  selected: Station | null
+  /** what to show when no station is selected */
+  bounds: Bounds | null
+  /** what the controls, the cards and the list cover, in px */
+  margins: { top: number; bottom: number; left: number }
+}
+
+interface ScreenLabel extends PlaceLabel {
+  x: number
+  y: number
+}
+
+const lngLat = (p: Point): [number, number] => [p.lon, p.lat]
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const NO_FEATURES = { type: 'FeatureCollection' as const, features: [] }
+
+/** A gentle arc between two points: there is no routing service, so the line does not pretend to follow the roads. */
+function arc(from: Point, to: Point): [number, number][] {
+  const dLon = to.lon - from.lon
+  const dLat = to.lat - from.lat
+  const bendLon = (from.lon + to.lon) / 2 - dLat * 0.22
+  const bendLat = (from.lat + to.lat) / 2 + dLon * 0.11
+  const STEPS = 32
+  return Array.from({ length: STEPS + 1 }, (_, i) => {
+    const t = i / STEPS
+    const u = 1 - t
+    return [
+      u * u * from.lon + 2 * u * t * bendLon + t * t * to.lon,
+      u * u * from.lat + 2 * u * t * bendLat + t * t * to.lat,
+    ]
+  })
+}
+
+function nearestLabel(labels: ScreenLabel[], at: { x: number; y: number }, reach: number): ScreenLabel | null {
+  let nearest: ScreenLabel | null = null
+  let best = reach ** 2
+  for (const label of labels) {
+    const d = (label.x - at.x) ** 2 + (label.y - at.y) ** 2
+    if (d < best) {
+      best = d
+      nearest = label
+    }
+  }
+  return nearest
+}
+
+/**
+ * Makes the markers on the map match what is wanted: takes away those no longer wanted or whose price changed,
+ * adds the missing ones. Says whether anything changed.
+ */
+function sync<T extends { price: number }>(
+  tags: Map<string, Tag>,
+  wanted: Map<string, T>,
+  add: (item: T) => maplibregl.Marker,
+): boolean {
+  let changed = false
+  for (const [key, tag] of tags) {
+    if (wanted.get(key)?.price === tag.price) continue
+    tag.marker.remove()
+    tags.delete(key)
+    changed = true
+  }
+  for (const [key, item] of wanted) {
+    if (tags.has(key)) continue
+    const marker = add(item)
+    tags.set(key, { key, marker, el: marker.getElement(), price: item.price })
+    changed = true
+  }
+  return changed
+}
+
+export class PriceMap {
+  /** A station was tapped. */
+  onPick: (id: string) => void = () => {}
+  /**
+   * The person moved the map until the starting point left the screen: where they are looking now.
+   * null once the starting point is back in view.
+   */
+  onAway: (place: Place | null) => void = () => {}
+
+  private readonly map: maplibregl.Map
+  private readonly box: HTMLElement
+  /** what was asked for before the base map was ready; null once it is */
+  private waiting: (() => void)[] | null = []
+  private labelLayers: LabelLayer[] = []
+  private band: Band | null = null
+
+  private stations: Station[] = []
+  private fuel: Fuel = 'R'
+  /** the stations with a solid sign, most important first */
+  private signed: string[] = []
+  private marks: Marks = {}
+  private start: Point | null = null
+  private padding = { top: 0, bottom: 0, left: 0, right: 0 }
+
+  private readonly signs = new Map<string, Tag>()
+  private readonly quietTags = new Map<string, Tag>()
+  private readonly areaBubbles = new Map<string, Tag>()
+  private readonly regionBubbles = new Map<string, Tag>()
+  private positionDot: maplibregl.Marker | null = null
+
+  private movedByHand = false
+  private movedByUsAt = 0
+  /** the camera has been put somewhere once: from then on it glides instead of jumping */
+  private placed = false
+
+  constructor(box: HTMLElement, dark: boolean) {
+    this.box = box
+    this.map = new maplibregl.Map({
+      container: box,
+      bounds: QUEBEC,
+      attributionControl: { compact: true },
+      // the map is never rotated or tilted
+      pitchWithRotate: false,
+      dragRotate: false,
+    })
+    this.map.touchZoomRotate.disableRotation()
+    this.map.setStyle(styleUrl(dark), { transformStyle: withoutPatterns })
+    this.map.on('load', () => this.ready(dark))
+  }
+
+  destroy() {
+    this.map.remove()
+  }
+
+  /** Every station selling the fuel, the ones that get a solid sign, and which of those are the best, the reference, the selected. */
+  show(stations: Station[], fuel: Fuel, signs: Station[], marks: Marks) {
+    this.whenReady(() => {
+      const signed = signs.map((s) => s.id)
+      const same = stations === this.stations && fuel === this.fuel && signed.join() === this.signed.join()
+      if (!same) {
+        const pricesChanged = stations !== this.stations || fuel !== this.fuel
+        this.stations = stations
+        this.fuel = fuel
+        this.signed = signed
+        this.drawDots()
+        sync(this.signs, new Map(signs.map((s) => [s.id, { station: s, price: s.prices[fuel]! }])), (sign) =>
+          this.pin(
+            priceSign(sign.station, sign.price, false, () => this.onPick(sign.station.id)),
+            sign.station,
+          ),
+        )
+        if (pricesChanged) this.drawRegionPrices()
+        this.updateBand()
+        this.drawQuietPrices()
+        this.drawAreaPrices()
+      }
+      this.marks = marks
+      for (const [id, { el }] of this.signs) {
+        el.classList.toggle('best', id === marks.bestId)
+        el.classList.toggle('on', id === marks.selectedId)
+        el.classList.toggle('ref', id === marks.referenceId)
+        el.style.zIndex = id === marks.selectedId ? '6' : id === marks.bestId ? '5' : ''
+      }
+      this.declutter()
+    })
+  }
+
+  /** The "you are here" dot. Only a position given by the device gets one. */
+  showPosition(position: Point | null) {
+    this.whenReady(() => {
+      this.positionDot?.remove()
+      this.positionDot = null
+      if (!position) return
+      const el = document.createElement('div')
+      el.className = 'position-dot'
+      this.positionDot = this.pin(el, position, 'center')
+    })
+  }
+
+  /**
+   * Moves the camera. With a selected station: shows it and the starting point, with a dotted line between them.
+   * Without: shows the bounds asked for, or failing that the St. Lawrence valley.
+   */
+  lookAt({ start, selected, bounds, margins }: View) {
+    this.whenReady(() => {
+      this.start = start
+      this.padding = { top: margins.top, bottom: margins.bottom + 24, left: margins.left, right: 64 }
+      const route = this.map.getSource<maplibregl.GeoJSONSource>('route')!
+      if (!start || !selected) {
+        route.setData(NO_FEATURES)
+        this.fit(bounds ?? QUEBEC, 13.2, 900)
+        return
+      }
+      route.setData({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: arc(start, selected) },
+        properties: {},
+      })
+      if (roadKm(start, selected) < SAME_SPOT_KM) {
+        // stay around it, close enough to read every price
+        this.ease({ center: lngLat(selected), zoom: Math.max(this.map.getZoom(), 12.6) }, 800)
+      } else {
+        this.fit(new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected)), 14.2, 850)
+      }
+    })
+  }
+
+  private whenReady(run: () => void) {
+    if (this.waiting) this.waiting.push(run)
+    else run()
+  }
+
+  private ready(dark: boolean) {
+    const { map } = this
+    recolour(map, dark)
+    this.labelLayers = placeLabelLayers(map)
+    // the credits start folded
+    this.box.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+
+    map.addSource('route', { type: 'geojson', data: NO_FEATURES })
+    map.addLayer({
+      id: 'route-line',
+      type: 'line',
+      source: 'route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': cssColour('--accent'), 'line-width': 4, 'line-dasharray': [0.1, 1.9] },
+    })
+    map.addSource('stations', { type: 'geojson', data: NO_FEATURES })
+    map.addLayer({
+      id: 'station-dots',
+      type: 'circle',
+      source: 'stations',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 12, 4.5, 15, 7],
+        'circle-color': cssColour('--ink'),
+        'circle-opacity': dark ? 0.5 : 0.42,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': cssColour('--map-land'),
+      },
+    })
+
+    map.on('click', 'station-dots', (e) => {
+      const id = e.features?.[0]?.properties?.id
+      if (id) this.onPick(id)
+    })
+    map.on('movestart', () => {
+      this.movedByHand = performance.now() - this.movedByUsAt > OUR_MOVE_MS
+    })
+    map.on('move', () => this.declutter())
+    map.on('zoom', () => this.updateBand())
+    map.on('moveend', () => {
+      this.updateBand()
+      this.drawQuietPrices()
+    })
+    // place names are only known once the map has finished drawing them
+    map.on('idle', () => {
+      this.drawAreaPrices()
+      this.reportAway()
+    })
+
+    const waiting = this.waiting!
+    this.waiting = null
+    for (const run of waiting) run()
+  }
+
+  private pin(el: HTMLElement, at: Point, anchor: 'bottom' | 'center' = 'bottom', lift = 0) {
+    return new maplibregl.Marker({ element: el, anchor, offset: [0, -lift] }).setLngLat(lngLat(at)).addTo(this.map)
+  }
+
+  // ---------- camera ----------
+
+  private ease(camera: maplibregl.EaseToOptions, ms: number) {
+    this.movedByUsAt = performance.now()
+    const duration = this.placed && !reducedMotion() ? ms : 0
+    this.placed = true
+    this.map.easeTo({ ...camera, padding: this.padding, duration, essential: true })
+  }
+
+  private fit(bounds: maplibregl.LngLatBoundsLike, maxZoom: number, ms: number) {
+    // MapLibre remembers its padding, and fitting bounds adds the new padding on top of it: once some is set,
+    // it finds no room and gives up. So the camera is worked out with the new padding in place, the old one is
+    // put back, and camera and padding then glide together.
+    this.movedByUsAt = performance.now()
+    const before = this.map.getPadding()
+    this.map.setPadding(this.padding)
+    const camera = this.map.cameraForBounds(bounds, { maxZoom })
+    this.map.setPadding(before)
+    if (camera) this.ease(camera, ms)
+  }
+
+  private flyTo(to: Point, zoom: number, ms: number) {
+    this.map.flyTo({ center: lngLat(to), zoom, duration: reducedMotion() ? 0 : ms, essential: true })
+  }
+
+  /** Has the person moved the map away from their starting point? Then name what they are looking at. */
+  private reportAway() {
+    const { start, map } = this
+    if (!start || !this.movedByHand || this.band === 'region') return this.onAway(null)
+    const { clientWidth: width, clientHeight: height } = this.box
+    const own = map.project(lngLat(start))
+    const inView = own.x > 0 && own.x < width && own.y > 0 && own.y < height
+    const centre = map.getCenter()
+    const middle = { lat: centre.lat, lon: centre.lng }
+    if (inView || straightKm(start, middle) < AWAY_KM) return this.onAway(null)
+
+    const label = nearestLabel(this.placeLabels(), map.project(centre), Infinity)
+    // what they see of it: the part of the map the controls and the cards leave clear
+    const { top, bottom, left, right } = this.padding
+    const southWest = map.unproject([left, height - bottom])
+    const northEast = map.unproject([width - right, top])
+    this.onAway({
+      name: label?.name ?? 'Cet endroit',
+      ...middle,
+      bounds: [southWest.lng, southWest.lat, northEast.lng, northEast.lat],
+    })
+  }
+
+  // ---------- what is drawn ----------
+
+  private updateBand() {
+    const band = bandAt(this.map.getZoom())
+    if (band === this.band) return
+    this.band = band
+    this.box.dataset.band = band
+    // in the area band the bubbles carry the place names, so the map's own copies go see-through (they stay placed)
+    for (const { id, opacity } of this.labelLayers) {
+      this.map.setPaintProperty(id, 'text-opacity', band === 'area' ? 0 : opacity)
+    }
+    this.declutter()
+  }
+
+  /** A dot for every station selling the fuel that has no solid sign. */
+  private drawDots() {
+    const { fuel } = this
+    const signed = new Set(this.signed)
+    this.map.getSource<maplibregl.GeoJSONSource>('stations')!.setData({
+      type: 'FeatureCollection',
+      features: this.stations
+        .filter((s) => s.prices[fuel] != null && !signed.has(s.id))
+        .map((s) => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: lngLat(s) },
+          properties: { id: s.id },
+        })),
+    })
+  }
+
+  /** Near: a light price tag on the stations in view that have no solid sign, the cheapest first. */
+  private drawQuietPrices() {
+    const { fuel } = this
+    const wanted = new Map<string, { station: Station; price: number }>()
+    if (this.band === 'near') {
+      const view = this.map.getBounds()
+      const signed = new Set(this.signed)
+      this.stations
+        .filter((s) => s.prices[fuel] != null && !signed.has(s.id) && view.contains(lngLat(s)))
+        .sort((a, b) => a.prices[fuel]! - b.prices[fuel]!)
+        .slice(0, MAX_QUIET_TAGS)
+        .forEach((station) => wanted.set(station.id, { station, price: station.prices[fuel]! }))
+    }
+    sync(this.quietTags, wanted, ({ station, price }) =>
+      this.pin(
+        priceSign(station, price, true, () => this.onPick(station.id)),
+        station,
+        'bottom',
+        QUIET_LIFT,
+      ),
+    )
+    this.declutter()
+  }
+
+  /** Area: the lowest price around each place name the map is showing (neighbourhoods and towns up close, cities further out). */
+  private drawAreaPrices() {
+    let wanted = new Map<string, AreaPrice>()
+    if (this.band === 'area') {
+      const labels = this.placeLabels()
+      const { clientWidth, clientHeight } = this.box
+      const northWest = this.map.unproject([-AREA_REACH, -AREA_REACH])
+      const southEast = this.map.unproject([clientWidth + AREA_REACH, clientHeight + AREA_REACH])
+      const around = this.stations.filter(
+        (s) => s.lon >= northWest.lng && s.lon <= southEast.lng && s.lat <= northWest.lat && s.lat >= southEast.lat,
+      )
+      wanted = placePrices(around, this.fuel, (station) =>
+        nearestLabel(labels, this.map.project(lngLat(station)), AREA_REACH),
+      )
+      if (wanted.size > MAX_AREA_BUBBLES) {
+        wanted = new Map([...wanted].sort(([, a], [, b]) => a.price - b.price).slice(0, MAX_AREA_BUBBLES))
+      }
+    }
+    const changed = sync(this.areaBubbles, wanted, (area) => {
+      const zoomIn = () => this.flyTo(area.lowest, Math.max(13, this.map.getZoom() + 1.5), 1100)
+      return this.pin(areaBubble('town', area.name, area.name, area.price, zoomIn), area, 'center')
+    })
+    if (changed) this.declutter()
+  }
+
+  /** Region: one bubble per administrative region. They are always there; the styles show them only from far away. */
+  private drawRegionPrices() {
+    const wanted = new Map(regionPrices(this.stations, this.fuel).map((region) => [region.name, region]))
+    sync(this.regionBubbles, wanted, (region) => {
+      const name = SHORT_REGION[region.name] ?? region.name
+      const zoomIn = () => this.flyTo(region.lowest, 13, 1400)
+      return this.pin(areaBubble('region', name, region.name, region.price, zoomIn), region, 'center')
+    })
+  }
+
+  /** The names of towns and neighbourhoods the map is showing, and where they are on screen. */
+  private placeLabels(): ScreenLabel[] {
+    const layers = this.labelLayers.map((layer) => layer.id)
+    if (!layers.length) return []
+    const labels = new Map<string, ScreenLabel>()
+    for (const feature of this.map.queryRenderedFeatures({ layers })) {
+      const { name, class: kind } = feature.properties
+      if (!name || !PLACE_KINDS.has(kind) || feature.geometry.type !== 'Point') continue
+      const [lon, lat] = feature.geometry.coordinates
+      const key = `${name}:${lon.toFixed(2)}:${lat.toFixed(2)}`
+      if (labels.has(key)) continue
+      labels.set(key, { key, name, lon, lat, ...this.map.project([lon, lat]) })
+    }
+    return [...labels.values()]
+  }
+
+  /** Whatever would sit on top of something more important shrinks to a dot (the "mini" style). */
+  private declutter() {
+    const taken: Box[] = []
+    const settle = (tags: Iterable<Tag>, boxAt: (tag: Tag, x: number, y: number) => Box) => {
+      for (const tag of tags) {
+        const { x, y } = this.map.project(tag.marker.getLngLat())
+        tag.el.classList.toggle('mini', !claim(taken, boxAt(tag, x, y)))
+      }
+    }
+    const bubbleBox = (tag: Tag, x: number, y: number): Box => {
+      tag.width ||= tag.el.offsetWidth
+      const width = tag.width + 2 * BUBBLE_GAP
+      return { x: x - width / 2, y: y - BUBBLE_HEIGHT / 2, width, height: BUBBLE_HEIGHT }
+    }
+    const byPrice = (tags: Map<string, Tag>) => [...tags.values()].sort((a, b) => a.price - b.price)
+
+    if (this.band === 'region') {
+      // the regions closest to the person keep their bubble
+      const from = this.start ?? QUEBEC_MIDDLE
+      const far = ({ marker }: Tag) => {
+        const { lng, lat } = marker.getLngLat()
+        return (lng - from.lon) ** 2 + ((lat - from.lat) * 1.4) ** 2
+      }
+      settle(
+        [...this.regionBubbles.values()].sort((a, b) => far(a) - far(b)),
+        bubbleBox,
+      )
+      return
+    }
+
+    const { selectedId, bestId, referenceId } = this.marks
+    const importance = (id: string) => (id === selectedId ? 0 : id === bestId ? 1 : id === referenceId ? 2 : 3)
+    const signs = this.signed.filter((id) => this.signs.has(id)).sort((a, b) => importance(a) - importance(b))
+    settle(
+      signs.map((id) => this.signs.get(id)!),
+      ({ key }, x, y) => {
+        const [width] = key === selectedId ? SIGN.selected : key === referenceId ? SIGN.reference : SIGN.plain
+        const [, height] = key === referenceId ? SIGN.reference : key === selectedId ? SIGN.selected : SIGN.plain
+        return { x: x - width / 2, y: y - height, width, height }
+      },
+    )
+    settle(byPrice(this.quietTags), (_tag, x, y) => {
+      const [width, height] = SIGN.quiet
+      return { x: x - width / 2, y: y - height - QUIET_LIFT / 2, width, height }
+    })
+    // area bubbles give way to the signs, then the cheapest area keeps its bubble
+    settle(byPrice(this.areaBubbles), bubbleBox)
+  }
+}

@@ -27,7 +27,7 @@ test.describe('first open', () => {
 
   test('nothing is ranked before a position or a place is known', async ({ page }) => {
     await prepare(page)
-    await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ kind: 'position' })))
+    await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
     await page.goto('/') // the browser will refuse the position
     await expect(page.getByRole('dialog', { name: 'Choisir un endroit' })).toBeVisible()
     await expect(cards(page)).toHaveCount(0)
@@ -129,6 +129,39 @@ test.describe('with a position', () => {
     await openList(page, wide)
     await page.getByRole('button', { name: /^2\. / }).click()
     await expect(frontCard(page).getByRole('button', { name: 'Ma référence' })).toBeVisible()
+    // the list has stepped aside: the unfolded card is never hidden behind it
+    if (!wide)
+      await expect(page.getByRole('button', { name: 'Liste', exact: true })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('Escape closes one thing at a time', async ({ page }) => {
+    await openWithPosition(page)
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    await frontCard(page).getByRole('button', { name: 'Prix inexact ?' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Signaler un prix inexact' })
+    await expect(sheet).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    await expect(frontCard(page).getByRole('button', { name: /Replier/ })).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(frontCard(page).getByRole('button', { name: /Voir les détails/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
+  test('turning the screen or resizing the window keeps what was selected', async ({ page }, info) => {
+    await openWithPosition(page)
+    const wide = info.project.name === 'wide'
+    await openList(page, wide)
+    await page.getByRole('button', { name: /^3\. / }).click()
+    const name = await frontCard(page).getByRole('heading').innerText()
+    await expect(frontCard(page)).not.toContainText('Le meilleur plein')
+    await page.setViewportSize(wide ? { width: 800, height: 860 } : { width: 1000, height: 700 })
+    await expect(frontCard(page).getByRole('heading')).toHaveText(name)
+    await expect(frontCard(page)).not.toContainText('Le meilleur plein')
   })
 
   test('"Ma référence" makes any station the reference', async ({ page }, info) => {

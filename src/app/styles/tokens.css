@@ -1,8 +1,11 @@
-/* The design tokens only: colours, fonts and the spring curve, for both themes and every accent. They are described in DESIGN.md. */
+/* The design tokens only: colours, fonts and the spring curve, for both themes. They are described in DESIGN.md. */
 :root {
   --font-ui: 'Instrument Sans Variable', system-ui, sans-serif;
   --font-num: 'Big Shoulders Variable', 'Instrument Sans Variable', system-ui, sans-serif;
   --spring: cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  /* "Cône": the one accent colour, for the best fill-up and the main action */
+  --accent: #ff5b1f;
+  --on-accent: #000;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -23,6 +26,7 @@
   --shadow-1: 0 1px 1px rgba(20, 23, 28, 0.06), 0 6px 16px -6px rgba(20, 23, 28, 0.18);
   --shadow-2: 0 2px 2px rgba(20, 23, 28, 0.05), 0 22px 44px -18px rgba(20, 23, 28, 0.38);
   --shell: #cdd0d6;
+  --accent-ink: #c83c00;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -43,44 +47,5 @@
   --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 8px 18px -8px rgba(0, 0, 0, 0.7);
   --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 26px 50px -18px rgba(0, 0, 0, 0.9);
   --shell: #000000;
-}
-:root[data-accent='cone'] {
-  --accent: #ff5b1f;
-  --on-accent: #000;
-}
-:root[data-accent='lime'] {
-  --accent: #d2f03c;
-  --on-accent: #000;
-}
-:root[data-accent='fleur'] {
-  --accent: #2f5bff;
-  --on-accent: #fff;
-}
-:root[data-accent='menthe'] {
-  --accent: #19c37d;
-  --on-accent: #000;
-}
-:root[data-theme='light'][data-accent='cone'] {
-  --accent-ink: #c83c00;
-}
-:root[data-theme='light'][data-accent='lime'] {
-  --accent-ink: #536a00;
-}
-:root[data-theme='light'][data-accent='fleur'] {
-  --accent-ink: #2449e0;
-}
-:root[data-theme='light'][data-accent='menthe'] {
-  --accent-ink: #0a7a4c;
-}
-:root[data-theme='dark'][data-accent='cone'] {
   --accent-ink: #ff7c4a;
-}
-:root[data-theme='dark'][data-accent='lime'] {
-  --accent-ink: #d2f03c;
-}
-:root[data-theme='dark'][data-accent='fleur'] {
-  --accent-ink: #8fa7ff;
-}
-:root[data-theme='dark'][data-accent='menthe'] {
-  --accent-ink: #3be39b;
 }

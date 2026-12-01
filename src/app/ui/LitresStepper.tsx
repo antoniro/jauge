@@ -1,7 +1,7 @@
 // The fill volume, as the stepper everybody knows from shopping carts: − 50 L +. The number rolls.
-import { clamp } from '../domain/format'
+import { clamp } from './clamp'
 import { IconMinusSmall, IconPlusSmall, IconPump } from './icons'
-import { Odometer } from './pieces'
+import { Odometer } from './Odometer'
 
 const MIN_L = 10,
   MAX_L = 120,

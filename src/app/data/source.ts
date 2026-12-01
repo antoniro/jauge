@@ -1,17 +1,47 @@
-// Where the app gets its data: the files our collector saves on the `data` branch (docs/data.md).
-// The website is static and cannot be republished every few minutes, so these are read straight from GitHub,
+// Where the app gets its data: the files our collector saves on the `data` branch (formats: docs/data.md).
+// The website is static and cannot be republished every few minutes, so they are read straight from GitHub,
 // which serves them to any site and keeps them for five minutes.
 import type { Change } from '../domain/history'
 import { monthsBetween, parseHistory } from '../domain/history'
-import type { Fuel, Snapshot } from '../domain/ranking'
+import type { Fuel, Station } from '../domain/station'
 
 const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data'
 
-export interface Meta {
-  generatedAt: string
-  since: string
-  stations: number
+/** A station as the collector saves it: short keys, because the file holds some 2,500 of them. */
+interface SavedStation {
+  id: string
+  n: string
+  b: string | null
+  a: string
+  r: string
+  lat: number
+  lon: number
+  p: Partial<Record<Fuel, number>>
+  /** per fuel, when its price last changed, in seconds */
+  t?: Partial<Record<Fuel, number>>
 }
+interface SavedStations {
+  generatedAt: string
+  stations: SavedStation[]
+}
+
+export interface Stations {
+  /** when the Régie generated these prices */
+  generatedAt: string
+  stations: Station[]
+}
+
+const toStation = (s: SavedStation): Station => ({
+  id: s.id,
+  name: s.n,
+  brand: s.b,
+  address: s.a,
+  region: s.r,
+  lat: s.lat,
+  lon: s.lon,
+  prices: s.p,
+  changedAt: Object.fromEntries(Object.entries(s.t ?? {}).map(([fuel, seconds]) => [fuel, seconds * 1000])),
+})
 
 async function get(path: string): Promise<Response | null> {
   try {
@@ -22,27 +52,29 @@ async function get(path: string): Promise<Response | null> {
   }
 }
 
-/** Current prices. Falls back to the snapshot shipped with the site when GitHub cannot be reached, so the app still opens. */
-export async function loadStations(): Promise<Snapshot & { live: boolean }> {
-  const live = await get('stations.json')
-  if (live) return { ...(await live.json()), live: true }
-  const shipped = await fetch(`${import.meta.env.BASE_URL}data/stations.json`)
-  return { ...(await shipped.json()), live: false }
+/** Current prices. When GitHub cannot be reached, the snapshot shipped with the site, so the app still opens. */
+export async function loadStations(): Promise<Stations> {
+  const res = (await get('stations.json')) ?? (await fetch(`${import.meta.env.BASE_URL}data/stations.json`))
+  const saved: SavedStations = await res.json()
+  return { generatedAt: saved.generatedAt, stations: saved.stations.map(toStation) }
 }
 
+interface Meta {
+  /** since when prices have been collected */
+  since: string
+}
 let meta: Promise<Meta | null> | undefined
-/** When the data was generated and since when prices have been collected. Asked once. */
-export function loadMeta(): Promise<Meta | null> {
+function loadMeta(): Promise<Meta | null> {
   meta ??= get('meta.json').then((res) => (res ? res.json() : null))
   return meta
 }
 
-/** One station's price changes for one fuel over a period, oldest first. A month with no file simply has no changes. */
+/** One station's price changes for one fuel over a period, oldest first. A month with no file has no changes. */
 export async function loadHistory(id: string, fuel: Fuel, from: number, to: number): Promise<Change[]> {
-  // nothing was collected before `since`, so there is no point asking for older months
+  // nothing was collected before `since`, so older months are not asked for
   const since = Date.parse((await loadMeta())?.since ?? '')
   const months = monthsBetween(Number.isNaN(since) ? from : Math.max(from, since), to)
-  const files = await Promise.all(months.map((m) => get(`h/${m}/${id}.csv`)))
-  const texts = await Promise.all(files.map((f) => (f ? f.text() : '')))
-  return texts.flatMap((t) => parseHistory(t, fuel))
+  const files = await Promise.all(months.map((month) => get(`h/${month}/${id}.csv`)))
+  const texts = await Promise.all(files.map((file) => (file ? file.text() : '')))
+  return texts.flatMap((text) => parseHistory(text, fuel))
 }

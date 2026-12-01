@@ -1,34 +1,31 @@
-// Where to look: the person's own position, or a town or village found by name (accents and case do not matter).
+// Where to look: the person's own position, or a town found by name (accents and capitals do not matter).
 import { useMemo, useState } from 'react'
-import type { Place } from '../domain/format'
-import type { Jauge } from '../state'
+import type { Town } from '../domain/places'
 import { IconLocate, IconPinMark, IconSearch } from './icons'
 
-const plain = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const SHOWN_AT_ONCE = 40
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-export function PlaceSearch({
-  j,
-  places,
-  onPlace,
-  onMine,
-}: {
-  j: Jauge
-  places: Place[]
-  onPlace: (p: Place) => void
-  onMine: () => void
-}) {
-  const [q, setQ] = useState('')
-  const shown = useMemo(() => {
-    const n = plain(q.trim())
-    return (n ? places.filter((p) => plain(p.name).includes(n)) : places).slice(0, 40)
-  }, [q, places])
+interface Props {
+  towns: Town[]
+  locating: boolean
+  onTown: (town: Town) => void
+  onMyPosition: () => void
+}
+
+export function PlaceSearch({ towns, locating, onTown, onMyPosition }: Props) {
+  const [query, setQuery] = useState('')
+  const found = useMemo(() => {
+    const wanted = plain(query.trim())
+    return (wanted ? towns.filter((town) => plain(town.name).includes(wanted)) : towns).slice(0, SHOWN_AT_ONCE)
+  }, [query, towns])
   return (
     <div className="place-search">
       <label className="search-field">
         <IconSearch />
         <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="Ville ou village"
           aria-label="Chercher une ville ou un village"
           autoComplete="off"
@@ -38,27 +35,27 @@ export function PlaceSearch({
       </label>
       <ul>
         <li>
-          <button className="place-row me" aria-busy={j.locating} onClick={onMine}>
-            <span className={`place-row-icon${j.locating ? ' spinning' : ''}`}>
+          <button className="place-row me" aria-busy={locating} onClick={onMyPosition}>
+            <span className={`place-row-icon${locating ? ' spinning' : ''}`}>
               <IconLocate />
             </span>
             <b>Ma position</b>
           </button>
         </li>
-        {shown.map((p) => (
-          <li key={p.name}>
-            <button className="place-row" onClick={() => onPlace(p)}>
+        {found.map((town) => (
+          <li key={town.name}>
+            <button className="place-row" onClick={() => onTown(town)}>
               <span className="place-row-icon">
                 <IconPinMark />
               </span>
-              <b>{p.name}</b>
+              <b>{town.name}</b>
               <small>
-                {p.n} {p.n > 1 ? 'stations' : 'station'}
+                {town.stations} {town.stations > 1 ? 'stations' : 'station'}
               </small>
             </button>
           </li>
         ))}
-        {!shown.length && <li className="place-none">Aucune station à cet endroit</li>}
+        {!found.length && <li className="place-none">Aucune station à cet endroit</li>}
       </ul>
     </div>
   )

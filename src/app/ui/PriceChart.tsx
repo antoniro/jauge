@@ -1,6 +1,7 @@
 // The price chart of an unfolded card: what a station charged for one fuel over the last 7 or 30 days.
 import { useEffect, useId, useMemo, useState } from 'react'
-import { clamp, fmtPrice } from '../domain/format'
+import { fmtPrice } from '../domain/format'
+import { clamp } from './clamp'
 import { Segmented } from './Segmented'
 
 /** A recorded price change: from `t` on, the price is `p`. */
