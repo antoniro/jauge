@@ -9,7 +9,6 @@ import type { Controls } from './TopControls'
 
 export interface LayoutProps {
   height: number
-  dark: boolean
   controls: Controls
   shown: Shown
   /** index of the card in front */

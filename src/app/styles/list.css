@@ -22,6 +22,12 @@
   box-shadow: 0 -10px 30px -12px rgba(0, 0, 0, 0.3);
   will-change: transform;
 }
+:root[data-theme='light'] .list-head {
+  --relief: url('./relief/list-light.png');
+}
+:root[data-theme='dark'] .list-head {
+  --relief: url('./relief/list-dark.png');
+}
 /* its head, on the relief: the count and the source on two short lines, and "Liste" or "Carte" */
 .list-head {
   position: absolute;

@@ -74,7 +74,6 @@ export default function MainScreen({ stations, staleSince, settings, onSettings,
   }
   const layout: LayoutProps = {
     height,
-    dark,
     controls,
     shown,
     front,
@@ -126,14 +125,7 @@ export default function MainScreen({ stations, staleSince, settings, onSettings,
 
       <AnimatePresence>
         {screen.welcome && (
-          <Welcome
-            key="welcome"
-            dark={dark}
-            wide={wide}
-            locating={locating}
-            onNear={actions.locate}
-            onChoose={controls.onPlace}
-          />
+          <Welcome key="welcome" wide={wide} locating={locating} onNear={actions.locate} onChoose={controls.onPlace} />
         )}
       </AnimatePresence>
       <Sheet open={sheet === 'place'} onClose={actions.closeSheet} wide={wide} label="Choisir un endroit">

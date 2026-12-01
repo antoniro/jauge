@@ -124,6 +124,12 @@
 }
 
 /* ---------- first open ---------- */
+:root[data-theme='light'] .welcome[data-wide] {
+  --relief: url('./relief/welcome-wide-light.png');
+}
+:root[data-theme='dark'] .welcome[data-wide] {
+  --relief: url('./relief/welcome-wide-dark.png');
+}
 .welcome[data-wide] {
   align-items: center;
   justify-content: center;

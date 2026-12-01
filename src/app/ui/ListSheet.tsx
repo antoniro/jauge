@@ -17,15 +17,13 @@ interface Props {
   closedY: number
   open: boolean
   onOpen: (open: boolean) => void
-  /** the embossed relief behind the head, as an image URL */
-  relief: string
   count: ReactNode
   /** where the prices come from */
   source: ReactNode
   children: ReactNode
 }
 
-export function ListSheet({ y, height, closedY, open, onOpen, relief, count, source, children }: Props) {
+export function ListSheet({ y, height, closedY, open, onOpen, count, source, children }: Props) {
   const spring = useReducedMotion() ? STILL : SPRING
   const controls = useDragControls()
   const scroller = useRef<HTMLDivElement>(null)
@@ -43,7 +41,7 @@ export function ListSheet({ y, height, closedY, open, onOpen, relief, count, sou
       className="list-sheet"
       data-open={open || undefined}
       aria-label="Liste des stations"
-      style={{ y, height, ['--relief' as string]: `url(${relief})` }}
+      style={{ y, height }}
       drag="y"
       dragControls={controls}
       dragListener={false}

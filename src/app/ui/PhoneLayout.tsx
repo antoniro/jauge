@@ -1,18 +1,15 @@
 // Phone: the controls over the map, the cards above the list's head, and the list that opens over the map.
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
-import { useMemo } from 'react'
 import { CardRail } from './CardRail'
 import type { LayoutProps } from './layout'
 import { CARD_HEIGHT, PHONE } from './layout'
 import { ListSheet } from './ListSheet'
-import { paintRelief } from './relief'
 import { SourceLine } from './SourceLine'
 import { StationCount } from './StationList'
 import { TopControls } from './TopControls'
 
 export function PhoneLayout({
   height,
-  dark,
   controls,
   shown,
   front,
@@ -23,7 +20,6 @@ export function PhoneLayout({
   list,
 }: LayoutProps) {
   const still = useReducedMotion()
-  const relief = useMemo(() => paintRelief(390, 340, dark), [dark])
   // where the list sheet sits; the cards and the darkening of the map follow it
   const sheetHeight = height - PHONE.topControls
   const closedY = sheetHeight - PHONE.listPeek
@@ -70,7 +66,6 @@ export function PhoneLayout({
           closedY={closedY}
           open={screen.listOpen}
           onOpen={actions.setListOpen}
-          relief={relief}
           count={<StationCount shown={shown} />}
           source={<SourceLine className="list-source" short staleSince={staleSince} />}
         >

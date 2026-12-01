@@ -11,6 +11,13 @@
     var(--bg);
   color: var(--ink);
 }
+/* the relief is painted ahead of time, once per theme and screen shape (npm run relief) */
+:root[data-theme='light'] .welcome {
+  --relief: url('./relief/welcome-light.png');
+}
+:root[data-theme='dark'] .welcome {
+  --relief: url('./relief/welcome-dark.png');
+}
 .welcome h1 {
   margin: auto 0 0;
   display: flex;
