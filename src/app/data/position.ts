@@ -10,8 +10,9 @@ export function devicePosition(): Promise<Point> {
     }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude }),
-      () => reject('Position introuvable.'),
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+      (error) =>
+        reject(error.code === error.PERMISSION_DENIED ? 'Accès à la position refusé.' : 'Position introuvable.'),
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
     )
   })
 }

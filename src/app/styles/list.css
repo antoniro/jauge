@@ -4,6 +4,7 @@
 /* the map darkens as the list rises */
 .list-scrim {
   position: absolute;
+  z-index: 4;
   inset: 0;
   background: #000;
   pointer-events: none;
@@ -238,6 +239,9 @@
 }
 .list-row-savings .odometer {
   justify-content: flex-end;
+}
+.list-row-savings[data-gain] {
+  color: var(--gain);
 }
 .list-row-savings[data-neg] {
   color: var(--loss);

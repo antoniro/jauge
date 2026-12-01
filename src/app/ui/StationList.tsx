@@ -65,7 +65,9 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
   const rankedRow = (ranked: Ranked, i: number, best: number, closestByDefault: boolean) => {
     const { station, isReference } = ranked
     const live = i < LIVE_ROWS
-    const amount = `${isReference ? '0,00' : signedMoney(ranked.realSavings)} $`
+    const saves = !isReference && ranked.realSavings > 0 && !isNothing(ranked.realSavings)
+    const loses = !isReference && ranked.realSavings < 0 && !isNothing(ranked.realSavings)
+    const amount = `${isReference ? '0,00' : signedMoney(-ranked.realSavings)} $`
     return (
       <motion.li key={station.id} layout={live ? 'position' : false} transition={spring}>
         <button
@@ -74,7 +76,7 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
           data-best={i === 0 || undefined}
           data-ref={isReference || undefined}
           onClick={() => (station.id === selectedId ? onUnfold() : onPick(station.id))}
-          aria-label={`${i + 1}. ${stationName(station)}, ${fmtPrice(ranked.price)} cents le litre, économie réelle ${amount}. Voir sur la carte`}
+          aria-label={`${i + 1}. ${stationName(station)}, ${fmtPrice(ranked.price)} cents le litre, différence réelle ${amount}. Voir sur la carte`}
         >
           <span className="list-row-rank">{i + 1}</span>
           <BrandBadge brand={station.brand} size={46} />
@@ -100,10 +102,7 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
           {isReference ? (
             <span className="list-row-ref">Référence</span>
           ) : (
-            <span
-              className="list-row-savings"
-              data-neg={(ranked.realSavings < 0 && !isNothing(ranked.realSavings)) || undefined}
-            >
+            <span className="list-row-savings" data-gain={saves || undefined} data-neg={loses || undefined}>
               {live ? <Odometer value={amount} /> : amount}
             </span>
           )}

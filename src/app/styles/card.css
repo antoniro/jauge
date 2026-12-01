@@ -229,7 +229,11 @@
   letter-spacing: -0.005em;
   white-space: nowrap;
 }
-/* a station that would cost more: the amount is a loss, in the muted red kept for losses */
+/* a station that costs less or more: muted green for a saving, muted red for a loss */
+.card-savings[data-gain] b,
+.card-savings[data-gain] p {
+  color: var(--gain);
+}
 .card-savings[data-neg] b,
 .card-savings[data-neg] p {
   color: var(--loss);

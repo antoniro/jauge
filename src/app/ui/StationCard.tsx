@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode, RefObject } from 'react'
 import { directionsUrl } from '../domain/directions'
-import { fmtKm, fmtMoney, fmtPrice, isNothing, signedMoney } from '../domain/format'
+import { fmtKm, fmtPrice, isNothing, signedMoney } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import { betterOption } from '../domain/ranking'
@@ -63,24 +63,30 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     </button>
   )
 
-  // The answer in large type. On any station: what going there saves or costs. On the reference, which saves
-  // nothing against itself: whether there is better elsewhere.
+  // The answer in large type. On any station: how much less (−) or more (+) you pay. On the reference, which
+  // saves nothing against itself: whether there is better elsewhere.
   let headline: ReactNode
   if (!isReference) {
+    const saves = ranked.realSavings > 0 && !isNothing(ranked.realSavings)
     const loses = ranked.realSavings < 0 && !isNothing(ranked.realSavings)
-    const amount = loses ? fmtMoney(-ranked.realSavings) : signedMoney(ranked.realSavings)
+    const amount = signedMoney(-ranked.realSavings)
     headline = (
-      <div className="card-savings" data-neg={loses || undefined} data-long={amount.length > 5 || undefined}>
+      <div
+        className="card-savings"
+        data-gain={saves || undefined}
+        data-neg={loses || undefined}
+        data-long={amount.length > 5 || undefined}
+      >
         <b>
           <Odometer value={`${amount} $`} />
         </b>
-        <p>{loses ? 'plus cher' : 'd’économie'}</p>
+        <p>{loses ? 'plus cher' : saves ? 'moins cher' : 'même coût'}</p>
       </div>
     )
   } else if (elsewhere) {
-    const amount = signedMoney(elsewhere.realSavings)
+    const amount = signedMoney(-elsewhere.realSavings)
     headline = (
-      <div className="card-savings" data-long={amount.length > 5 || undefined}>
+      <div className="card-savings" data-gain data-long={amount.length > 5 || undefined}>
         <b>
           <Odometer value={`${amount} $`} />
         </b>
@@ -138,7 +144,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     )
   } else if (next) {
     // the proof that nothing is better: the next station, and what it would cost
-    const amount = `${signedMoney(next.realSavings)} $`
+    const amount = `${signedMoney(-next.realSavings)} $`
     comparison = goTo(
       next,
       `La station suivante : ${stationName(next.station)}, ${amount}. La voir`,

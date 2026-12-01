@@ -5,10 +5,12 @@
   position: absolute;
   inset: 0;
 }
-/* two classes: beats MapLibre's .maplibregl-map { position: relative } */
+/* two classes: beats MapLibre's .maplibregl-map { position: relative }.
+   z-index: 0 traps every map marker inside the map's stacking context, below the controls and cards. */
 .main-screen .station-map {
   position: absolute;
   inset: 0;
+  z-index: 0;
   background: var(--map-land);
 }
 .station-map .maplibregl-ctrl-bottom-right {

@@ -83,7 +83,7 @@ test.describe('with a position', () => {
   test('ranks by real savings against the closest station', async ({ page }, info) => {
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
-    await expect(frontCard(page)).toContainText('d’économie')
+    await expect(frontCard(page)).toContainText('moins cher')
     await expect(frontCard(page).getByRole('button', { name: /Comparée à ta référence/ })).toBeVisible()
     await expect(page.getByText('à moins de 10 km').first()).toBeVisible()
     await expect(page).toHaveScreenshot('main.png')
@@ -228,7 +228,7 @@ test.describe('the fuel', () => {
     await openList(page, info.project.name === 'wide')
     await page.locator('.list-row:has(.list-row-savings[data-neg])').first().click()
     await expect(frontCard(page).locator('.card-savings')).toContainText('plus cher')
-    await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', /^\d+,\d\d \$$/)
+    await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', /^\+\d+,\d\d \$$/)
   })
 })
 

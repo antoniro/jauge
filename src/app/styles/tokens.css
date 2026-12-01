@@ -24,11 +24,13 @@
   --map-land: #e9ebef;
   --map-water: #c9d4e2;
   --map-road: #ffffff;
-  --shadow-1: 0 1px 1px rgba(20, 23, 28, 0.06), 0 6px 16px -6px rgba(20, 23, 28, 0.18);
-  --shadow-2: 0 2px 2px rgba(20, 23, 28, 0.05), 0 22px 44px -18px rgba(20, 23, 28, 0.38);
+  --shadow-1: 0 1px 3px rgba(20, 23, 28, 0.14), 0 8px 20px -4px rgba(20, 23, 28, 0.26);
+  --shadow-2:
+    0 2px 8px rgba(20, 23, 28, 0.14), 0 14px 36px -8px rgba(20, 23, 28, 0.34), 0 24px 52px -16px rgba(20, 23, 28, 0.38);
   --shell: #cdd0d6;
   --accent-ink: #c83c00;
-  /* "Perte": a greyed red, only for an amount that is a loss */
+  /* "Gain" and "Perte": greyed green and red, only for an amount you pay less or more */
+  --gain: #456e56;
   --loss: #8f524d;
 }
 :root[data-theme='dark'] {
@@ -45,9 +47,12 @@
   --map-land: #14171b;
   --map-water: #07090b;
   --map-road: #2b3037;
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 8px 18px -8px rgba(0, 0, 0, 0.7);
-  --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 26px 50px -18px rgba(0, 0, 0, 0.9);
+  --shadow-1:
+    0 1px 0 rgba(255, 255, 255, 0.09) inset, 0 2px 6px rgba(0, 0, 0, 0.6), 0 10px 24px -4px rgba(0, 0, 0, 0.85);
+  --shadow-2:
+    0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 4px 12px rgba(0, 0, 0, 0.65), 0 22px 48px -8px rgba(0, 0, 0, 0.94);
   --shell: #000000;
   --accent-ink: #ff7c4a;
+  --gain: #88b499;
   --loss: #cf9690;
 }

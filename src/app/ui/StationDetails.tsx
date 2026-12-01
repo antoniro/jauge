@@ -33,14 +33,14 @@ export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
                 {fmtPrice(ranked.price)} contre {fmtPrice(reference.price)}
               </small>
             </span>
-            <em>{signedMoney(ranked.priceSaving)} $</em>
+            <em>{signedMoney(-ranked.priceSaving)} $</em>
           </p>
           <p>
             <span>
               Détour
               <small>≈ {fmtKm(ranked.extraKm)} km de plus, aller-retour</small>
             </span>
-            <em>{isNothing(ranked.detourCost) ? fmtMoney(0) : `−${fmtMoney(ranked.detourCost)}`} $</em>
+            <em>{isNothing(ranked.detourCost) ? fmtMoney(0) : `+${fmtMoney(ranked.detourCost)}`} $</em>
           </p>
         </div>
       )}
