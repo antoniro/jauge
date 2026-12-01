@@ -8,15 +8,15 @@ export function Segmented<T extends string | number>({
   onChange,
 }: {
   label: string
-  options: { v: T; t: ReactNode }[]
+  options: { value: T; label: ReactNode }[]
   value: T
   onChange: (v: T) => void
 }) {
   return (
     <div className="segmented" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button key={String(o.v)} role="radio" aria-checked={o.v === value} onClick={() => onChange(o.v)}>
-          {o.t}
+        <button key={String(o.value)} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
+          {o.label}
         </button>
       ))}
     </div>

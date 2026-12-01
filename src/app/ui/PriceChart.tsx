@@ -75,16 +75,16 @@ export function PriceChart({ price, load }: Props) {
   const to = today + DAY
   const line = priceLine(changes, from, now)
   const known = line.length > 0
-  const prices = known ? line.map((step) => step.p) : [price]
+  const prices = known ? line.map((step) => step.price) : [price]
   const low = Math.min(...prices)
   const high = Math.max(...prices)
   const room = Math.max((high - low) * 0.18, 0.6) // air above the highest price and under the lowest
   const x = (t: number) => PLOT.left + ((t - from) / (to - from)) * PLOT.width
   const y = (p: number) => PLOT.top + (1 - (p - low + room) / (high - low + 2 * room)) * PLOT.height
 
-  const startX = x(known ? line[0].t : now)
+  const startX = x(known ? line[0].at : now)
   const path = linePath(
-    line.map((step) => ({ x: x(step.t), y: y(step.p) })),
+    line.map((step) => ({ x: x(step.at), y: y(step.price) })),
     x(now),
     days > 7 ? RAMP.month : RAMP.week,
   )
@@ -97,7 +97,7 @@ export function PriceChart({ price, load }: Props) {
     const box = e.currentTarget.getBoundingClientRect()
     const chartX = ((e.clientX - box.left) / box.width) * WIDTH
     const t = from + ((chartX - PLOT.left) / PLOT.width) * (to - from)
-    setReading(clamp(t, line[0].t, now))
+    setReading(clamp(t, line[0].at, now))
   }
   const stopReading = () => setReading(null)
 
@@ -109,13 +109,13 @@ export function PriceChart({ price, load }: Props) {
           value={days}
           onChange={setDays}
           options={[
-            { v: 7, t: '7 jours' },
-            { v: 30, t: '30 jours' },
+            { value: 7, label: '7 jours' },
+            { value: 30, label: '30 jours' },
           ]}
         />
         <p aria-live="off">
           {reading == null ? (
-            caption(line[0]?.t, changes.findLast((c) => c.p != null)?.t, from, now)
+            caption(line[0]?.at, changes.findLast((change) => change.price != null)?.at, from, now)
           ) : (
             <>
               <b>{fmtPrice(priceAt(changes, reading) ?? price)}</b>{' '}
@@ -179,7 +179,7 @@ export function PriceChart({ price, load }: Props) {
             <path className="area" d={`${path}V${BOTTOM}H${startX.toFixed(1)}Z`} fill={`url(#${gradient}area)`} />
             {/* keyed so the line draws itself again when the period changes */}
             <path
-              key={`${days}${line[0].t}`}
+              key={`${days}${line[0].at}`}
               className="step"
               d={path}
               pathLength={1}

@@ -13,13 +13,13 @@ not a line
 describe('reading a history file', () => {
   it('keeps the lines of one fuel, oldest first', () => {
     expect(parseHistory(csv, 'R')).toEqual([
-      { t: at('2026-11-26T20:25:00Z'), p: 149.9 },
-      { t: at('2026-11-27T11:05:00Z'), p: 152.9 },
-      { t: at('2026-11-27T16:00:00Z'), p: 151.4 },
+      { at: at('2026-11-26T20:25:00Z'), price: 149.9 },
+      { at: at('2026-11-27T11:05:00Z'), price: 152.9 },
+      { at: at('2026-11-27T16:00:00Z'), price: 151.4 },
     ])
   })
   it('reads an empty price as "no longer sold"', () => {
-    expect(parseHistory(csv, 'D')).toEqual([{ t: at('2026-11-27T21:40:00Z'), p: null }])
+    expect(parseHistory(csv, 'D')).toEqual([{ at: at('2026-11-27T21:40:00Z'), price: null }])
   })
   it('gives nothing for an empty file', () => {
     expect(parseHistory('', 'R')).toEqual([])
@@ -56,27 +56,27 @@ describe('the line a chart draws', () => {
   it('starts at the left edge with the price in force, then follows each change', () => {
     const from = at('2026-11-27T00:00:00Z')
     expect(priceLine(r, from, at('2026-11-28T00:00:00Z'))).toEqual([
-      { t: from, p: 149.9 },
-      { t: at('2026-11-27T11:05:00Z'), p: 152.9 },
-      { t: at('2026-11-27T16:00:00Z'), p: 151.4 },
+      { at: from, price: 149.9 },
+      { at: at('2026-11-27T11:05:00Z'), price: 152.9 },
+      { at: at('2026-11-27T16:00:00Z'), price: 151.4 },
     ])
   })
   it('starts later when the history is younger than the period', () => {
     const line = priceLine(r, at('2026-11-20T00:00:00Z'), at('2026-11-28T00:00:00Z'))
     expect(line).toHaveLength(3)
-    expect(line[0].t).toBe(at('2026-11-26T20:25:00Z'))
+    expect(line[0].at).toBe(at('2026-11-26T20:25:00Z'))
   })
   it('leaves out what comes after the period', () => {
     expect(priceLine(r, at('2026-11-27T00:00:00Z'), at('2026-11-27T12:00:00Z'))).toHaveLength(2)
   })
   it('is flat when the price did not change during the period', () => {
     const from = at('2026-12-20T00:00:00Z')
-    expect(priceLine(r, from, at('2026-12-27T00:00:00Z'))).toEqual([{ t: from, p: 151.4 }])
+    expect(priceLine(r, from, at('2026-12-27T00:00:00Z'))).toEqual([{ at: from, price: 151.4 }])
   })
   it('keeps the last price while a fuel is not sold', () => {
-    const gap = [...r, { t: at('2026-11-27T18:00:00Z'), p: null }]
+    const gap = [...r, { at: at('2026-11-27T18:00:00Z'), price: null }]
     expect(priceLine(gap, at('2026-11-27T17:00:00Z'), at('2026-11-28T00:00:00Z'))).toEqual([
-      { t: at('2026-11-27T17:00:00Z'), p: 151.4 },
+      { at: at('2026-11-27T17:00:00Z'), price: 151.4 },
     ])
   })
   it('is empty when there is no history', () => {

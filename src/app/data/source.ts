@@ -83,6 +83,6 @@ export async function loadHistory(station: Station, fuel: Fuel, from: number, to
   const changes = texts.flatMap((text) => parseHistory(text, fuel))
   const price = station.prices[fuel]
   const changedAt = station.changedAt[fuel]
-  if (!changes.length && price != null && changedAt != null) return [{ t: changedAt, p: price }]
+  if (!changes.length && price != null && changedAt != null) return [{ at: changedAt, price: price }]
   return changes
 }

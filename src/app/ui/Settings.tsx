@@ -98,11 +98,11 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
           value={settings.radiusKm ?? 0}
           onChange={(km) => onChange({ radiusKm: km || null })}
           options={[
-            { v: 0, t: 'Auto' },
-            { v: 5, t: '5 km' },
-            { v: 10, t: '10 km' },
-            { v: 25, t: '25 km' },
-            { v: 50, t: '50 km' },
+            { value: 0, label: 'Auto' },
+            { value: 5, label: '5 km' },
+            { value: 10, label: '10 km' },
+            { value: 25, label: '25 km' },
+            { value: 50, label: '50 km' },
           ]}
         />
       </section>
@@ -114,9 +114,9 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
           value={settings.routeApp}
           onChange={(routeApp) => onChange({ routeApp })}
           options={[
-            { v: 'google', t: 'Google Maps' },
-            { v: 'waze', t: 'Waze' },
-            { v: 'apple', t: 'Plans' },
+            { value: 'google', label: 'Google Maps' },
+            { value: 'waze', label: 'Waze' },
+            { value: 'apple', label: 'Plans' },
           ]}
         />
       </section>
@@ -128,9 +128,9 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
           value={settings.theme}
           onChange={(theme) => onChange({ theme })}
           options={[
-            { v: 'auto', t: 'Auto' },
-            { v: 'light', t: 'Clair' },
-            { v: 'dark', t: 'Sombre' },
+            { value: 'auto', label: 'Auto' },
+            { value: 'light', label: 'Clair' },
+            { value: 'dark', label: 'Sombre' },
           ]}
         />
       </section>
