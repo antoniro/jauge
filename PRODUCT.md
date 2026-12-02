@@ -65,7 +65,7 @@ Terms used in the code, the interface and these documents are defined in `GLOSSA
 - Name: **Jauge**. Icon: an upright car fuel gauge, F on top, E at the bottom, with an orange needle (`public/icon.svg`).
 - One accent colour, "Cône" orange, used only for the best option and the main action.
 - Prices are written the way station signs write them: `171,9 ¢/L` in French, `171.9 ¢/L` in English.
-- Brand logos: the real, unaltered logos of the ten largest banners inside our own round badge; other stations get a neutral pump badge. Logo files are not covered by the MIT licence and are removed on request. Until they are added, the code uses coloured placeholder badges.
+- Brand logos: the real, unaltered logos of the ten largest banners inside our own round badge; other stations get a neutral pump badge. Logo files are not covered by the MIT licence and are removed on request. They are in `src/app/assets/logos/`, with the source of each.
 - A mascot, Gazou (a clay-style fuel drop), may appear on loading, empty and error screens only. It is not drawn yet.
 - The source of the prices is always visible on the main screen.
 - No instruction text. Controls explain themselves through icons and familiar patterns.

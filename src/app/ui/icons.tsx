@@ -67,6 +67,29 @@ export const IconCarSmall = tablerIcon(TablerCar, 28)
 export const IconCar = icon(Car, 40)
 export const IconSuv = tablerIcon(TablerSuv, 50)
 
+/**
+ * An icon drawn inside a brand badge (BrandBadge), whose square is 40 units wide: half the badge wide, in its middle.
+ * The stroke stays 1.7 px whatever the badge's size, 1.4 px in the smallest badges.
+ */
+const badgeIcon = (Icon: LucideIcon) =>
+  function BadgeIcon({ badge }: { badge: number }) {
+    const side = 20
+    const stroke = badge < 26 ? 1.4 : 1.7
+    return (
+      <Icon
+        className="brand-badge-pump"
+        x={20 - side / 2}
+        y={20 - side / 2}
+        width={side}
+        height={side}
+        strokeWidth={(stroke * 24 * 40) / (side * badge)}
+        aria-hidden
+      />
+    )
+  }
+/** The badge of every station whose banner we have no logo of: one plain pump. */
+export const IconBadgePump = badgeIcon(Fuel)
+
 /** "Y aller": the one solid icon, like the arrow of a maps app. */
 export const IconGo = icon(Navigation, 16, { fill: 'currentColor' })
 /** A road warning sign: the one icon with a colour of its own (DESIGN.md, Jaune panneau). */

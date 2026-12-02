@@ -54,6 +54,7 @@ src/app/
   data/      where prices, history and the device's position come from
   ui/        the components; ui/map/ is the only place that talks to MapLibre
   styles/    one stylesheet per part of the screen; tokens.css holds the colours and fonts
+  assets/    the banners' logos, which are not ours: LOGOS.md there says where each comes from
 scripts/
   collect/   the job that fetches the Régie's prices and records each change (run by GitHub)
   relief/    paints the background relief images
@@ -72,4 +73,4 @@ Station names, addresses and prices are published by the Régie de l'énergie du
 
 ## Licence
 
-[MIT](LICENSE). Brand logos, when they are added, are the property of their owners and are not covered by this licence.
+[MIT](LICENSE), for the code. The brand logos in [`src/app/assets/logos/`](src/app/assets/logos/LOGOS.md) are trademarks of their owners and are not covered by this licence; that page lists where each one comes from, and any of them is removed on request.

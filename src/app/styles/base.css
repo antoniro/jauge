@@ -87,6 +87,10 @@ body {
 :root[data-theme='dark'] .brand-badge-disc {
   fill: #f1f3f6;
 }
+/* the pump of a station with no logo: the disc is light in both themes, so its grey does not flip */
+.brand-badge-pump {
+  color: #565c66;
+}
 
 /* ---------- small shared pieces ---------- */
 .wordmark {

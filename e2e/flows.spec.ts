@@ -50,6 +50,17 @@ test.describe('a place chosen by hand', () => {
     await expect(page).toHaveScreenshot('overview-list.png')
   })
 
+  test('a banner whose logo we have shows it, and any other station shows a pump', async ({ page }, info) => {
+    await openAtBrossard(page)
+    await openList(page, info.project.name === 'wide')
+    const badge = (banner: string) => page.locator(`.list-row .brand-badge[aria-label="${banner}"]`).first()
+    await expect(badge('Esso').locator('image')).toHaveAttribute('href', /^data:image\//)
+    await expect(badge('Esso').locator('.brand-badge-pump')).toHaveCount(0)
+    // Costco is not one of the ten: no logo, no initials, the same pump as a station with no banner
+    await expect(badge('Costco').locator('.brand-badge-pump')).toBeVisible()
+    await expect(badge('Costco').locator('image')).toHaveCount(0)
+  })
+
   test('the station tapped there becomes the reference and the starting point', async ({ page }, info) => {
     await openAtBrossard(page)
     await openList(page, info.project.name === 'wide')

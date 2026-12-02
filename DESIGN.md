@@ -278,7 +278,7 @@ Three families, each with a meaning:
 
 The topographic relief (soft embossed contour lines) is the only texture. It appears behind the welcome screen and behind the list's header strip, nowhere else.
 
-Brand badges are round. Until real logos are added, each banner has a placeholder: a fuel drop in the banner's usual two colours inside a white disc. Never initials.
+Brand badges are round: a white disc with a fine outline, in both themes. The ten largest banners (Esso, Petro-Canada, Shell, Ultramar, Harnois, Irving, Sonic, Couche-Tard, Crevier, Canadian Tire) show their real logo in it, exactly as its owner publishes it: only scaled, and set in the middle. A banner's compact mark is used when it has one (the shell, the owl, the triangle), its full logo otherwise. Each logo is sized by eye so that all ten weigh about the same: a wide wordmark takes nearly the whole width, a square stays clear of the outline at its corners. Every other station, with or without a banner, shows one grey pump icon in the same disc. Never initials, never a logo drawn by us. The logo files and where each comes from are in `src/app/assets/logos/` (see its `LOGOS.md`); they belong to their owners and are not under the MIT licence.
 
 ## Components
 
@@ -343,7 +343,7 @@ On a phone, a sheet rises from the bottom over a 42% black scrim, with a grab ha
 
 ### Icons
 
-From [Lucide](https://lucide.dev) (ISC licence), all set the same way in `src/app/ui/icons.tsx`: rounded 1.7 px strokes at 16 or 18 px, in the text colour. No emoji, no typed symbols standing in for icons. Two exceptions: the arrow of "Y aller" is solid, and the warning triangle is filled Jaune panneau with a black edge and mark, like the road sign. The vehicles of the settings are three shapes at three sizes (28, 40 and 50 px), so that small, medium and large read at a glance; the small car and the SUV come from [Tabler](https://tabler.io/icons) (MIT licence), which draws in the same style, because Lucide has a single car seen from the side and no SUV. Only two things are drawn for this app: the gauge beside the name, which is its logo, and the brand badges, which stand in for real logos.
+From [Lucide](https://lucide.dev) (ISC licence), all set the same way in `src/app/ui/icons.tsx`: rounded 1.7 px strokes at 16 or 18 px, in the text colour. No emoji, no typed symbols standing in for icons. Two exceptions: the arrow of "Y aller" is solid, and the warning triangle is filled Jaune panneau with a black edge and mark, like the road sign. The vehicles of the settings are three shapes at three sizes (28, 40 and 50 px), so that small, medium and large read at a glance; the small car and the SUV come from [Tabler](https://tabler.io/icons) (MIT licence), which draws in the same style, because Lucide has a single car seen from the side and no SUV. Only one thing is drawn for this app: the gauge beside the name, which is its logo. The brand badges hold the banners' own logos, or the same Lucide pump as the litres stepper (in Gravier, at half the badge's width) for a station whose logo we do not have.
 
 The app icon is an upright fuel gauge: F on top, E at the bottom, an orange needle, a small pump (`public/icon.svg`). Beside the name it is reduced to the arc and the needle.
 
@@ -378,4 +378,4 @@ The app icon is an upright fuel gauge: F on top, E at the bottom, an orange need
 - **Don't** use Gravier pâle for text that carries information.
 - **Don't** draw a curve through prices that never existed; the chart's ramps connect real prices only.
 - **Don't** cover the list or the selected card with another panel on wide screens.
-- **Don't** show a brand as initials, or alter a real logo.
+- **Don't** show a brand as initials, draw a logo ourselves, or alter a real one: no recolouring, cropping, stretching or redrawing.

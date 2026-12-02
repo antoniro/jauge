@@ -188,9 +188,8 @@ The app started from the mockups and is replacing their stand-ins one by one. St
 |---|---|
 | A station belongs to the nearest place name shown on the map | Official neighbourhood, town and region boundaries |
 | Place search only knows towns that have a station | A real place search (addresses, towns, postal codes) |
-| Brand badges are coloured placeholders | Real logos for the ten largest banners |
 | The app is in French only, with no language setting | English, following the device, with a switch in settings |
 | "Y aller" opens Google Maps directly | Asks once which app |
 | If our data cannot be reached, the app shows the copy shipped with the site and says when its prices date from | Falls back to the Régie's own feed |
 
-Already replaced: prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, the wide layout switches on by itself, and the route app and theme settings do what they say.
+Already replaced: the ten largest banners show their real logo and every other station a plain pump, prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, the wide layout switches on by itself, and the route app and theme settings do what they say.
