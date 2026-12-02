@@ -102,9 +102,9 @@ components:
     textColor: "{colors.sur-cone}"
   price-tag-quiet:
     backgroundColor: "{colors.papier}"
-    textColor: "{colors.gravier}"
-    rounded: "7px"
-    padding: "3px 6px 4px"
+    textColor: "{colors.asphalte}"
+    rounded: "8px"
+    padding: "4px 7px 5px"
   station-card:
     backgroundColor: "{colors.papier}"
     textColor: "{colors.asphalte}"
@@ -281,7 +281,7 @@ Brand badges are round. Until real logos are added, each banner has a placeholde
 
 - **With a card** (`price-tag`): Enseigne background, the price in Big Shoulders, pointer underneath. The best one is Cône (`price-tag-best`). The selected one is 1.38 times larger.
 - **Reference**: Papier background, 2 px Asphalte outline, the word "Référence" above the price.
-- **Without a card** (`price-tag-quiet`): small Papier tag with Gravier numbers over the station's grey dot. Shown only when zoomed in.
+- **Without a card** (`price-tag-quiet`): Papier tag with Asphalte numbers at the same size as a sign, with a fine outline, over the station's grey dot. It differs from a sign by its colour, not by being hard to read. Shown when zoomed in, or as soon as the screen holds few enough stations to read them all.
 - **Area and region bubbles**: Papier, Low shadow, a place name in Caption over its lowest price. Shown when zoomed out.
 - When two signs would overlap, the less important one shrinks to a dot. Importance: selected, best, reference, rank, then cheapest.
 - Signs drop in once when the map first appears, nearest first. After that they only move with the map.

@@ -3,6 +3,7 @@
 //
 // What the map shows depends on how far out it is zoomed (docs/design/behaviour.md, "The map"):
 //   near    a price on every station: solid signs for those that have a card, light tags for the others
+//           (from close up, or as soon as the screen holds few enough stations to read them all)
 //   area    solid signs, dots, and one bubble per town or neighbourhood with its lowest price
 //   region  one bubble per administrative region with its lowest price
 import * as maplibregl from 'maplibre-gl'
@@ -26,8 +27,18 @@ maplibregl.setWorkerUrl(workerUrl)
 type Band = 'near' | 'area' | 'region'
 const REGIONS_BELOW_ZOOM = 9.3
 const EVERY_PRICE_FROM_ZOOM = 12.2
-const bandAt = (zoom: number): Band =>
-  zoom < REGIONS_BELOW_ZOOM ? 'region' : zoom >= EVERY_PRICE_FROM_ZOOM ? 'near' : 'area'
+/**
+ * Between those zooms, every station shows its price as soon as the screen holds few enough of them to read
+ * (a phone screen, or the countryside), and goes back to area bubbles only once it holds clearly more, so the
+ * map doesn't flicker between the two at the edge.
+ */
+const EVERY_PRICE_UP_TO = 55
+const AREA_FROM = 70
+const bandAt = (zoom: number, inView: number, now: Band | null): Band => {
+  if (zoom < REGIONS_BELOW_ZOOM) return 'region'
+  if (zoom >= EVERY_PRICE_FROM_ZOOM) return 'near'
+  return inView <= (now === 'near' ? AREA_FROM - 1 : EVERY_PRICE_UP_TO) ? 'near' : 'area'
+}
 
 /** The St. Lawrence valley, where most stations are: what the map shows before the person says where to look. */
 const QUEBEC: Bounds = [-74.9, 45, -70.8, 47.2]
@@ -341,7 +352,7 @@ export class PriceMap {
   // ---------- what is drawn ----------
 
   private updateBand() {
-    const band = bandAt(this.map.getZoom())
+    const band = bandAt(this.map.getZoom(), this.pricedInView(), this.band)
     if (band === this.band) return
     this.band = band
     this.box.dataset.band = band
@@ -350,6 +361,15 @@ export class PriceMap {
       this.map.setPaintProperty(id, 'text-opacity', band === 'area' ? 0 : opacity)
     }
     this.declutter()
+  }
+
+  /** How many stations selling the fuel are on screen. */
+  private pricedInView() {
+    const view = this.map.getBounds()
+    const { fuel } = this
+    let count = 0
+    for (const s of this.stations) if (s.prices[fuel] != null && view.contains(lngLat(s))) count++
+    return count
   }
 
   /** A dot for every station selling the fuel that has no solid sign. */

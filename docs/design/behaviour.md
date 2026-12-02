@@ -84,6 +84,9 @@ What the map shows depends on how far out it is zoomed:
 | Middle | Solid price signs | Dots, plus one bubble per town or neighbourhood with its lowest price |
 | Far | Hidden | One bubble per administrative region with its lowest price |
 
+- "Close" also starts as soon as the screen holds few enough stations to read every price (about 55): on a phone, or in the countryside, that comes earlier than in a city on a large screen. It only goes back to bubbles once the screen holds clearly more (70), so panning at the edge doesn't flicker.
+- The light price tags are as readable as the signs: full-contrast text, same size, with a fine outline so they stand apart from the map in the dark.
+
 - The neighbourhood, town and region of a station must come from official boundaries. (The mockup approximates this; see the last section.)
 - Tapping a bubble flies to the cheapest station in that area.
 - The person's own best stations keep their signs and win the space; a bubble that would cover them is hidden.

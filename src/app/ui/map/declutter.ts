@@ -22,7 +22,7 @@ const SIGN = {
   reference: { width: 74, height: 52 },
   plain: { width: 62, height: 34 },
 }
-const QUIET_TAG = { width: 50, height: 28 }
+const QUIET_TAG = { width: 56, height: 30 }
 /** A quiet tag sits this far above its station, clear of the dot. */
 export const QUIET_LIFT = 8
 const BUBBLE_HEIGHT = 48
