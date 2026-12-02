@@ -58,7 +58,7 @@ test.describe('a place chosen by hand', () => {
       .nth(3)
       .click()
     await expect(frontCard(page)).toContainText('Ta référence')
-    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|ailleurs/)
+    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|Il y a mieux/)
     await expect(page).toHaveScreenshot('starting-point.png')
     // releasing it goes back to the overview
     await page.getByRole('button', { name: /Ne plus prendre cette station comme référence/ }).click()
@@ -189,7 +189,24 @@ test.describe('with a position', () => {
       .click()
     await frontCard(page).getByRole('button', { name: 'Ma référence' }).click()
     await expect(frontCard(page)).toContainText('Ta référence')
-    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|ailleurs/)
+    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|Il y a mieux/)
+  })
+
+  test('a reference with a better station around points to it, with what it saves', async ({ page }, info) => {
+    await openWithPosition(page)
+    await openList(page, info.project.name === 'wide')
+    await page
+      .getByRole('button', { name: /^\d+\. / })
+      .last()
+      .click()
+    // a station without a card becomes the reference when tapped in the list
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await expect(frontCard(page).locator('.card-savings')).toContainText('Il y a mieux')
+    await expect(page).toHaveScreenshot('reference-better.png')
+    const better = frontCard(page).getByRole('button', { name: /^Meilleure option : / })
+    await expect(better.locator('strong')).toHaveText(/^−\d+,\d\d \$$/)
+    await better.click()
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
   })
 
   test('the price report sheet names the station and its price', async ({ page }) => {

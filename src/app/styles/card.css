@@ -348,10 +348,33 @@ button.compare-row:active {
   font: 750 16px/1 var(--font-num);
   letter-spacing: 0.02em;
 }
-.compare-row.better > em {
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: none;
+/* on the reference: the better station, a bigger row outlined in the best's colour, with what it saves */
+.compare-row.better {
+  height: 58px;
+  padding: 0 8px 0 10px;
+  gap: 10px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.compare-row.better > span {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.compare-row.better > span b {
+  font-size: 16px;
+}
+.compare-row.better > strong {
+  flex: none;
+  font: 800 24px/1 var(--font-num);
+  letter-spacing: -0.005em;
+  color: var(--gain);
+  white-space: nowrap;
+}
+.compare-row.better > svg {
+  flex: none;
+  margin-left: -4px;
+  color: var(--ink-2);
 }
 
 /* "Y aller", with the distance inside it */

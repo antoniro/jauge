@@ -11,7 +11,7 @@ import { stationName, stationWhere } from '../domain/station'
 import type { Settings } from '../state/settings'
 import type { Actions } from '../state/useScreen'
 import { BrandBadge } from './BrandBadge'
-import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconPin } from './icons'
+import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconNext, IconPin } from './icons'
 import { SPRING, STILL } from './motion'
 import { Odometer } from './Odometer'
 import { StationDetails } from './StationDetails'
@@ -85,13 +85,11 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       </div>
     )
   } else if (elsewhere) {
-    const amount = signedMoney(-elsewhere.realSavings)
+    // the amount belongs to the better station, so it goes in its row below, not here where it reads as this one's
     headline = (
-      <div className="card-savings" data-gain data-long={amount.length > 5 || undefined}>
-        <b>
-          <Odometer value={`${amount} $`} />
-        </b>
-        <p>ailleurs</p>
+      <div className="card-savings" data-verdict>
+        <b>Il y a mieux</b>
+        <p>autour</p>
       </div>
     )
   } else {
@@ -103,7 +101,8 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     )
   }
 
-  // What the station is compared with. On the reference: why it is the reference, or the station to look at next.
+  // What the station is compared with. On the reference: the better station when there is one, else why it is the
+  // reference, or the station to look at next.
   const next = shown.list.find((other) => !other.isReference)
   let comparison: ReactNode
   if (!isReference) {
@@ -120,6 +119,22 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
         <em>{fmtPrice(reference.price)}</em>
       </>,
     )
+  } else if (elsewhere) {
+    const amount = `${signedMoney(-elsewhere.realSavings)} $`
+    comparison = goTo(
+      elsewhere,
+      `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} sur ton plein. La voir`,
+      'compare-row better',
+      <>
+        <BrandBadge brand={elsewhere.station.brand} size={30} />
+        <span>
+          <b>{stationName(elsewhere.station)}</b>
+          <small>meilleure option · {fmtPrice(elsewhere.price)}</small>
+        </span>
+        <strong>{amount}</strong>
+        <IconNext />
+      </>,
+    )
   } else if (!referencePicked) {
     comparison = (
       <p className="compare-row">
@@ -128,20 +143,6 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
           <b>La plus proche de toi</b>
         </span>
       </p>
-    )
-  } else if (elsewhere) {
-    comparison = goTo(
-      elsewhere,
-      `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre. La voir`,
-      'compare-row better',
-      <>
-        <BrandBadge brand={elsewhere.station.brand} size={22} />
-        <span>
-          <b>{stationName(elsewhere.station)}</b>
-          <small>meilleure option</small>
-        </span>
-        <em>{fmtPrice(elsewhere.price)}</em>
-      </>,
     )
   } else if (next) {
     // the proof that nothing is better: the next station, and what it would cost
@@ -197,7 +198,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
           )}
         </p>
       )}
-      {front && !isBest && !(referencePicked && elsewhere) && (
+      {front && !isBest && !elsewhere && (
         <button className="back-to-best" aria-label="Revenir au meilleur plein" onClick={inFront(actions.backToBest)}>
           <IconBack />
           Meilleur plein

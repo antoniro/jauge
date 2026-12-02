@@ -9,6 +9,7 @@ import {
   Car,
   Check,
   ChevronDown,
+  ChevronRight,
   Flag,
   Fuel,
   List,
@@ -41,6 +42,7 @@ export const IconCheck = icon(Check, 18)
 export const IconFlag = icon(Flag, 16)
 export const IconBack = icon(Undo2, 14)
 export const IconDown = icon(ChevronDown, 12)
+export const IconNext = icon(ChevronRight, 18)
 
 export const IconPump = icon(Fuel, 16)
 export const IconPin = icon(MapPin, 16)
