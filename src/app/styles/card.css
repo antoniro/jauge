@@ -229,7 +229,7 @@
   letter-spacing: -0.005em;
   white-space: nowrap;
 }
-/* a station that costs less or more: muted green for a saving, muted red for a loss */
+/* a station that costs less or more: green for a saving, red for a loss */
 .card-savings[data-gain] b,
 .card-savings[data-gain] p {
   color: var(--gain);
@@ -348,10 +348,15 @@ button.compare-row:active {
   font: 750 16px/1 var(--font-num);
   letter-spacing: 0.02em;
 }
-/* on the reference: the better station, in a slightly taller row: what it saves after its name, then its price */
+/* on the reference: the better station, in a slightly taller row washed with the orange of the best fill-up:
+   what it saves after its name, then its price */
 .compare-row.better {
   height: 44px;
   padding: 0 8px 0 10px;
+  background: var(--accent-soft);
+}
+button.compare-row.better:active {
+  background: color-mix(in oklab, var(--accent) 12%, var(--accent-soft));
 }
 .compare-row.better > span {
   gap: 8px;
