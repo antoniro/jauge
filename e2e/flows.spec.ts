@@ -206,7 +206,7 @@ test.describe('with a position', () => {
     await expect(frontCard(page).getByRole('button', { name: 'Revenir au meilleur plein' })).toBeVisible()
     await expect(page).toHaveScreenshot('reference-better.png')
     const better = frontCard(page).getByRole('button', { name: /^Meilleure option : / })
-    await expect(better.locator('strong')).toHaveText(/^−\d+,\d\d \$$/)
+    await expect(better.locator('strong .odometer')).toHaveAttribute('aria-label', /^−\d+,\d\d \$$/)
     await better.click()
     await expect(frontCard(page)).toContainText('Le meilleur plein')
   })

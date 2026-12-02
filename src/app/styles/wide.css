@@ -97,6 +97,23 @@
 .card-dock .card-savings[data-verdict] b {
   font-size: 34px;
 }
+/* "Il y a mieux" only leads to the orange row; the saving in that row is the answer, larger here like any other */
+.card-dock .card-savings[data-verdict='better'] b {
+  font-size: 24px;
+}
+.card-dock .compare-row.better {
+  height: 60px;
+}
+.card-dock .compare-row.better > strong {
+  font-size: 40px;
+}
+.card-dock .compare-row.better > strong[data-long] {
+  font-size: 34px;
+}
+.card-dock .compare-row.better > em {
+  padding: 5px 10px 6px;
+  font-size: 18px;
+}
 .wide .search-here {
   top: 20px;
   left: calc(var(--panel-width) + (100% - var(--panel-width)) / 2);

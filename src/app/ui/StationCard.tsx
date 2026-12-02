@@ -85,16 +85,17 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       </div>
     )
   } else if (elsewhere) {
-    // the amount belongs to the better station, so it goes in its row below, not here where it reads as this one's
+    // the amount belongs to the better station, so it goes in its row below, not here where it reads as this one's.
+    // These words only lead to that row, so they are set smaller than an answer
     headline = (
-      <div className="card-savings" data-verdict>
+      <div className="card-savings" data-verdict="better">
         <b>Il y a mieux</b>
         <p>autour</p>
       </div>
     )
   } else {
     headline = (
-      <div className="card-savings" data-verdict>
+      <div className="card-savings" data-verdict="none">
         <b>Rien de mieux</b>
         <p>autour</p>
       </div>
@@ -120,17 +121,20 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       </>,
     )
   } else if (elsewhere) {
-    const amount = `${signedMoney(-elsewhere.realSavings)} $`
+    // what it saves is this card's real answer: set like the amount of any other card, and rolling like it
+    const amount = signedMoney(-elsewhere.realSavings)
     comparison = goTo(
       elsewhere,
-      `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} sur ton plein. La voir`,
+      `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} $ sur ton plein. La voir`,
       'compare-row better',
       <>
-        <BrandBadge brand={elsewhere.station.brand} size={26} />
+        <BrandBadge brand={elsewhere.station.brand} size={30} />
         <span>
           <b>{stationName(elsewhere.station)}</b>
-          <strong>{amount}</strong>
         </span>
+        <strong data-long={amount.length > 5 || undefined}>
+          <Odometer value={`${amount} $`} />
+        </strong>
         <em>{fmtPrice(elsewhere.price)}</em>
       </>,
     )
