@@ -11,7 +11,7 @@ import { stationName, stationWhere } from '../domain/station'
 import type { Settings } from '../state/settings'
 import type { Actions } from '../state/useScreen'
 import { BrandBadge } from './BrandBadge'
-import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconNext, IconPin } from './icons'
+import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconPin } from './icons'
 import { SPRING, STILL } from './motion'
 import { Odometer } from './Odometer'
 import { StationDetails } from './StationDetails'
@@ -126,13 +126,12 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} sur ton plein. La voir`,
       'compare-row better',
       <>
-        <BrandBadge brand={elsewhere.station.brand} size={30} />
+        <BrandBadge brand={elsewhere.station.brand} size={26} />
         <span>
           <b>{stationName(elsewhere.station)}</b>
-          <small>meilleure option · {fmtPrice(elsewhere.price)}</small>
+          <strong>{amount}</strong>
         </span>
-        <strong>{amount}</strong>
-        <IconNext />
+        <em>{fmtPrice(elsewhere.price)}</em>
       </>,
     )
   } else if (!referencePicked) {
@@ -198,7 +197,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
           )}
         </p>
       )}
-      {front && !isBest && !elsewhere && (
+      {front && !isBest && (
         <button className="back-to-best" aria-label="Revenir au meilleur plein" onClick={inFront(actions.backToBest)}>
           <IconBack />
           Meilleur plein

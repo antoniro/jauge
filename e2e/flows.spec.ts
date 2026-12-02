@@ -202,6 +202,8 @@ test.describe('with a position', () => {
     // a station without a card becomes the reference when tapped in the list
     await expect(frontCard(page)).toContainText('Ta référence')
     await expect(frontCard(page).locator('.card-savings')).toContainText('Il y a mieux')
+    // the way back to the best fill-up is on this card as on every other
+    await expect(frontCard(page).getByRole('button', { name: 'Revenir au meilleur plein' })).toBeVisible()
     await expect(page).toHaveScreenshot('reference-better.png')
     const better = frontCard(page).getByRole('button', { name: /^Meilleure option : / })
     await expect(better.locator('strong')).toHaveText(/^−\d+,\d\d \$$/)
