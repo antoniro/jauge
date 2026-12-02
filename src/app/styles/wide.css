@@ -100,6 +100,7 @@
 /* "Il y a mieux" only leads to the orange row; the saving in that row is the answer, larger here like any other */
 .card-dock .card-savings[data-verdict='better'] b {
   font-size: 24px;
+  line-height: 28px;
 }
 .card-dock .compare-row.better {
   height: 60px;
@@ -111,8 +112,8 @@
   font-size: 34px;
 }
 .card-dock .compare-row.better > em {
-  padding: 5px 10px 6px;
-  font-size: 18px;
+  padding: 5px 11px 6px;
+  font-size: 20px;
 }
 .wide .search-here {
   top: 20px;

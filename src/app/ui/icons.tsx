@@ -9,6 +9,7 @@ import {
   Car,
   Check,
   ChevronDown,
+  ChevronRight,
   Flag,
   Fuel,
   List,
@@ -51,6 +52,8 @@ export const IconMap = icon(MapSheet, 16)
 export const IconLocate = icon(LocateFixed, 16)
 export const IconCheckSmall = icon(Check, 16)
 export const IconCloseSmall = icon(X, 12)
+/** At the end of a row that leads to another station's card. */
+export const IconRight = icon(ChevronRight, 16)
 /**
  * The vehicles of the settings: three shapes, each larger than the one before, so that small, medium and large
  * read at a glance. They are the buttons' whole content.

@@ -11,7 +11,7 @@ import { stationName, stationWhere } from '../domain/station'
 import type { Settings } from '../state/settings'
 import type { Actions } from '../state/useScreen'
 import { BrandBadge } from './BrandBadge'
-import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconPin } from './icons'
+import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconPin, IconRight } from './icons'
 import { SPRING, STILL } from './motion'
 import { Odometer } from './Odometer'
 import { StationDetails } from './StationDetails'
@@ -51,7 +51,9 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     act()
   }
   const focusable = front ? 0 : -1
-  /** A row that leads to another station's card. */
+  /** far enough for a distance to mean something */
+  const far = ranked.km >= 0.05
+  /** A row that leads to another station's card: the chevron at its end says so. */
   const goTo = (to: Ranked, label: string, className: string, children: ReactNode) => (
     <button
       className={className}
@@ -60,6 +62,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       onClick={inFront(() => actions.select(to.station.id))}
     >
       {children}
+      <IconRight />
     </button>
   )
 
@@ -128,7 +131,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} $ sur ton plein. La voir`,
       'compare-row better',
       <>
-        <BrandBadge brand={elsewhere.station.brand} size={30} />
+        <BrandBadge brand={elsewhere.station.brand} size={26} />
         <span>
           <b>{stationName(elsewhere.station)}</b>
         </span>
@@ -253,6 +256,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
         rel="noreferrer"
         tabIndex={focusable}
         draggable={false}
+        aria-label={`Y aller : ${stationName(station)}${far ? `, à environ ${fmtKm(ranked.km)} km` : ''}`}
         onClick={(e) => {
           // on a card that is not in front, or at the end of a drag, the tap is not for the link
           if (!front || justDragged()) e.preventDefault()
@@ -260,8 +264,12 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       >
         <span>
           <IconGo />Y aller
+          {/* this card's own station, so the button is not read as leading to the row above it; the link's name says it */}
+          <span aria-hidden>
+            <BrandBadge brand={station.brand} size={22} />
+          </span>
         </span>
-        {ranked.km >= 0.05 && <small>≈ {fmtKm(ranked.km)} km</small>}
+        {far && <small>≈ {fmtKm(ranked.km)} km</small>}
       </a>
     </motion.article>
   )
