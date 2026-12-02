@@ -131,14 +131,17 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} $ sur ton plein. La voir`,
       'compare-row better',
       <>
-        <BrandBadge brand={elsewhere.station.brand} size={26} />
+        <BrandBadge brand={elsewhere.station.brand} size={30} />
         <span>
           <b>{stationName(elsewhere.station)}</b>
+          <em className="price-pill">
+            {fmtPrice(elsewhere.price)}
+            <small>¢/L</small>
+          </em>
         </span>
-        <strong data-long={amount.length > 5 || undefined}>
+        <strong>
           <Odometer value={`${amount} $`} />
         </strong>
-        <em>{fmtPrice(elsewhere.price)}</em>
       </>,
     )
   } else if (!referencePicked) {

@@ -370,15 +370,15 @@ button.compare-row > svg:last-child {
   gap: 6px;
   padding-left: 10px;
 }
-/* on the reference: the better station, in the one solid orange box of the card. What it saves is the card's real
-   answer, so it is set like the amount of any other card and the box is taller for it. Everything on the orange is
-   black, and the price sits in a white pill. The box holds five things on one line, so it is packed tighter than a
-   grey row, and it sits closer to the words that lead to it than to "Y aller", which is about this card's station */
+/* on the reference: the better station, in the one solid orange box of the card. On the left the station: its badge,
+   then its name over its price in a white pill. On the right what it saves, which is the card's real answer, then the
+   chevron. Everything on the orange is black. The box is 12 px taller than a grey row and sits 6 px closer to the
+   words above it, which are 6 px shorter than an amount: the card is as tall as any other */
 .compare-row.better {
-  gap: 6px;
-  height: 56px;
+  gap: 10px;
+  height: 48px;
   margin-top: 6px;
-  padding: 0 6px 0 10px;
+  padding: 0 6px 0 9px;
   border-radius: 14px;
   background: var(--accent);
   color: var(--on-accent);
@@ -386,50 +386,43 @@ button.compare-row > svg:last-child {
 .compare-row.better > svg:last-child {
   color: inherit;
 }
-.station-card:not([data-open]) .compare-row.better ~ .go-button {
-  margin-top: 12px;
-}
 button.compare-row.better:active {
   background: color-mix(in oklab, var(--on-accent) 12%, var(--accent));
 }
-/* the name takes what it needs, on two lines when the box is too narrow ("Petro-" / "Canada") */
+/* the name stays on one line and is cut short before it can reach the saving. Capitals stop short of the top of
+   their line, so the pair is lifted until it looks centred beside the badge */
 .compare-row.better > span {
-  flex: 0 1 auto;
-  align-items: center;
-  white-space: normal;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-bottom: 3px;
 }
 .compare-row.better > span b {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.15;
-  white-space: normal;
-  hyphens: auto;
-  overflow-wrap: break-word;
+  line-height: 16px;
 }
-/* the amount has the middle of the box to itself, between the station and its price */
-.compare-row.better > strong {
-  flex: 1 0 auto;
-  font: 800 34px/1 var(--font-num);
-  letter-spacing: -0.005em;
-  text-align: center;
-  white-space: nowrap;
-}
-.compare-row.better > strong[data-long] {
-  font-size: 28px;
-}
-.compare-row.better > em {
-  margin-left: 2px;
-  padding: 5px 9px 6px;
+.compare-row.better .price-pill {
+  padding: 2px 8px 3px;
   background: #fff;
   color: var(--on-accent);
-  box-shadow: none;
-  font-size: 18px;
+  font: 750 16px/1 var(--font-num);
+  letter-spacing: 0.02em;
 }
-:root[data-theme='dark'] .compare-row.better > em {
+:root[data-theme='dark'] .compare-row.better .price-pill {
   background: #f1f3f6;
+}
+.compare-row.better .price-pill small {
+  font: 550 11px/1 var(--font-ui);
+  letter-spacing: 0;
+  color: inherit;
+  overflow: visible;
+}
+/* the saving keeps its size and its place at the right end, at least 12 px from the station */
+.compare-row.better > strong {
+  flex: none;
+  margin-left: 2px;
+  font: 800 24px/1 var(--font-num);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
 }
 
 /* "Y aller", with the distance inside it */

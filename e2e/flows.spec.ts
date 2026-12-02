@@ -202,6 +202,8 @@ test.describe('with a position', () => {
 
   test('a reference with a better station around points to it, with what it saves', async ({ page }, info) => {
     await openWithPosition(page)
+    const height = () => frontCard(page).evaluate((card) => card.clientHeight)
+    const folded = await height()
     await openList(page, info.project.name === 'wide')
     await page
       .getByRole('button', { name: /^\d+\. / })
@@ -216,6 +218,19 @@ test.describe('with a position', () => {
     const better = frontCard(page).getByRole('button', { name: /^Meilleure option : / })
     await expect(better.locator('strong .odometer')).toHaveAttribute('aria-label', /^−\d+,\d\d \$$/)
     await expect(better.locator(':scope > svg[aria-hidden]:last-child')).toBeVisible()
+    await expect(better.locator('.price-pill')).toHaveText(/^\d+,\d¢\/L$/)
+    // the row is taller than a grey one, yet the card is as tall as the others
+    expect(await height()).toBe(folded)
+    // a name too long for the row is cut short before it can touch the saving
+    const gap = await better.evaluate((row) => {
+      const name = row.querySelector('b')!
+      const shown = name.textContent
+      name.textContent = 'Station-service de la Halte routière du Domaine'
+      const between = row.querySelector('strong')!.getBoundingClientRect().left - name.getBoundingClientRect().right
+      name.textContent = shown
+      return between
+    })
+    expect(Math.round(gap)).toBe(12)
     // "Y aller" sits under the better station's row but leads to this card's station, and shows its badge
     const reference = await frontCard(page).getByRole('heading').innerText()
     const go = frontCard(page).getByRole('link', { name: `Y aller : ${reference}` })

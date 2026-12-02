@@ -102,18 +102,20 @@
   font-size: 24px;
   line-height: 28px;
 }
+/* the orange row is larger too, and still leaves the card as tall as the others */
 .card-dock .compare-row.better {
-  height: 60px;
+  height: 52px;
+  margin-top: 7px;
+}
+.card-dock .compare-row.better > span {
+  padding-bottom: 2px;
+}
+.card-dock .compare-row.better .price-pill {
+  padding: 3px 9px 4px;
+  font-size: 17px;
 }
 .card-dock .compare-row.better > strong {
-  font-size: 40px;
-}
-.card-dock .compare-row.better > strong[data-long] {
-  font-size: 34px;
-}
-.card-dock .compare-row.better > em {
-  padding: 5px 11px 6px;
-  font-size: 20px;
+  font-size: 28px;
 }
 .wide .search-here {
   top: 20px;
