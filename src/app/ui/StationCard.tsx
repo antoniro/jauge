@@ -63,7 +63,8 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     </button>
   )
 
-  // The answer in large type. On any station: how much less (−) or more (+) you pay. On the reference, which
+  // The answer in large type. On any station: how much less (−) or more (+) you pay for the whole fill-up; the
+  // sign and colour give the direction. On the reference, which
   // saves nothing against itself: whether there is better elsewhere.
   let headline: ReactNode
   if (!isReference) {
@@ -80,7 +81,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
         <b>
           <Odometer value={`${amount} $`} />
         </b>
-        <p>{loses ? 'plus cher' : saves ? 'moins cher' : 'même coût'}</p>
+        <p>sur ton plein</p>
       </div>
     )
   } else if (elsewhere) {

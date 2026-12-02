@@ -83,7 +83,8 @@ test.describe('with a position', () => {
   test('ranks by real savings against the closest station', async ({ page }, info) => {
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
-    await expect(frontCard(page)).toContainText('moins cher')
+    await expect(frontCard(page).locator('.card-savings[data-gain]')).toContainText('sur ton plein')
+    await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', /^−\d+,\d\d \$$/)
     await expect(frontCard(page).getByRole('button', { name: /Comparée à ta référence/ })).toBeVisible()
     await expect(page.getByText('à moins de 10 km').first()).toBeVisible()
     await expect(page).toHaveScreenshot('main.png')
@@ -220,14 +221,14 @@ test.describe('the fuel', () => {
     await expect(page.getByRole('button', { name: 'Revenir au meilleur plein' })).toHaveCount(0)
   })
 
-  test('a station that would cost more says so, in words', async ({ page }, info) => {
+  test('a station that would cost more shows a plus, in red', async ({ page }, info) => {
     await openWithPosition(page)
     // a small fill-up: the detour soon costs more than the price saves
     for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '5 litres de moins' }).click()
     await expect(page.getByLabel('10 litres')).toBeVisible()
     await openList(page, info.project.name === 'wide')
     await page.locator('.list-row:has(.list-row-savings[data-neg])').first().click()
-    await expect(frontCard(page).locator('.card-savings')).toContainText('plus cher')
+    await expect(frontCard(page).locator('.card-savings[data-neg]')).toContainText('sur ton plein')
     await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', /^\+\d+,\d\d \$$/)
   })
 })

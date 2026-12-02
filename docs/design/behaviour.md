@@ -30,7 +30,7 @@ real savings = price saving − detour cost
 - *Extra distance* is how much farther the station is than the reference, never less than zero. It is counted there and back.
 - Distance is the straight line multiplied by 1.3, and is always shown with "≈".
 - Defaults: 50 L, 8 L/100 km.
-- Real savings can be zero or negative. Amounts are written from what the person pays, compared with the reference: "−1,35 $ moins cher" when they pay less, "+12,06 $ plus cher" when they pay more, "0,00 $ même coût" when it makes no difference. A plus never means a saving. The list shows the same signed amounts. The unfolded card's two lines add up to the amount: the price difference ("−2,00 $") and the detour ("+0,65 $").
+- Real savings can be zero or negative. Amounts are written from what the person pays, compared with the reference: "−1,35 $ sur ton plein" when they pay less (muted green), "+12,06 $ sur ton plein" when they pay more (muted red), "0,00 $ sur ton plein" when it makes no difference. The words stay the same; the sign and colour give the direction. A plus never means a saving. The list shows the same signed amounts. The unfolded card's two lines add up to the amount: the price difference ("−2,00 $") and the detour ("+0,65 $").
 - Stations within the **search radius** are ranked from the highest real savings down. The radius is 10 km, widened to 25 km when fewer than five stations are found, unless the person sets it.
 
 The best-ranked station is the **best fill-up**. It is the one orange thing on the screen.
