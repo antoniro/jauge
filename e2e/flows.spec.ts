@@ -50,15 +50,44 @@ test.describe('a place chosen by hand', () => {
     await expect(page).toHaveScreenshot('overview-list.png')
   })
 
-  test('a banner whose logo we have shows it, and any other station shows a pump', async ({ page }, info) => {
+  test('a banner whose logo we have shows it, shipped with the app or fetched', async ({ page }, info) => {
+    const costcoLogo = page.waitForResponse(/\/assets\/costco-[\w-]+\.svg$/)
     await openAtBrossard(page)
     await openList(page, info.project.name === 'wide')
     const badge = (banner: string) => page.locator(`.list-row .brand-badge[aria-label="${banner}"]`).first()
+    // one of the ten largest: its logo came with the app
     await expect(badge('Esso').locator('image')).toHaveAttribute('href', /^data:image\//)
     await expect(badge('Esso').locator('.brand-badge-pump')).toHaveCount(0)
-    // Costco is not one of the ten: no logo, no initials, the same pump as a station with no banner
-    await expect(badge('Costco').locator('.brand-badge-pump')).toBeVisible()
-    await expect(badge('Costco').locator('image')).toHaveCount(0)
+    // a smaller banner: its logo is a file of the app, fetched now that a badge shows it
+    await expect(badge('Costco').locator('image')).toHaveAttribute('href', /\/assets\/costco-[\w-]+\.svg$/)
+    expect((await costcoLogo).ok()).toBe(true)
+    await expect(badge('Costco').locator('.brand-badge-pump')).toHaveCount(0)
+  })
+
+  test('a banner we have no logo of shows the same pump as a station with no banner', async ({ page }, info) => {
+    await openAtBrossard(page)
+    // two stations of Brossard change hands: one to a small banner, one to nobody
+    const saved = JSON.parse(stationsAsOf('2026-11-26T21:20:00Z'))
+    const [first, second] = saved.stations.filter((s: { a: string }) => /, brossard$/i.test(s.a))
+    first.b = 'Pétroles Maurice'
+    delete second.b
+    await page.route(`${DATA}stations.json`, (r) => r.fulfill({ json: saved }))
+    await page.reload()
+    await openList(page, info.project.name === 'wide')
+    for (const banner of ['Pétroles Maurice', 'Station indépendante']) {
+      const badge = page.locator(`.list-row .brand-badge[aria-label="${banner}"]`).first()
+      await expect(badge.locator('.brand-badge-pump')).toBeVisible()
+      await expect(badge.locator('image')).toHaveCount(0)
+    }
+  })
+
+  test('a logo that cannot be fetched leaves the pump, not an empty disc', async ({ page }, info) => {
+    await page.route(/\/assets\/costco-[\w-]+\.svg$/, (r) => r.abort())
+    await openAtBrossard(page)
+    await openList(page, info.project.name === 'wide')
+    const costco = page.locator('.list-row .brand-badge[aria-label="Costco"]').first()
+    await expect(costco.locator('.brand-badge-pump')).toBeVisible()
+    await expect(costco.locator('image')).toHaveCount(0)
   })
 
   test('the station tapped there becomes the reference and the starting point', async ({ page }, info) => {

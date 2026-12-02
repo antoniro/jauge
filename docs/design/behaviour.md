@@ -192,4 +192,4 @@ The app started from the mockups and is replacing their stand-ins one by one. St
 | "Y aller" opens Google Maps directly | Asks once which app |
 | If our data cannot be reached, the app shows the copy shipped with the site and says when its prices date from | Falls back to the Régie's own feed |
 
-Already replaced: the ten largest banners show their real logo and every other station a plain pump, prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, the wide layout switches on by itself, and the route app and theme settings do what they say.
+Already replaced: the 26 banners whose logo we have show it and every other station a plain pump, prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, the wide layout switches on by itself, and the route app and theme settings do what they say.
