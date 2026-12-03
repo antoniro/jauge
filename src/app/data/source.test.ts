@@ -51,6 +51,15 @@ describe("loading a station's price history", () => {
     expect(changes).toEqual([{ at: at('2026-12-20T15:00:00Z'), price: 151.4 }])
   })
 
+  it('ends with the price the station posts now, when the files do not have that change yet', async () => {
+    const { read } = saved({ '2026-12': '2026-12-18T09:00:00Z,R,149.9\n' })
+    const changes = await loadHistory(esso, 'R', at('2026-12-10T00:00:00Z'), at('2026-12-21T00:00:00Z'), read, since)
+    expect(changes).toEqual([
+      { at: at('2026-12-18T09:00:00Z'), price: 149.9 },
+      { at: at('2026-12-20T15:00:00Z'), price: 151.4 },
+    ])
+  })
+
   it('has nothing for a fuel the station does not sell', async () => {
     const { read } = saved({})
     expect(await loadHistory(esso, 'D', at('2027-03-10T00:00:00Z'), at('2027-04-10T00:00:00Z'), read, since)).toEqual(

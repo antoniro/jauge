@@ -1,37 +1,26 @@
 // Where the app gets its data: the files our collector saves on the `data` branch (formats: docs/data.md).
 // The website is static and cannot be republished every few minutes, so they are read straight from GitHub,
 // which serves them to any site and keeps them for five minutes.
+// When those files are late, the Régie's own feed is read instead (latestPrices.ts).
+import type { SavedStation } from '../../../scripts/collect/lib.mjs'
+import { FEED, toStations } from '../../../scripts/collect/lib.mjs'
 import type { Change } from '../domain/history'
 import { monthsBetween, parseHistory } from '../domain/history'
 import type { Fuel, Station } from '../domain/station'
 
 const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data'
 
-/** A station as the collector saves it: short keys, because the file holds some 2,500 of them. */
-interface SavedStation {
-  id: string
-  n: string
-  b: string | null
-  a: string
-  r: string
-  lat: number
-  lon: number
-  p: Partial<Record<Fuel, number>>
-  /** per fuel, when its price last changed, in seconds */
-  t?: Partial<Record<Fuel, number>>
-}
-interface SavedStations {
+/** How long the Régie may take to answer. Until then there may be nothing on screen, and our own prices can be shown. */
+const FEED_TIMEOUT_MS = 8000
+
+/** The prices as the collector saves them. */
+export interface SavedStations {
+  /** when the Régie generated these prices */
   generatedAt: string
   stations: SavedStation[]
 }
 
-export interface Stations {
-  /** when the Régie generated these prices */
-  generatedAt: string
-  stations: Station[]
-}
-
-const toStation = (s: SavedStation): Station => ({
+export const toStation = (s: SavedStation): Station => ({
   id: s.id,
   name: s.n,
   brand: s.b,
@@ -52,11 +41,17 @@ async function get(path: string): Promise<Response | null> {
   }
 }
 
-/** Current prices. When GitHub cannot be reached, the snapshot shipped with the site, so the app still opens. */
-export async function loadStations(): Promise<Stations> {
+/** The prices we collected. When GitHub cannot be reached, the snapshot shipped with the site. */
+export async function loadSavedStations(): Promise<SavedStations> {
   const res = (await get('stations.json')) ?? (await fetch(`${import.meta.env.BASE_URL}data/stations.json`))
-  const saved: SavedStations = await res.json()
-  return { generatedAt: saved.generatedAt, stations: saved.stations.map(toStation) }
+  return res.json()
+}
+
+/** The prices straight from the Régie, read the way the collector reads them. */
+export async function loadFeed() {
+  const res = await fetch(FEED, { signal: AbortSignal.timeout(FEED_TIMEOUT_MS) })
+  if (!res.ok) throw new Error(`the feed answered ${res.status}`)
+  return toStations(await res.json())
 }
 
 interface Meta {
@@ -79,7 +74,7 @@ const collectedSince = async () => Date.parse((await loadMeta())?.since ?? '') |
  * One station's price changes for one fuel over a period, oldest first, including the last change before the
  * period when the files have it (each month's file repeats the price that held when the month began).
  * A price that did not change at all lately has no line in those files: then the station itself says since when
- * it has been charging the price it posts.
+ * it has been charging the price it posts. Likewise when its price is newer than those files.
  */
 export async function loadHistory(
   station: Station,
@@ -97,6 +92,7 @@ export async function loadHistory(
     .filter((change, i, all) => change.at !== all[i - 1]?.at)
   const price = station.prices[fuel]
   const changedAt = station.changedAt[fuel]
-  if (!changes.length && price != null && changedAt != null) return [{ at: changedAt, price }]
-  return changes
+  if (price == null || changedAt == null) return changes
+  const last = changes.at(-1)
+  return !last || (last.price !== price && last.at < changedAt) ? [...changes, { at: changedAt, price }] : changes
 }

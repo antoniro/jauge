@@ -3,9 +3,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { diff, historyFile, historyLines, looksBroken, stamp, toStations } from './lib.mjs'
+import { FEED, diff, historyFile, historyLines, looksBroken, stamp, toStations } from './lib.mjs'
 
-const FEED = 'https://regieessencequebec.ca/stations.geojson.gz'
 const out = process.argv[2]
 if (!out) {
   console.error('Usage: node scripts/collect/run.mjs <data folder>')
@@ -32,7 +31,7 @@ async function fetchFeed() {
 
 const read = (file) => (existsSync(join(out, file)) ? JSON.parse(readFileSync(join(out, file), 'utf8')) : null)
 
-const feed = toStations(await fetchFeed())
+const feed = await toStations(await fetchFeed())
 if (!feed.generatedAt) throw new Error('the feed does not say when it was generated')
 const at = stamp(feed.generatedAt)
 const previous = read('stations.json'),

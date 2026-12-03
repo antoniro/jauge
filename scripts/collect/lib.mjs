@@ -1,5 +1,7 @@
 // Pure logic of the price collector: no network, no files. See docs/data.md for the file formats.
-import { createHash } from 'node:crypto'
+// The app runs it too, when it has to read the Régie's feed itself: nothing here may need Node.
+
+export const FEED = 'https://regieessencequebec.ca/stations.geojson.gz'
 
 const FUEL_KEY = { Régulier: 'R', Super: 'S', Diesel: 'D' }
 export const FUELS = ['R', 'S', 'D']
@@ -8,11 +10,14 @@ export const FUELS = ['R', 'S', 'D']
 const inQuebec = (lat, lon) => lat > 44 && lat < 63 && lon > -80 && lon < -56
 
 /** The feed has no station identifier, so we make one from what identifies a station: its address and position. */
-export const stationId = (address, lat, lon) =>
-  createHash('sha1')
-    .update(`${address}|${lat.toFixed(5)}|${lon.toFixed(5)}`)
-    .digest('base64url')
+export async function stationId(address, lat, lon) {
+  const text = new TextEncoder().encode(`${address}|${lat.toFixed(5)}|${lon.toFixed(5)}`)
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-1', text))
+  return btoa(String.fromCharCode(...hash))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
     .slice(0, 10)
+}
 
 /** "166.4¢" → 166.4 */
 export const parsePrice = (text) => {
@@ -26,7 +31,7 @@ export const parsePrice = (text) => {
 }
 
 /** Turns the Régie's feed into our compact station list. Stations we cannot place are set aside, not guessed. */
-export function toStations(feed) {
+export async function toStations(feed) {
   const stations = [],
     skipped = []
   for (const feature of feed.features ?? []) {
@@ -44,7 +49,7 @@ export function toStations(feed) {
     }
     // short keys: the file holds some 2,500 stations (docs/data.md)
     stations.push({
-      id: stationId(listed.Address, lat, lon),
+      id: await stationId(listed.Address, lat, lon),
       n: listed.Name,
       b: !listed.brand || listed.brand === 'Aucun' ? null : listed.brand,
       a: listed.Address,

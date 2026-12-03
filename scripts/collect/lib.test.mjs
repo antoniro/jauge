@@ -35,15 +35,15 @@ test('a price is read the way the feed writes it', () => {
   assert.equal(parsePrice('0¢'), null)
 })
 
-test('the feed becomes a compact station list', () => {
-  const { stations, skipped, generatedAt } = toStations({
+test('the feed becomes a compact station list', async () => {
+  const { stations, skipped, generatedAt } = await toStations({
     metadata: { generated_at: '2026-11-26T20:20:00.41Z' },
     features: [feature()],
   })
   assert.equal(generatedAt, '2026-11-26T20:20:00.41Z')
   assert.equal(skipped.length, 0)
   assert.deepEqual(stations[0], {
-    id: stationId('700 ch. de Chambly, Longueuil', 45.53646, -73.49946),
+    id: await stationId('700 ch. de Chambly, Longueuil', 45.53646, -73.49946),
     n: 'Super gaz ltée #808',
     b: 'Super Gaz',
     a: '700 ch. de Chambly, Longueuil',
@@ -54,12 +54,18 @@ test('the feed becomes a compact station list', () => {
   })
 })
 
-test('a station with no banner has no brand', () => {
-  assert.equal(toStations({ features: [feature({ brand: 'Aucun' })] }).stations[0].b, null)
+test('identifiers never change: history files and the references people picked are kept under them', async () => {
+  assert.equal(await stationId('230 av. Murdoch, Rouyn-Noranda', 48.246759, -79.019574), '0cxWKFxbDq')
+  // with a character that base64 writes differently in file names
+  assert.equal(await stationId('500 des Laurentides , Laval', 45.56993, -73.69201), 'S-xoiPvAhj')
 })
 
-test('a station that cannot be placed is set aside, not kept at 0, 0', () => {
-  const { stations, skipped } = toStations({ features: [{ ...feature(), geometry: { coordinates: [0, 0] } }] })
+test('a station with no banner has no brand', async () => {
+  assert.equal((await toStations({ features: [feature({ brand: 'Aucun' })] })).stations[0].b, null)
+})
+
+test('a station that cannot be placed is set aside, not kept at 0, 0', async () => {
+  const { stations, skipped } = await toStations({ features: [{ ...feature(), geometry: { coordinates: [0, 0] } }] })
   assert.equal(stations.length, 0)
   assert.equal(skipped[0].reason, 'no usable position')
 })

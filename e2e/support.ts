@@ -23,6 +23,28 @@ export function stationsUnchangedSince(iso: string) {
   return JSON.stringify(saved)
 }
 
+/** The Régie's own feed at `iso`: the same stations, with regular 20 cents cheaper than in ours. */
+export function feedAsOf(iso: string) {
+  const gasTypes = { R: 'Régulier', S: 'Super', D: 'Diesel' }
+  const features = (JSON.parse(stations).stations as Saved[]).map((s) => ({
+    geometry: { coordinates: [s.lon, s.lat] },
+    properties: {
+      Name: s.n,
+      brand: s.b ?? 'Aucun',
+      Address: s.a,
+      Region: s.r,
+      Prices: (['R', 'S', 'D'] as const).map((fuel) => {
+        const price = s.p[fuel]
+        if (price == null) return { GasType: gasTypes[fuel], Price: null, IsAvailable: false }
+        const now = fuel === 'R' ? price - 20 : price
+        return { GasType: gasTypes[fuel], Price: `${now.toFixed(1)}¢`, IsAvailable: true }
+      }),
+    },
+  }))
+  return JSON.stringify({ metadata: { generated_at: iso }, features })
+}
+
+export const FEED = 'https://regieessencequebec.ca/stations.geojson.gz'
 export const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data/'
 
 export async function prepare(page: Page) {
@@ -34,6 +56,8 @@ export async function prepare(page: Page) {
     r.fulfill({ json: { generatedAt: '2026-11-26T20:25:00Z', since: '2026-11-24T14:00:00Z', stations: 344 } }),
   )
   await page.route(`${DATA}h/**`, (r) => r.fulfill({ contentType: 'text/plain', body: history(() => '139.9') }))
+  // the Régie itself is never asked: unless a test says otherwise, it cannot be reached
+  await page.route('https://regieessencequebec.ca/**', (r) => r.abort())
   // an empty map style: the map is ready at once and draws nothing behind our own layers
   await page.route('https://tiles.openfreemap.org/**', (r) =>
     r.request().url().includes('/styles/') ? r.fulfill({ json: { version: 8, sources: {}, layers: [] } }) : r.abort(),
@@ -47,7 +71,15 @@ const brossard = {
   lon: -73.46451,
   bounds: bounds((JSON.parse(stations).stations as Saved[]).filter((s) => /, brossard$/i.test(s.a))),
 }
-type Saved = { a: string; lat: number; lon: number }
+type Saved = {
+  n: string
+  b: string | null
+  a: string
+  r: string
+  lat: number
+  lon: number
+  p: Partial<Record<'R' | 'S' | 'D', number>>
+}
 function bounds(group: Saved[]) {
   const lats = group.map((s) => s.lat)
   const lons = group.map((s) => s.lon)

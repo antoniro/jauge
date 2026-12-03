@@ -16,11 +16,21 @@ Jauge has no server. A scheduled GitHub job fetches the Régie de l'énergie's p
 
 The run stops without saving anything if the feed cannot be read, or if it suddenly holds fewer than half the stations of the previous run.
 
+## When our data is late
+
+GitHub often runs the job late or not at all. When `stations.json` is more than an hour old, or cannot be loaded, the app reads the Régie's feed itself, in the browser ([`src/app/data/latestPrices.ts`](../src/app/data/latestPrices.ts)).
+
+- It uses the job's own code (`lib.mjs`), so stations keep the same `id`, banner and position, and the same checks apply: stations without a usable position are set aside, and a feed that lost most of its stations is ignored.
+- The feed does not say when a price changed. A price that is still the one we saved keeps its time (`t`); one that differs is dated from the feed where the app first saw it, as the job would do. The real change may be hours older, and reopening the app dates it again.
+- While our data stays late, the feed is asked for again every five minutes, never more than once every four. It is left alone as soon as our data is fresh.
+- The app says prices are out of date only when the newest it could get, ours or the Régie's, are more than an hour old.
+- Nothing is recorded: changes that happen while the job is stopped are missing from the history.
+
 ## Files on the `data` branch
 
 ### `stations.json`
 
-The current prices. This is the file the app loads.
+The current prices. This is the file the app loads first.
 
 ```json
 {

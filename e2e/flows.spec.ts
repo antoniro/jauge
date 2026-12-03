@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { DATA, openAtBrossard, openWithPosition, prepare, stationsAsOf, stationsUnchangedSince } from './support.ts'
+import {
+  DATA,
+  FEED,
+  feedAsOf,
+  openAtBrossard,
+  openWithPosition,
+  prepare,
+  stationsAsOf,
+  stationsUnchangedSince,
+} from './support.ts'
 
 const cards = (page: import('@playwright/test').Page) => page.locator('article')
 const frontCard = (page: import('@playwright/test').Page) => page.locator('article[data-on]')
@@ -417,8 +426,34 @@ test.describe('settings', () => {
   })
 })
 
-test.describe('prices that could not be refreshed', () => {
-  test('say since when they are out of date, instead of passing for current ones', async ({ page }) => {
+test.describe('prices we could not collect lately', () => {
+  test("are replaced by the Régie's own, for the same stations", async ({ page }, info) => {
+    await openWithPosition(page)
+    await openList(page, info.project.name === 'wide')
+    await page.getByRole('button', { name: /^4\. / }).click()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    await frontCard(page).getByRole('button', { name: 'Ma référence' }).click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    const name = await frontCard(page).getByRole('heading').innerText()
+    const price = frontCard(page).locator('.odometer').first()
+    const before = Number((await price.getAttribute('aria-label'))!.replace(',', '.'))
+
+    // two hours later our prices have not moved, and the person comes back to the app
+    await page.route(FEED, (r) =>
+      r.fulfill({ contentType: 'application/geo+json', body: feedAsOf('2026-11-26T23:25:00.4598746Z') }),
+    )
+    await page.clock.setFixedTime(new Date('2026-11-26T23:30:00Z'))
+    await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    await expect(price).toHaveAttribute('aria-label', (before - 20).toFixed(1).replace('.', ','))
+    await expect(frontCard(page).getByRole('heading')).toHaveText(name)
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await expect(page.getByText(/Prix déclarés par les stations à la Régie/).first()).toBeVisible()
+    await expect(page.getByText(/pas à jour/)).toHaveCount(0)
+  })
+
+  test('say since when they are out of date, when the Régie cannot be reached either', async ({ page }) => {
     await openWithPosition(page)
     await expect(page.getByText(/Prix déclarés par les stations à la Régie/).first()).toBeVisible()
     await page.route(`${DATA}stations.json`, (r) =>
