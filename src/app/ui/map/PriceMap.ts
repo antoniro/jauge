@@ -225,6 +225,8 @@ export class PriceMap {
 
   private movedByHand = false
   private movedByUsAt = 0
+  /** how many times the person has moved the map themselves (a drag, a zoom) */
+  private handMoves = 0
   /** the camera has been put somewhere once: from then on it glides instead of jumping */
   private placed = false
   /** what the camera was last put on (`subjectOf`), and whether it is still there: the person has not moved it since */
@@ -245,6 +247,17 @@ export class PriceMap {
     })
     this.map.touchZoomRotate.disableRotation()
     this.map.setStyle(styleUrl(dark), { transformStyle: withoutPatterns })
+    // listened to from the start: the person can move the map while it is still loading
+    this.map.on('movestart', (e) => {
+      this.movedByHand = performance.now() - this.movedByUsAt > OUR_MOVE_MS
+      // a move the person made themselves (a window that changes size also "moves" the map, and is not one)
+      if ('originalEvent' in e && e.originalEvent) {
+        this.handMoves++
+        // the camera is where they put it: from then on it glides from there
+        this.placed = true
+        this.letGo()
+      }
+    })
     this.map.on('load', () => this.ready(dark))
   }
 
@@ -313,7 +326,12 @@ export class PriceMap {
    *            setting): the line and the signs follow, and the camera stays where it is
    */
   lookAt(view: View, camera: 'frame' | 'widen' | 'stay') {
+    const handMoves = this.handMoves
     this.whenReady(() => {
+      // Asked while the map was still loading, and the person has moved it since: their move came last, and the
+      // camera stays where they put it (on a slow phone the cards show, and can be dragged over, before the map
+      // has loaded and framed them).
+      if (this.handMoves !== handMoves) camera = 'stay'
       const { start, selected, cover } = view
       const coverChanged = JSON.stringify(cover) !== JSON.stringify(this.cover)
       // the controls above the map changed size: the button for the credits sits under them
@@ -431,11 +449,6 @@ export class PriceMap {
       const ids: string[] = (e.features ?? []).map((feature) => feature.properties.id)
       const id = ids.find((one) => this.dotFades.get(one)?.to !== 0) ?? ids[0]
       if (id) this.onPick(id)
-    })
-    map.on('movestart', (e) => {
-      this.movedByHand = performance.now() - this.movedByUsAt > OUR_MOVE_MS
-      // a move the person made themselves (a window that changes size also "moves" the map, and is not one)
-      if ('originalEvent' in e && e.originalEvent) this.letGo()
     })
     // While the map moves, MapLibre keeps every marker on its spot; which markers there are is worked out again
     // a few times a second, so bubbles and tags come and go with the finger and not once it has stopped.

@@ -606,6 +606,38 @@ test.describe('the map', () => {
     await expect(here).toHaveCount(0)
   })
 
+  test('stays where the person moved it while it was still loading', async ({ page }) => {
+    // a slow phone: the cards show well before the map has loaded and put its camera on the person
+    await openWithPosition(page, { styleAfterMs: 1500 })
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const dot = page.locator('.position-dot')
+    await expect(dot, 'the map has not loaded yet').toHaveCount(0)
+    const { width } = page.viewportSize()!
+    const from = { x: width - 30, y: 300 }
+    const bare = await page
+      .locator('.station-map')
+      .evaluate(
+        (map, { x, y }) => map.ownerDocument.elementFromPoint(x, y)?.classList.contains('maplibregl-canvas'),
+        from,
+      )
+    expect(bare, 'the drag starts on bare map').toBe(true)
+    // pulled far to the left: the person, in the south of the province, goes off the screen
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(30, 320, { steps: 8 })
+    await page.mouse.up()
+    await expect(dot, 'still loading after the drag').toHaveCount(0)
+    await mapAtRest(page)
+    // the map stayed where they put it: not on the person, and the button back to them says so
+    await expect(dot).not.toBeInViewport()
+    const recentre = page.getByRole('button', { name: 'Recentrer la carte sur ma position' })
+    await expect(recentre).not.toHaveAttribute('data-centred')
+    // asked, it does go to them
+    await recentre.click()
+    await expect(recentre).toHaveAttribute('data-centred')
+    await expect(dot).toBeInViewport()
+  })
+
   test('stays where the person moved it when new prices arrive after they drove on', async ({ page }) => {
     await openWithPosition(page, { timers: true })
     await expect(frontCard(page)).toContainText('Le meilleur plein')

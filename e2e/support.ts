@@ -60,10 +60,11 @@ const emptyStyle = (credits: boolean) => ({
  * With `timers`, the page's clock and timers can be moved forward by the test (page.clock.fastForward).
  * `pricesAsOf` is when our prices date from: ten minutes before the test's moment by default.
  * With `credits`, the map has credits to show, as the real one does.
+ * With `styleAfterMs`, the map style arrives that late, as on a slow phone: the cards show before the map has loaded.
  */
 export async function prepare(
   page: Page,
-  { timers = false, pricesAsOf = '2026-11-26T21:20:00Z', credits = false } = {},
+  { timers = false, pricesAsOf = '2026-11-26T21:20:00Z', credits = false, styleAfterMs = 0 } = {},
 ) {
   if (timers) await page.clock.install({ time: NOW })
   else await page.clock.setFixedTime(NOW)
@@ -77,9 +78,11 @@ export async function prepare(
   // the Régie itself is never asked: unless a test says otherwise, it cannot be reached
   await page.route('https://regieessencequebec.ca/**', (r) => r.abort())
   // an empty map style: the map is ready at once and draws nothing behind our own layers
-  await page.route('https://tiles.openfreemap.org/**', (r) =>
-    r.request().url().includes('/styles/') ? r.fulfill({ json: emptyStyle(credits) }) : r.abort(),
-  )
+  await page.route('https://tiles.openfreemap.org/**', async (r) => {
+    if (!r.request().url().includes('/styles/')) return r.abort()
+    if (styleAfterMs) await new Promise((done) => setTimeout(done, styleAfterMs))
+    await r.fulfill({ json: emptyStyle(credits) })
+  })
 }
 
 /** Brossard as the place search gives it: its name, its middle, and the box around its stations. */
@@ -145,7 +148,7 @@ export async function openWithPosition(page: Page, options: Parameters<typeof pr
 
 /**
  * Waits until the map has loaded and stopped moving. The app shows its cards before the map has loaded, and puts the
- * camera on what it shows only once it has: a drag made before that is undone by it. Stopped means its signs,
+ * camera on what it shows only once it has (unless the person moved the map first). Stopped means its signs,
  * bubbles and dots are there and have not moved for a few frames, each on whole pixels: MapLibre rounds where it
  * puts them only once the map stops, so one still between two pixels means the map has not finished moving.
  */
