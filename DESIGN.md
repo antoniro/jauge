@@ -255,14 +255,15 @@ The map keeps the selected station and the starting point clear of these layers.
 
 ## Elevation & Depth
 
-Depth says "this floats over the map". Two shadows exist, plus flat insets. A raised thing never also has a border. Everything drawn on the map (signs, tags, bubbles, the dotted line) stays under every control, card, list and sheet, whatever its own stacking inside the map; the shadows make that order visible.
+Depth says "this floats over the map", and how high. There are four steps, lowest first, plus flat insets. What is drawn on the map (signs, tags, bubbles, the dotted line) stays under every control, card, list and sheet, whatever its own stacking inside the map; the shadows make that order visible: a bubble lies on the map, a control floats well above it.
 
 ### Shadow Vocabulary
 
-- **Low** (`0 1px 3px rgba(20,23,28,.14), 0 8px 20px -4px rgba(20,23,28,.26)`): chips, the fuel switch, card labels, area bubbles.
-- **High** (`0 2px 8px rgba(20,23,28,.14), 0 14px 36px -8px rgba(20,23,28,.34), 0 24px 52px -16px rgba(20,23,28,.38)`): station cards, panels, the "Chercher ici" pill.
-- **Sign** (`0 3px 8px -2px rgba(0,0,0,.35)`): price signs on the map.
-- In dark mode the same roles use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.09) inset`).
+- **Map** (`--shadow-map`, `0 3px 8px -2px rgba(0,0,0,.35)`): what is pinned to the map: price signs, light tags, area and region bubbles. Short and close to the ground. The Papier ones (tags, bubbles) also carry a hairline, which keeps them apart from the map in the dark.
+- **Low** (`--shadow-1`, `0 1px 3px rgba(20,23,28,.14), 0 8px 20px -4px rgba(20,23,28,.26)`): small things that sit on a surface rather than on the map: the card labels, "Meilleur plein", the second button of the welcome screen.
+- **Control** (`--shadow-control`, `0 1px 2px rgba(20,23,28,.16), 0 5px 12px -2px rgba(20,23,28,.22), 0 16px 30px -8px rgba(20,23,28,.4)`): the controls that float over the map: the place chip, the settings button, the fuel switch, the litres stepper, the button back to my position. Longer and deeper than Map, so a control never reads as one more bubble.
+- **High** (`--shadow-2`, `0 2px 8px rgba(20,23,28,.14), 0 14px 36px -8px rgba(20,23,28,.34), 0 24px 52px -16px rgba(20,23,28,.38)`): station cards, panels, the "Chercher ici" pill.
+- In dark mode Low, Control and High use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.09) inset`; `.14` on the controls). Map has no such line: on the dark map a bubble is a flat outlined tag, a control a lit, raised pill.
 
 ### Named Rules
 
@@ -289,7 +290,7 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **With a card** (`price-tag`): Enseigne background, the price in Big Shoulders, pointer underneath. The best one is Cône (`price-tag-best`). The selected one is 1.38 times larger.
 - **Reference**: Papier background, 2 px Asphalte outline, the word "Référence" above the price.
 - **Without a card** (`price-tag-quiet`): Papier tag with Asphalte numbers at the same size as a sign, with a fine outline, over the station's grey dot. It differs from a sign by its colour, not by being hard to read. Shown when zoomed in, or as soon as the screen holds few enough stations to read them all.
-- **Area and region bubbles**: Papier, Low shadow, a place name in Caption over its lowest price. Shown when zoomed out.
+- **Area and region bubbles**: Papier with a hairline and the Map shadow, like the light tags: they are part of the map, not controls. A place name in Caption over its lowest price. Shown when zoomed out.
 - When two signs would overlap, the less important one shrinks to a dot. Importance: selected, best, reference, rank, then cheapest.
 - Signs drop in once when the map first appears, nearest first. After that they only move with the map.
 
@@ -376,7 +377,7 @@ The app icon is an upright fuel gauge: F on top, E at the bottom, an orange need
 - **Don't** add instruction or hint text ("tap here", "swipe to see more").
 - **Don't** colour prices green, yellow or red.
 - **Don't** use frosted glass, blur, or see-through panels over the map.
-- **Don't** put a border and a shadow on the same surface.
+- **Don't** put a border and a shadow on the same raised surface. (The Papier tags and bubbles on the map are the exception: their hairline is what shows them on the dark map.)
 - **Don't** write labels in capital letters or join facts with middle dots.
 - **Don't** use Gravier pâle for text that carries information.
 - **Don't** draw a curve through prices that never existed; the chart's ramps connect real prices only.

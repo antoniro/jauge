@@ -49,7 +49,7 @@
   color: var(--on-pill);
   font: 700 15px/1 var(--font-num);
   letter-spacing: 0.02em;
-  box-shadow: 0 3px 8px -2px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-map);
   transform-origin: 50% 130%;
   transition:
     transform 0.28s var(--spring),
@@ -90,7 +90,7 @@
   color: var(--ink);
   box-shadow:
     inset 0 0 0 2px var(--ink),
-    0 3px 8px -2px rgba(0, 0, 0, 0.35);
+    var(--shadow-map);
   padding: 17px 9px 5px;
   min-width: 70px;
   text-align: center;
@@ -213,7 +213,10 @@
   align-items: center;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow-1);
+  /* part of the map, like the light tags: a hairline and the map's short shadow, well under the controls' */
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-map);
   opacity: 0;
   transition:
     opacity 0.2s,
