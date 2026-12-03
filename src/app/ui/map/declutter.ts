@@ -24,28 +24,77 @@ export function claim(taken: Box[], box: Box): boolean {
  * and of each other; the room of those kept is added to `taken`. `items` come in their usual order, the one that
  * usually wins first. Where one would overlap some already kept, it takes their room only if it `wins` over every
  * one of them, and they step back; otherwise it does. One that stepped back gets its room again at the end if
- * what was in its way has stepped back too. The same items always give the same answer, in the usual order.
+ * what was in its way has stepped back too. And one that `outranks` everything left in its way (a city people
+ * know, among villages) takes that room whatever happened before: nothing it outranks ever hides it. `outranks`
+ * must be an order (if a outranks b and b outranks c, a outranks c), and something that outranks another also
+ * `wins` over it. The same items always give the same answer, in the usual order.
  */
-export function claimEach<T>(items: T[], boxOf: (item: T) => Box, taken: Box[], wins: (a: T, b: T) => boolean): T[] {
+export function claimEach<T>(
+  items: T[],
+  boxOf: (item: T) => Box,
+  taken: Box[],
+  wins: (a: T, b: T) => boolean,
+  outranks: (a: T, b: T) => boolean = () => false,
+): T[] {
   const boxes = new Map(items.map((item) => [item, boxOf(item)]))
   const room = (item: T) => boxes.get(item)!
+  const fits = items.filter((item) => free(taken, room(item)))
   let kept: T[] = []
-  for (const item of items) {
-    if (!free(taken, room(item))) continue
-    const inTheWay = kept.filter((other) => overlap(room(other), room(item)))
-    if (inTheWay.some((other) => !wins(item, other))) continue
-    kept = kept.filter((other) => !inTheWay.includes(other))
+  const inTheWayOf = (item: T) => kept.filter((other) => overlap(room(other), room(item)))
+  const takeRoom = (item: T, from: T[]) => {
+    kept = kept.filter((other) => !from.includes(other))
     kept.push(item)
   }
-  // a second chance, in the usual order, for those whose way is clear now
-  for (const item of items) {
-    if (kept.includes(item) || !free(taken, room(item))) continue
-    if (kept.every((other) => !overlap(room(other), room(item)))) kept.push(item)
+  for (const item of fits) {
+    const inTheWay = inTheWayOf(item)
+    if (inTheWay.every((other) => wins(item, other))) takeRoom(item, inTheWay)
+  }
+  // Then those left out, in the usual order, until nothing changes: one whose way is clear now gets its room
+  // again, and one that outranks all that is in its way takes that room. Each time a bubble is added, or some
+  // give way to one that outranks them, so this ends.
+  for (let changed = true; changed;) {
+    changed = false
+    for (const item of fits) {
+      if (kept.includes(item)) continue
+      const inTheWay = inTheWayOf(item)
+      if (!inTheWay.every((other) => outranks(item, other))) continue
+      takeRoom(item, inTheWay)
+      changed = true
+    }
   }
   const shown = new Set(kept)
   const inOrder = items.filter((item) => shown.has(item))
   for (const item of inOrder) taken.push(room(item))
   return inOrder
+}
+
+/**
+ * How far a bubble moves aside to be clear of the signs, in px across and down: not at all when none is in its
+ * way. Otherwise it slides straight up, down, left or right, the shortest way that clears every sign, and never
+ * more than `upTo` px: a bubble stays over the place it speaks for. Null when no such move clears them: the
+ * bubble has no room. A sign is not moved for a bubble, and a bubble is not dropped for touching a sign's corner.
+ */
+export function asideFrom(signs: Box[], box: Box, upTo: number): { dx: number; dy: number } | null {
+  const inTheWay = signs.filter((sign) => overlap(sign, box))
+  if (!inTheWay.length) return { dx: 0, dy: 0 }
+  const left = Math.min(...inTheWay.map((sign) => sign.x)) - (box.x + box.width)
+  const right = Math.max(...inTheWay.map((sign) => sign.x + sign.width)) - box.x
+  const up = Math.min(...inTheWay.map((sign) => sign.y)) - (box.y + box.height)
+  const down = Math.max(...inTheWay.map((sign) => sign.y + sign.height)) - box.y
+  // whole px, away from the sign; of two ways as short, always the same one
+  const ways = [
+    { dx: 0, dy: Math.ceil(down) },
+    { dx: 0, dy: Math.floor(up) },
+    { dx: Math.ceil(right), dy: 0 },
+    { dx: Math.floor(left), dy: 0 },
+  ]
+  const length = ({ dx, dy }: { dx: number; dy: number }) => Math.abs(dx) + Math.abs(dy)
+  return (
+    ways
+      .filter((way) => length(way) <= upTo)
+      .sort((a, b) => length(a) - length(b))
+      .find(({ dx, dy }) => free(signs, { ...box, x: box.x + dx, y: box.y + dy })) ?? null
+  )
 }
 
 // How much room each thing takes on the map, in px. The sizes follow styles/map.css.

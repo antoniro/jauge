@@ -75,7 +75,7 @@ function addressParts(address: string) {
 }
 
 /** The town a station's address ends with. */
-export const townOf = (s: Station) => addressParts(s.address).town
+export const townOf = (s: Pick<Station, 'address'>) => addressParts(s.address).town
 
 /** A name without capitals or accents, a space and a hyphen being the same: how two spellings of one place compare. */
 export const sameName = (name: string) =>
@@ -91,7 +91,9 @@ export const sameName = (name: string) =>
  * What tells one town from another: its name, however it is spelled ("RIVIERE-DU-LOUP" and "Rivière-du-Loup" are
  * one town), and its region, since two towns can share a name.
  */
-export const townKey = (s: Station) => `${sameName(townOf(s))}|${s.region}`
+export const townKey = (s: Pick<Station, 'address' | 'region'>) => townKeyOf(townOf(s), s.region)
+/** The same, from a town's name and its region. */
+export const townKeyOf = (town: string, region: string) => `${sameName(town)}|${region}`
 
 /** The name of a town as most of its stations write it, with its accents when some leave them out. */
 export function townName(stations: Station[]): string {
