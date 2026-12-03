@@ -61,7 +61,8 @@ function ThemedMap(props: Props) {
     const before = seen.current
     seen.current = { position, recentred }
     const drove = before.position != null && position != null && position !== before.position
-    map.current!.lookAt({ start, selected, bounds, cover }, drove && recentred === before.recentred)
+    const camera = recentred !== before.recentred ? 'again' : drove ? 'stay' : 'frame'
+    map.current!.lookAt({ start, selected, bounds, cover }, camera)
   }, [start, selected, bounds, coverTop, coverBottom, coverLeft, position, recentred])
 
   return <div ref={box} className="station-map" />

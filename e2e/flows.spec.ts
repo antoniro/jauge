@@ -531,6 +531,60 @@ test.describe('the map', () => {
     await expect(here).toHaveCount(0)
   })
 
+  test('stays where the person moved it when new prices arrive after they drove on', async ({ page }) => {
+    await openWithPosition(page, { timers: true })
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    await page.context().setGeolocation({ latitude: 45.4844, longitude: -73.4645 })
+    await expect(frontCard(page).locator('.go-button small')).not.toHaveText(/≈ 0,/)
+    const { width } = page.viewportSize()!
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(width - 30, 200)
+      await page.mouse.down()
+      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
+      await page.mouse.up()
+    }
+    await expect(here).toBeVisible()
+    // five minutes later, prices from a later moment
+    await page.route(`${DATA}stations.json`, (r) =>
+      r.fulfill({ contentType: 'application/json', body: stationsAsOf('2026-11-26T21:25:00Z') }),
+    )
+    const asked = page.waitForRequest(`${DATA}stations.json`)
+    await page.clock.fastForward('05:01')
+    await asked
+    await page.waitForTimeout(800)
+    await expect(here).toBeVisible()
+  })
+
+  test('"Ma position" chosen again shows the person again, even after they drove on', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    const awayFromStart = async () => {
+      const { width } = page.viewportSize()!
+      for (let i = 0; i < 4; i++) {
+        await page.mouse.move(width - 30, 200)
+        await page.mouse.down()
+        await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
+        await page.mouse.up()
+      }
+      await expect(here).toBeVisible()
+    }
+    const myPosition = async () => {
+      await page.getByRole('button', { name: /Tu regardes autour de/ }).click()
+      await page.getByRole('dialog', { name: 'Choisir un endroit' }).getByRole('button', { name: /Ma position/ }).click()
+      await expect(here).toHaveCount(0)
+    }
+    // standing still
+    await awayFromStart()
+    await myPosition()
+    // after driving on, which leaves the map where it was
+    await page.context().setGeolocation({ latitude: 45.4844, longitude: -73.4645 })
+    await page.waitForTimeout(500)
+    await awayFromStart()
+    await myPosition()
+  })
+
   test('from far away it shows one price per region', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
     await openWithPosition(page)

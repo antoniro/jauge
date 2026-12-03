@@ -102,8 +102,8 @@ export async function openAtBrossard(page: Page, options: Parameters<typeof prep
 }
 
 /** Opens the app as someone standing in Brossard who lets the browser share their position. */
-export async function openWithPosition(page: Page) {
-  await prepare(page)
+export async function openWithPosition(page: Page, options: Parameters<typeof prepare>[1] = {}) {
+  await prepare(page, options)
   await page.context().grantPermissions(['geolocation'])
   await page.context().setGeolocation({ latitude: 45.4574, longitude: -73.4645 })
   await page.addInitScript(() => {

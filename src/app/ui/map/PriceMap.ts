@@ -204,14 +204,17 @@ export class PriceMap {
 
   /**
    * Moves the camera. With a selected station: shows it and the starting point, with a dotted line between them.
-   * Without: shows the bounds asked for, or failing that the St. Lawrence valley. With `keepCamera` (the person's
-   * position moved on), only the line is redrawn.
+   * Without: shows the bounds asked for, or failing that the St. Lawrence valley. `camera`: 'stay' when the
+   * person's position moved on (only the line is redrawn); 'again' when they asked for their position, which
+   * frames it even if nothing else changed.
    */
-  lookAt({ start, selected, bounds, cover }: View, keepCamera = false) {
+  lookAt({ start, selected, bounds, cover }: View, camera: 'frame' | 'stay' | 'again' = 'frame') {
+    const keepCamera = camera === 'stay'
     this.whenReady(() => {
-      // asked again for the same view (the prices were refreshed, say): the person may have moved the map since
+      // asked again for the same view (the prices were refreshed, say): the person may have moved the map since,
+      // and only asking for their position again brings it back
       const view = JSON.stringify([start && lngLat(start), selected && lngLat(selected), bounds, cover])
-      if (view === this.lastView) return
+      if (view === this.lastView && camera !== 'again') return
       this.lastView = view
       this.start = start
       this.padding = {
