@@ -7,7 +7,7 @@ export interface Ranked {
   price: number
   /** distance from the starting point */
   km: number
-  /** how much more driving than to the reference station, there and back; negative when this station is closer. 0 under 50 m */
+  /** how much more driving than to the reference station, there and back; negative when this station is closer */
   extraKm: number
   /** what its price saves on the fill, in whole cents (rounded) */
   priceCents: number
@@ -59,8 +59,6 @@ export const MAX_RADIUS_KM = 50
 
 /** The better option must beat the reference by this much, in cents. */
 const WORTH_MENTIONING_CENTS = 50
-/** Under 50 m a distance is written "0,0 km", so it counts as no distance at all. */
-const NO_DISTANCE_KM = 0.05
 
 /** There is no routing service: distances are the straight line times 1.3, always shown with "≈". */
 const ROAD_FACTOR = 1.3
@@ -113,8 +111,7 @@ export function rank(input: RankInput): Ranking | null {
 
   const compare = (x: (typeof selling)[number]): Ranked => {
     // the reference is where the person would have gone anyway, so a closer station saves the driving in between
-    const rawExtraKm = (x.km - ref.km) * 2
-    const extraKm = Math.abs(rawExtraKm) < NO_DISTANCE_KM ? 0 : rawExtraKm
+    const extraKm = (x.km - ref.km) * 2
     // litres burned (or not burned), at the reference's price per litre
     const detourCents = toCents(((extraKm * consumption) / 100) * ref.price)
     const priceCents = toCents((ref.price - x.price) * fillLitres)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtKm, fmtMoney, fmtPrice, signedCents } from './format'
+import { fmtDetourKm, fmtKm, fmtMoney, fmtPrice, signedCents } from './format'
 
 describe('how numbers are written', () => {
   it('prices like station signs, with one decimal and a comma', () => {
@@ -12,6 +12,13 @@ describe('how numbers are written', () => {
   it('distances with one decimal under 10 km, none above', () => {
     expect(fmtKm(8.26)).toBe('8,3')
     expect(fmtKm(12.4)).toBe('12')
+  })
+  it('the driving behind a detour that costs something is never "0,0 km"', () => {
+    expect(fmtDetourKm(0.047, 2)).toBe('moins de 0,1')
+    expect(fmtDetourKm(0.047, -2)).toBe('moins de 0,1')
+    expect(fmtDetourKm(0.03, 0)).toBe('0,0')
+    expect(fmtDetourKm(0.06, 3)).toBe('0,1')
+    expect(fmtDetourKm(2.36, 61)).toBe('2,4')
   })
 })
 

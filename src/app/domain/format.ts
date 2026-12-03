@@ -11,6 +11,12 @@ export const fmtPrice = (cents: number) => one.format(cents)
 export const fmtMoney = (dollars: number) => two.format(dollars)
 export const fmtKm = (km: number) => (km < 10 ? one : none).format(km)
 
+/** The driving behind a detour amount: "0,0 km" would sit oddly next to cents it costs, so that is "moins de 0,1". */
+export function fmtDetourKm(km: number, detourCents: number) {
+  const written = fmtKm(km)
+  return written === fmtKm(0) && detourCents !== 0 ? 'moins de 0,1' : written
+}
+
 /** Whole cents as money with its sign, for savings: +1,53 or −0,40. Zero has no sign. */
 export function signedCents(cents: number) {
   return `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${fmtMoney(Math.abs(cents) / 100)}`

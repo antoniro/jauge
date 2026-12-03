@@ -308,11 +308,14 @@ describe('amounts in whole cents', () => {
     expect(ranking.list[0].station.id).toBe('picked')
   })
 
-  it('under 50 m, a distance counts as none, so "0,0 km" never comes with an amount', () => {
-    const a = station('a', 0.001, 150)
-    const b = station('b', 0.001 + 0.00015, 150) // about 22 m farther: 0,04 km there and back
-    const r = ranked({ stations: [a, b], consumption: 20 }).list.find((x) => x.station.id === 'b')!
-    expect(r.extraKm).toBe(0)
-    expect(r.detourCents).toBe(0)
+  it('a few metres of driving still count: 47 m there and back is 2 cents, so a 50-cent saving is 48', () => {
+    // like two stations 75 m apart in Lévis: 25 L of super at 20 L/100 km, 2 cents a litre cheaper
+    const ref = station('ref', 0.001, undefined, { others: { S: 185.9 } })
+    const next = station('next', 0.001 + 0.000163, undefined, { others: { S: 183.9 } }) // about 23,5 m farther
+    const ranking = ranked({ stations: [ref, next], fuel: 'S', fillLitres: 25, consumption: 20 })
+    const r = ranking.list.find((x) => x.station.id === 'next')!
+    expect(r.extraKm).toBeCloseTo(0.047, 3)
+    expect([r.priceCents, r.detourCents, r.realCents]).toEqual([50, 2, 48])
+    expect(betterOption(ranking)).toBeNull() // not worth mentioning: under 50 cents
   })
 })
