@@ -44,7 +44,7 @@ The reference is the station the person would have gone to anyway.
 
 1. By default it is the closest station that sells the chosen fuel.
 2. The person can pick another one. Tapping a station that has no card (a grey dot, a light price tag, or a list row outside the first twelve) makes it the reference. So does "Ma référence" in any unfolded card.
-3. A picked reference goes to the front of the cards with a "Ta référence ×" label. The × returns to the default reference; the card of the station that was released stays in front.
+3. A picked reference goes to the front of the cards with a "Ta référence ×" label. The × returns to the default reference; the card of the station that was released stays in front, compared with the default reference, even when it now ranks too low for a card or lies beyond the area compared (it is then not in the list). It keeps that card until another station is selected.
 4. The reference's card does not show "0,00 $": its answer, in the place of an amount, is whether going elsewhere is worth it. "Il y a mieux" when the best fill-up beats it by 50 cents or more; these words are then set smaller, because the answer is the row under them: a box in the solid orange of the best fill-up, showing that station: its badge, then its name with its price under it in a white pill ("133,1 ¢/L"), and at the right end what it saves in large figures ("−1,53 $"), then a chevron. A name too long for the box is cut short; the saving always shows whole. On this card the price to look at is that station's, so the reference's own price pill is a step smaller than on other cards. The saving rolls like any other amount when the litres change. Tapping the box leads to that station's card. The amount sits in that row, never in the headline, so it can't be read as the reference's own. Otherwise "Rien de mieux autour", as large as an amount; then the row under a picked reference shows the proof: the next station and what it would cost ("la suivante +4,34 $"). On the default reference with nothing better, the row says why it is the reference: "La plus proche de toi".
 5. Tapping a station that already has a card only brings that card forward. It does not change the reference.
 
@@ -98,7 +98,7 @@ What the map shows depends on how far out it is zoomed:
 
 ## Cards
 
-The cards are the twelve best-ranked stations, best first, plus the reference if it is not among them.
+The cards are the twelve best-ranked stations, best first, plus the reference if it is not among them, and, last, a reference just released that would otherwise have no card.
 
 - Swiping the row, tapping a neighbour, tapping a sign on the map and tapping a list row all select a station. The map follows.
 - Tapping the name row of the selected card unfolds it in place. Tapping it again, pressing Escape, or (on a phone) tapping outside folds it.

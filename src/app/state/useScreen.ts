@@ -38,7 +38,10 @@ export function useScreen(stations: Station[], choices: Choices) {
   /** Counts what the person asked for. A position that arrives after they asked for something else is dropped. */
   const asked = useRef(0)
 
-  const shown = useMemo(() => show(stations, screen.looking, choices), [stations, screen.looking, choices])
+  const shown = useMemo(
+    () => show(stations, screen.looking, choices, screen.selectedId),
+    [stations, screen.looking, choices, screen.selectedId],
+  )
   const front = screens.frontCard(shown, screen.selectedId)
 
   const openSheet = (sheet: Sheet | null) => setScreen((s) => ({ ...s, sheet }))

@@ -201,6 +201,23 @@ describe('the stations compared with a picked or distant reference', () => {
   })
 })
 
+describe('a station kept beyond the area', () => {
+  const near = station('near', 0.001, 150)
+  const far = station('far', 0.3, 140) // about 43 km
+
+  it('is compared with the reference, outside the list', () => {
+    const ranking = ranked({ stations: [near, far], radiusKm: 10, keepId: 'far' })
+    expect(ranking.list.map((r) => r.station.id)).toEqual(['near'])
+    expect(ranking.kept?.station.id).toBe('far')
+    expect(ranking.kept?.priceCents).toBe(500)
+    expect(ranking.kept?.isReference).toBe(false)
+  })
+
+  it('is not needed for a station already in the list', () => {
+    expect(ranked({ stations: [near, far], radiusKm: 50, keepId: 'far' }).kept).toBeUndefined()
+  })
+})
+
 describe('better option', () => {
   const reference = station('ref', 0.001, 150)
   it('is the best fill-up when it beats the reference by 50 cents or more', () => {

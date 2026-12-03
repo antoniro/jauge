@@ -400,6 +400,33 @@ test.describe('with a position', () => {
     await expect(frontCard(page).getByRole('heading')).toHaveText(reference)
   })
 
+  test('a reference released with its × keeps its card in front, even from beyond the radius', async ({
+    page,
+  }, info) => {
+    await openWithPosition(page)
+    const wide = info.project.name === 'wide'
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: '5 km', exact: true }).click()
+    await page.keyboard.press('Escape')
+    // a first reference widens what is compared past 5 km
+    await openList(page, wide)
+    await page
+      .getByRole('button', { name: /^\d+\. / })
+      .last()
+      .click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    // then a station more than 5 km away, low in the list, becomes the reference
+    await openList(page, wide)
+    const beyond = page.locator('.station-list .list-row').filter({ hasText: /≈ ([5-9]|\d\d),\d km|≈ \d\d km/ })
+    await beyond.last().click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    const released = await frontCard(page).getByRole('heading').innerText()
+    await frontCard(page).getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
+    await expect(frontCard(page)).not.toContainText('Ta référence')
+    await expect(frontCard(page).getByRole('heading')).toHaveText(released)
+    await expect(frontCard(page).getByRole('button', { name: /Comparée à ta référence/ })).toBeVisible()
+  })
+
   test('the price report sheet names the station and its price', async ({ page }) => {
     await openWithPosition(page)
     const name = await frontCard(page).getByRole('heading').innerText()

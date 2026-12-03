@@ -52,7 +52,12 @@ const OVERVIEW_KM = 10
 
 const NOTHING: Shown = { kind: 'nothing' }
 
-export function show(stations: Station[], looking: Looking, choices: Choices): Shown {
+/**
+ * What the screen shows. `selectedId` is the station whose card is in front: one without a card (a reference
+ * that was just released, ranked low or beyond the area) keeps its card, compared with the reference, until
+ * another station is selected.
+ */
+export function show(stations: Station[], looking: Looking, choices: Choices, selectedId: string | null = null): Shown {
   if (looking.at === 'nowhere' || !stations.length) return NOTHING
 
   let start: Point
@@ -75,7 +80,7 @@ export function show(stations: Station[], looking: Looking, choices: Choices): S
     referenceId = station.id
   }
 
-  const ranking = rank({ stations, from: start, ...choices, referenceId })
+  const ranking = rank({ stations, from: start, ...choices, referenceId, keepId: selectedId })
   if (!ranking) return NOTHING
   const referencePicked = ranking.reference.station.id === referenceId
   return {
@@ -84,15 +89,23 @@ export function show(stations: Station[], looking: Looking, choices: Choices): S
     ...ranking,
     referencePicked,
     best: ranking.list[0],
-    cards: cardsOf(ranking, referencePicked),
+    cards: cardsOf(ranking, referencePicked, selectedId),
   }
 }
 
-/** The best stations, best first. A picked reference goes in front; the default one stays where it ranks, or last. */
-function cardsOf({ list, reference }: Ranking, referencePicked: boolean): Ranked[] {
-  const cards = list.slice(0, CARD_COUNT)
-  if (referencePicked) return [reference, ...cards.filter((ranked) => ranked !== reference)]
-  return cards.includes(reference) ? cards : [...cards, reference]
+/**
+ * The best stations, best first. A picked reference goes in front; the default one stays where it ranks, or last.
+ * The selected station, when it has no card otherwise, comes after them all.
+ */
+function cardsOf({ list, reference, kept }: Ranking, referencePicked: boolean, selectedId: string | null): Ranked[] {
+  const best = list.slice(0, CARD_COUNT)
+  const cards = referencePicked
+    ? [reference, ...best.filter((r) => r !== reference)]
+    : best.includes(reference)
+      ? best
+      : [...best, reference]
+  const selected = kept ?? list.find((r) => r.station.id === selectedId)
+  return selected && !cards.includes(selected) ? [...cards, selected] : cards
 }
 
 /** The stations that get a solid sign on the map, most important first. */

@@ -85,6 +85,37 @@ describe('releasing the reference', () => {
     expect(next.looking).toEqual(atPosition)
     expect(next).toMatchObject({ selectedId: 's3', unfolded: true })
   })
+  it('a reference from beyond the radius keeps its card in front, compared with the closest station', () => {
+    // about 24 km away, with the radius set to 10 km
+    const far = station('far', 0.166, 135)
+    const all = [...stations, far]
+    const choices10 = { ...choices, radiusKm: 10 }
+    const picked = screenAt({ ...atPosition, referenceId: 'far' })
+    expect(show(all, picked.looking, choices10).kind === 'ranking').toBe(true)
+    const released = on.dropReference(picked)
+    const shown = show(all, released.looking, choices10, released.selectedId)
+    if (shown.kind !== 'ranking') throw new Error('nothing ranked')
+    const front = shown.cards[on.frontCard(shown, released.selectedId)]
+    expect(front.station.id).toBe('far')
+    expect(front.isReference).toBe(false)
+    expect(shown.reference.station.id).toBe('near')
+    expect(front.priceCents).toBe(750) // 15 cents a litre cheaper than the closest, on 50 L
+    // it is not in the list, which still only holds what is within 10 km
+    expect(shown.list.some((r) => r.station.id === 'far')).toBe(false)
+    // once another station is selected, it has no card any more
+    const moved = on.select(released, 's1')
+    const after = show(all, moved.looking, choices10, moved.selectedId)
+    expect(after.kind === 'ranking' && after.cards.some((r) => r.station.id === 'far')).toBe(false)
+  })
+  it('a reference ranked too low for a card keeps one too', () => {
+    // dearer than every other: once released, it ranks last of 15, past the twelve cards
+    const dear = [...stations, station('dear', 0.0015, 190)]
+    const released = on.dropReference(screenAt({ ...atPosition, referenceId: 'dear' }))
+    const shown = show(dear, released.looking, choices, released.selectedId)
+    if (shown.kind !== 'ranking') throw new Error('nothing ranked')
+    expect(shown.list.findIndex((r) => r.station.id === 'dear')).toBeGreaterThanOrEqual(12)
+    expect(shown.cards[on.frontCard(shown, released.selectedId)].station.id).toBe('dear')
+  })
   it('in a place, goes back to the overview', () => {
     const next = on.dropReference(screenAt({ ...atPlace, startId: 's3' }, { unfolded: true, sheet: 'report' }))
     expect(next).toEqual(on.firstScreen(atPlace, false))

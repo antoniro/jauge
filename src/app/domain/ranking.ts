@@ -28,6 +28,8 @@ export interface Ranking {
    * even beyond it).
    */
   radiusKm: number
+  /** the station asked to be kept, compared like the others, when it is not in the list (beyond the area) */
+  kept?: Ranked
 }
 
 export interface RankInput {
@@ -42,6 +44,8 @@ export interface RankInput {
   radiusKm: number | null
   /** the reference the person picked; null = the closest station selling the fuel */
   referenceId: string | null
+  /** a station to compare even beyond the area (the one in front, just released as the reference) */
+  keepId?: string | null
 }
 
 const RADIUS_KM = 10
@@ -118,7 +122,9 @@ export function rank(input: RankInput): Ranking | null {
   const list = inside.map((x) => (x === ref ? reference : compare(x)))
   // on equal cents the reference comes first: a station that saves nothing is not a better fill-up than it
   list.sort((a, b) => b.realCents - a.realCents || +b.isReference - +a.isReference || a.km - b.km)
-  return { list, reference, radiusKm }
+  const keep = input.keepId && !list.some((r) => r.station.id === input.keepId)
+  const kept = keep ? selling.find((x) => x.station.id === input.keepId) : undefined
+  return kept ? { list, reference, radiusKm, kept: compare(kept) } : { list, reference, radiusKm }
 }
 
 /** What the reference's card points to: the best fill-up, when going there instead saves at least 50 cents. */
