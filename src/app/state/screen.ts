@@ -86,6 +86,14 @@ export function locate(screen: Screen, position: Point, around: Around): Screen 
 export const positionRefused = (screen: Screen): Screen =>
   screen.looking.at === 'position' ? { ...lookAt({ at: 'nowhere' }), sheet: 'place' } : screen
 
+/**
+ * The device could not say where the person is when they asked: the place search opens. If it refused because
+ * the permission was taken back while the app was following the position, that position is dropped too, even
+ * when the follower has not noticed yet.
+ */
+export const notLocated = (screen: Screen, refused: boolean): Screen =>
+  refused && screen.looking.at === 'position' ? positionRefused(screen) : { ...screen, sheet: 'place' }
+
 /** The map says where "Chercher ici" would look (null when the starting point is back in view). */
 export function wander(screen: Screen, away: Place | null): Screen {
   const same = screen.away?.name === away?.name && screen.away?.lat === away?.lat && screen.away?.lon === away?.lon

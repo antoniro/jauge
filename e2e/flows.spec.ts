@@ -408,6 +408,23 @@ test.describe('with a position', () => {
     await expect(cards(page)).toHaveCount(0)
   })
 
+  test('a position taken back, then asked for before the app noticed, is no longer used either', async ({ page }) => {
+    // a browser that has not told the app yet that the permission was taken back
+    await page.addInitScript(`{
+      const watch = navigator.geolocation.watchPosition.bind(navigator.geolocation)
+      navigator.geolocation.watchPosition = (moved, _refused, options) => watch(moved, () => {}, options)
+    }`)
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await page.context().clearPermissions()
+    await page.getByRole('button', { name: /Tu regardes autour de/ }).click()
+    const search = page.getByRole('dialog', { name: 'Choisir un endroit' })
+    await search.getByRole('button', { name: /Ma position/ }).click()
+    await expect(page.getByText(/Position refusée/)).toBeVisible()
+    await search.getByRole('button', { name: 'Fermer' }).click()
+    await expect(cards(page)).toHaveCount(0)
+  })
+
   test('a reference released with its × keeps its card in front, even from beyond the radius', async ({
     page,
   }, info) => {

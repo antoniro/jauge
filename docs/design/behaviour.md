@@ -77,7 +77,7 @@ In a place, the reference and the starting point are always the same station. Ta
 
 "Chercher ici" appears when the person has moved the map until their own spot has left the screen. It opens an overview of what they are looking at.
 
-If the device refuses to give a position, the place search opens. The same happens if the person takes the permission back while the app is following them: nothing is calculated from where they were any more.
+If the device refuses to give a position, the place search opens. The same happens if the person takes the permission back while the app is following them: nothing is calculated from where they were any more. That holds too when they choose "Ma position" and the device refuses before the app has noticed; when the device only cannot find them, the last position stays.
 
 ## The map
 

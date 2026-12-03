@@ -1,7 +1,7 @@
 // The main screen's state, wired to the browser: the device's position, what is remembered between visits, the Escape key.
 // The rules themselves are in screen.ts and in domain/looking.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { devicePosition, followDevicePosition } from '../data/position'
+import { REFUSED, devicePosition, followDevicePosition } from '../data/position'
 import type { Choices } from '../domain/looking'
 import { show } from '../domain/looking'
 import type { Place } from '../domain/places'
@@ -74,7 +74,7 @@ export function useScreen(stations: Station[], choices: Choices) {
         if (mine !== asked.current) return
         setLocating(false)
         setNotice(why)
-        setScreen((s) => ({ ...s, sheet: 'place' }))
+        setScreen((s) => screens.notLocated(s, why === REFUSED))
       },
     )
   }, [])

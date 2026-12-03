@@ -273,6 +273,15 @@ describe('the position taken back while it is followed', () => {
     const screen = screenAt({ ...atPlace, startId: 's2' })
     expect(on.positionRefused(screen)).toBe(screen)
   })
+  it('is no longer used either when "Ma position" is refused before the follower notices', () => {
+    const screen = screenAt({ ...atPosition, referenceId: 's3' }, { unfolded: true })
+    expect(on.notLocated(screen, true)).toEqual(on.positionRefused(screen))
+  })
+  it('stays when the device only could not find it, and the place search opens', () => {
+    const screen = screenAt(atPosition, { unfolded: true })
+    expect(on.notLocated(screen, false)).toEqual({ ...screen, sheet: 'place' })
+    expect(on.notLocated(screenAt(atPlace), true)).toEqual({ ...screenAt(atPlace), sheet: 'place' })
+  })
 })
 
 describe('Escape', () => {
