@@ -99,5 +99,5 @@ Where distances and Detour costs are measured from: the person's Position, or, a
 _Avoid_: Origin, anchor, home
 
 **Area price**:
-The lowest Posted price among the Stations of one neighbourhood, town or administrative region, shown on the map when it is zoomed out.
+The lowest Posted price among the Stations of one town (of one neighbourhood inside a big town, of a few towns close together from further out), shown on the map when it is zoomed out. With the whole province on screen, of one administrative region.
 _Avoid_: Average price, cluster

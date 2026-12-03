@@ -1,5 +1,5 @@
-// The names of towns and neighbourhoods the base map writes. An area's lowest price is shown on its name,
-// and "Chercher ici" is named after the nearest one.
+// The names of towns and neighbourhoods the base map writes. "Chercher ici" is named after the nearest one, and
+// inside a big town the price bubbles take the names of its neighbourhoods.
 import type * as maplibregl from 'maplibre-gl'
 import type { PlaceLabel } from '../../domain/areas'
 
@@ -23,8 +23,13 @@ export function placeLabelLayers(map: maplibregl.Map): LabelLayer[] {
     }))
 }
 
+/** Does this kind of place name a part of a town, and not a town? */
+export const namesPartOfTown = (kind: string) => kind === 'suburb' || kind === 'quarter' || kind === 'neighbourhood'
+
 /** A place name and where it is on screen, in px. */
 interface ScreenLabel extends PlaceLabel {
+  /** city, town, village, hamlet, suburb, quarter or neighbourhood */
+  kind: string
   x: number
   y: number
 }
@@ -39,7 +44,7 @@ export function labelsOnScreen(map: maplibregl.Map, layers: LabelLayer[]): Scree
     const [lon, lat] = feature.geometry.coordinates
     // the same name is drawn once per map tile it touches
     const key = `${name}:${lon.toFixed(2)}:${lat.toFixed(2)}`
-    if (!labels.has(key)) labels.set(key, { key, name, lon, lat, ...map.project([lon, lat]) })
+    if (!labels.has(key)) labels.set(key, { key, name, kind, lon, lat, ...map.project([lon, lat]) })
   }
   return [...labels.values()]
 }

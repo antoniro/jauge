@@ -129,6 +129,14 @@
 .price-sign.ref.mini:not(.on) span {
   min-width: 0;
 }
+/* from far out, a sign that does not stand out leaves the map altogether */
+.price-sign.gone {
+  pointer-events: none;
+}
+.price-sign.gone span {
+  opacity: 0;
+  transform: scale(0.4);
+}
 
 /* stations without a card: a quiet light tag that floats over their dot */
 .price-sign.quiet::before {

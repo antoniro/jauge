@@ -4,20 +4,22 @@
 // What the map shows depends on how far out it is zoomed (docs/design/behaviour.md, "The map"):
 //   near    a price on every station: solid signs for those that have a card, light tags for the others
 //           (from close up, or as soon as the screen holds few enough stations to read them all)
-//   area    solid signs, dots, and one bubble per town or neighbourhood with its lowest price
-//   region  one bubble per administrative region with its lowest price
+//   area    dots and one bubble per town with its lowest price (per neighbourhood in a big town, several towns
+//           together from further out), plus the solid signs: all of them up close, from further out only the
+//           best, the reference and the selected one
+//   region  the whole province: one bubble per administrative region with its lowest price
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import type { AreaPrice } from '../../domain/areas'
-import { placePrices, regionPrices } from '../../domain/areas'
+import type { AreaPrice, PlaceLabel } from '../../domain/areas'
+import { reachKmAt, regionPrices, townPrices } from '../../domain/areas'
 import type { Bounds, Place } from '../../domain/places'
 import { roadKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import type { Box } from './declutter'
 import { QUIET_LIFT, bubbleBox, claim, quietBox, signBox } from './declutter'
 import type { LabelLayer } from './labels'
-import { labelsOnScreen, nearestLabel, placeLabelLayers } from './labels'
+import { labelsOnScreen, nearestLabel, placeLabelLayers, namesPartOfTown } from './labels'
 import type { Tag } from './markers'
 import { areaBubble, priceSign, sync } from './markers'
 import { cssColour, recolour, styleUrl, withoutPatterns } from './style'
@@ -25,11 +27,18 @@ import { cssColour, recolour, styleUrl, withoutPatterns } from './style'
 maplibregl.setWorkerUrl(workerUrl)
 
 type Band = 'near' | 'area' | 'region'
-const REGIONS_BELOW_ZOOM = 9.3
+/** Further out than this the map shows the whole province: only there do administrative regions say anything. */
+const REGIONS_BELOW_ZOOM = 7
+/**
+ * From this zoom the map is about a town and what is around it. Further out it shows a good part of the province:
+ * the person's stations would pile up on one spot, so only the best, the reference and the selected one keep their
+ * sign, and every price is never shown, however few stations the screen holds.
+ */
+const LOCAL_FROM_ZOOM = 9.3
 const EVERY_PRICE_FROM_ZOOM = 12.2
 /**
- * Between those zooms, every station shows its price as soon as the screen holds few enough of them to read
- * (a phone screen, or the countryside), and goes back to area bubbles only once it holds clearly more, so the
+ * Between those two zooms, every station shows its price as soon as the screen holds few enough of them to read
+ * (a phone screen, or the countryside), and goes back to town bubbles only once it holds clearly more, so the
  * map doesn't flicker between the two at the edge.
  */
 const EVERY_PRICE_UP_TO = 55
@@ -37,8 +46,11 @@ const AREA_FROM = 70
 const bandAt = (zoom: number, inView: number, now: Band | null): Band => {
   if (zoom < REGIONS_BELOW_ZOOM) return 'region'
   if (zoom >= EVERY_PRICE_FROM_ZOOM) return 'near'
+  if (zoom < LOCAL_FROM_ZOOM) return 'area'
   return inView <= (now === 'near' ? AREA_FROM - 1 : EVERY_PRICE_UP_TO) ? 'near' : 'area'
 }
+/** Town bubbles are grouped again every half zoom level: in between, the groups stay as they are. */
+const stepOf = (zoom: number) => Math.floor(zoom * 2) / 2
 
 /** The St. Lawrence valley, where most stations are: what the map shows before the person says where to look. */
 const QUEBEC: Bounds = [-74.9, 45, -70.8, 47.2]
@@ -46,8 +58,8 @@ const QUEBEC_MIDDLE: Point = { lat: (QUEBEC[1] + QUEBEC[3]) / 2, lon: (QUEBEC[0]
 
 const MAX_QUIET_TAGS = 80
 const MAX_AREA_BUBBLES = 60
-/** A station farther than this from every place name on screen (px) belongs to none of them: it stays a dot. */
-const AREA_REACH = 170
+/** Town bubbles are kept ready this far past the edges of the screen (px), so that they slide in with the map. */
+const AREA_MARGIN = 90
 const SHORT_REGION: Record<string, string> = {
   'Gaspésie-Îles-de-la-Madeleine': 'Gaspésie',
   'Saguenay-Lac-Saint-Jean': 'Saguenay',
@@ -130,6 +142,10 @@ export class PriceMap {
   private waiting: (() => void)[] | null = []
   private labelLayers: LabelLayer[] = []
   private band: Band | null = null
+  /** the town bubbles of each zoom step (`stepOf`), worked out the first time the map is at that step */
+  private readonly areas = new Map<number, AreaPrice[]>()
+  /** the neighbourhood names the base map has written so far, by the zoom level of its tiles */
+  private readonly neighbourhoods = new Map<number, Map<string, PlaceLabel>>()
 
   private stations: Station[] = []
   private fuel: Fuel = 'R'
@@ -187,6 +203,7 @@ export class PriceMap {
         this.stations = stations
         this.fuel = fuel
         this.signed = signed
+        if (pricesChanged) this.areas.clear()
         this.drawDots()
         sync(this.signs, new Map(signs.map((s) => [s.id, { station: s, price: s.prices[fuel]! }])), (sign) =>
           this.pin(
@@ -353,6 +370,7 @@ export class PriceMap {
     })
     // place names are only known once the map has finished drawing them
     map.on('idle', () => {
+      this.learnNeighbourhoods()
       this.drawAreaPrices()
       this.reportAway()
     })
@@ -439,7 +457,7 @@ export class PriceMap {
   /** Has the person moved the map away from their starting point? Then name what they are looking at. */
   private reportAway() {
     const { start, map } = this
-    if (!start || !this.movedByHand || this.band === 'region') return this.onAway(null)
+    if (!start || !this.movedByHand || map.getZoom() < LOCAL_FROM_ZOOM) return this.onAway(null)
     const { clientWidth: width, clientHeight: height } = this.box
     const own = map.project(lngLat(start))
     const inView = own.x > 0 && own.x < width && own.y > 0 && own.y < height
@@ -522,23 +540,18 @@ export class PriceMap {
     this.declutter()
   }
 
-  /** Area: the lowest price around each place name the map is showing (neighbourhoods and towns up close, cities further out). */
+  /** Area: the lowest price of each town around what the map shows, cheapest first when there are too many. */
   private drawAreaPrices() {
     let wanted = new Map<string, AreaPrice>()
     if (this.band === 'area') {
-      const labels = labelsOnScreen(this.map, this.labelLayers)
       const { clientWidth, clientHeight } = this.box
-      const northWest = this.map.unproject([-AREA_REACH, -AREA_REACH])
-      const southEast = this.map.unproject([clientWidth + AREA_REACH, clientHeight + AREA_REACH])
-      const around = this.stations.filter(
-        (s) => s.lon >= northWest.lng && s.lon <= southEast.lng && s.lat <= northWest.lat && s.lat >= southEast.lat,
+      const northWest = this.map.unproject([-AREA_MARGIN, -AREA_MARGIN])
+      const southEast = this.map.unproject([clientWidth + AREA_MARGIN, clientHeight + AREA_MARGIN])
+      const around = this.areasAt(stepOf(this.map.getZoom())).filter(
+        (a) => a.lon >= northWest.lng && a.lon <= southEast.lng && a.lat <= northWest.lat && a.lat >= southEast.lat,
       )
-      wanted = placePrices(around, this.fuel, (station) =>
-        nearestLabel(labels, this.map.project(lngLat(station)), AREA_REACH),
-      )
-      if (wanted.size > MAX_AREA_BUBBLES) {
-        wanted = new Map([...wanted].sort(([, a], [, b]) => a.price - b.price).slice(0, MAX_AREA_BUBBLES))
-      }
+      if (around.length > MAX_AREA_BUBBLES) around.sort((a, b) => a.price - b.price).splice(MAX_AREA_BUBBLES)
+      wanted = new Map(around.map((area) => [area.key, area]))
     }
     const changed = sync(this.areaBubbles, wanted, (area) => {
       const zoomIn = () => this.flyTo(area.lowest, Math.max(13, this.map.getZoom() + 1.5), 1100)
@@ -547,9 +560,38 @@ export class PriceMap {
     if (changed) this.declutter()
   }
 
+  /** The town bubbles of a zoom step. */
+  private areasAt(step: number) {
+    let areas = this.areas.get(step)
+    if (!areas) {
+      const neighbourhoods = this.neighbourhoods.get(Math.floor(step))
+      areas = townPrices(this.stations, this.fuel, reachKmAt(step), neighbourhoods ? [...neighbourhoods.values()] : [])
+      this.areas.set(step, areas)
+    }
+    return areas
+  }
+
+  /**
+   * Remembers the neighbourhood names the base map is writing: inside a big town they name the bubbles better
+   * than the town does. The map drops and adds names as it moves; what was seen once is kept, so a bubble does
+   * not change its name on the way.
+   */
+  private learnNeighbourhoods() {
+    const level = Math.floor(this.map.getZoom())
+    let known = this.neighbourhoods.get(level)
+    if (!known) this.neighbourhoods.set(level, (known = new Map()))
+    const before = known.size
+    for (const { key, name, lat, lon, kind } of labelsOnScreen(this.map, this.labelLayers)) {
+      if (namesPartOfTown(kind)) known.set(key, { key, name, lat, lon })
+    }
+    // the bubbles of that zoom level are named again
+    if (known.size > before)
+      for (const step of this.areas.keys()) if (Math.floor(step) === level) this.areas.delete(step)
+  }
+
   /** Region: one bubble per administrative region. They are always there; the styles show them only from far away. */
   private drawRegionPrices() {
-    const wanted = new Map(regionPrices(this.stations, this.fuel).map((region) => [region.name, region]))
+    const wanted = new Map(regionPrices(this.stations, this.fuel).map((region) => [region.key, region]))
     sync(this.regionBubbles, wanted, (region) => {
       const name = SHORT_REGION[region.name] ?? region.name
       const zoomIn = () => this.flyTo(region.lowest, 13, 1400)
@@ -588,11 +630,17 @@ export class PriceMap {
 
     const { selectedId, bestId, referenceId } = this.marks
     const importance = (id: string) => (id === selectedId ? 0 : id === bestId ? 1 : id === referenceId ? 2 : 3)
+    // from far out the person's stations are all on one spot: only the ones that stand out keep their sign
+    const far = this.map.getZoom() < LOCAL_FROM_ZOOM
     const signs = this.signed.filter((id) => this.signs.has(id)).sort((a, b) => importance(a) - importance(b))
-    settle(
-      signs.map((id) => this.signs.get(id)!),
-      ({ key }, x, y) => signBox(x, y, key === selectedId, key === referenceId),
-    )
+    const shown: Tag[] = []
+    for (const id of signs) {
+      const tag = this.signs.get(id)!
+      const gone = far && importance(id) === 3
+      tag.el.classList.toggle('gone', gone)
+      if (!gone) shown.push(tag)
+    }
+    settle(shown, ({ key }, x, y) => signBox(x, y, key === selectedId, key === referenceId))
     settle(byPrice(this.quietTags), (_tag, x, y) => quietBox(x, y))
     // area bubbles give way to the signs, then the cheapest area keeps its bubble
     settle(byPrice(this.areaBubbles), bubble)

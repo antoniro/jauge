@@ -86,13 +86,16 @@ What the map shows depends on how far out it is zoomed:
 | Zoom | Stations with a card | Other stations |
 |---|---|---|
 | Close | Solid price signs | Light price tags over their dot |
-| Middle | Solid price signs | Dots, plus one bubble per town or neighbourhood with its lowest price |
-| Far | Hidden | One bubble per administrative region with its lowest price |
+| Middle | Solid price signs; from further out, only the best, the reference and the selected one | Dots, plus one bubble per town with its lowest price |
+| Far (the whole province) | Hidden | One bubble per administrative region with its lowest price |
 
-- "Close" also starts as soon as the screen holds few enough stations to read every price (about 55): on a phone, or in the countryside, that comes earlier than in a city on a large screen. It only goes back to bubbles once the screen holds clearly more (70), so panning at the edge doesn't flicker.
+- "Close" also starts as soon as the screen holds few enough stations to read every price (about 55): on a phone, or in the countryside, that comes earlier than in a city on a large screen. It only goes back to bubbles once the screen holds clearly more (70), so panning at the edge doesn't flicker. It never starts further out than a town and its surroundings (about 35 km across a phone): from there on the map shows town bubbles, however few stations the screen holds.
 - The light price tags are as readable as the signs: full-contrast text, same size, with a fine outline so they stand apart from the map in the dark.
-
-- The neighbourhood, town and region of a station must come from official boundaries. (The mockup approximates this; see the last section.)
+- A bubble only advertises a price found around it. Stations are grouped by the town their address ends with, not by administrative region: a region is far too big to say where a price is (Montérégie runs from Saint-Zotique to Saint-Jean, and in 10 regions out of 17 the cheapest station was more than 20 km from the region's bubble). Region bubbles are kept for the whole province only, where they are all there is room for.
+- The groups follow the zoom. From far out, towns close together share a bubble; up close, a town wider than a bubble reaches is cut into parts. At any zoom a bubble's stations are within about a bubble's width of each other on screen, and its cheapest station is never farther from the bubble than that: 20 km at the furthest, 10 km one zoom level closer, 5 km the next, about 1 km in town.
+- A bubble is named after the town of its cheapest station and sits in the middle of that town's stations: the name, the bubble and the price are at the same place. Inside a big town, a part takes the name of the neighbourhood the base map writes beside its cheapest station, and sits on that name. The base map's town names are not used: from far out it writes only a handful per screen, and not always the right ones (Ottawa, never Gatineau).
+- A town's name is not written all over it. Of its parts with no neighbourhood name, only the cheapest for a good way around (about 200 px) gets a bubble; the others stay dots.
+- From further out than a town and its surroundings, the person's stations would pile up on one spot: only the best, the reference and the selected one keep their sign there.
 - Tapping a bubble flies to the cheapest station in that area.
 - The person's own best stations keep their signs and win the space; a bubble that would cover them is hidden.
 - The map moves only when the person asks it to. Asking is: selecting a station (its sign, its dot, its card, its list row, "Meilleur plein", a row that leads to another card), tapping the card in front or unfolding it, choosing a place or "Ma position", "Chercher ici", tapping a bubble, the button back to their position. The map then shows both the starting point and the selected station, with a dotted line between them, clear of the cards and controls, even when that station was already in front (new prices had brought it there while the map stayed put, say).
@@ -198,7 +201,7 @@ The app started from the mockups and is replacing their stand-ins one by one. St
 
 | Today | Meant to be |
 |---|---|
-| A station belongs to the nearest place name shown on the map | Official neighbourhood, town and region boundaries |
+| A station's town is the last part of its address, and its neighbourhood the nearest one the base map names | Official neighbourhood and town boundaries |
 | Place search only knows towns that have a station | A real place search (addresses, towns, postal codes) |
 | The app is in French only, with no language setting | English, following the device, with a switch in settings |
 | "Y aller" opens Google Maps directly | Asks once which app |

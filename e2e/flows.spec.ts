@@ -949,17 +949,51 @@ test.describe('the map', () => {
       .toBeGreaterThan(card.x + card.width)
   })
 
-  test('from far away it shows one price per region', async ({ page }, info) => {
+  test('from further out it shows one price per town, and from far away one per region', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const map = page.locator('.station-map')
     await expect(map).toHaveAttribute('data-band', 'near')
     await page.mouse.move(900, 300)
-    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 400)
-    await expect(map).toHaveAttribute('data-band', 'region')
+    const zoomOutTo = async (band: string) => {
+      for (let i = 0; i < 30 && (await map.getAttribute('data-band')) !== band; i++) {
+        await page.mouse.wheel(0, 400)
+        await page.waitForTimeout(150)
+      }
+      await expect(map).toHaveAttribute('data-band', band)
+    }
+    await zoomOutTo('area')
+    // towns, named after the address of their cheapest station
+    const towns = page.locator('.area-bubble.town:not(.mini)')
+    await expect(towns.first()).toBeVisible()
+    await expect(
+      page.locator('.area-bubble.town small', { hasText: /^(Montréal|Longueuil|Brossard|Laval)$/ }).first(),
+    ).toBeAttached()
+    await expect(page.locator('.area-bubble.region').first()).toBeHidden()
+    await zoomOutTo('region')
     await expect(page.locator('.area-bubble.region:not(.mini)').first()).toBeVisible()
+    await expect(towns).toHaveCount(0)
     await expect(page.locator('.price-sign span').first()).toHaveCSS('opacity', '0') // station signs step back
+  })
+
+  test('from further out than a town, only the signs that stand out are left', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const plain = page.locator('.price-sign:not(.quiet):not(.best):not(.ref):not(.on)')
+    await expect(plain.first()).not.toHaveClass(/gone/)
+    await page.mouse.move(900, 300)
+    // the whole south shore and the island: the person's stations are all on one spot
+    for (let i = 0; i < 9; i++) {
+      await page.mouse.wheel(0, 400)
+      await page.waitForTimeout(150)
+    }
+    await expect(page.locator('.station-map')).toHaveAttribute('data-band', 'area')
+    await expect(plain.first()).toHaveClass(/gone/)
+    await expect(page.locator('.price-sign.gone')).toHaveCount(await plain.count())
+    await expect(page.locator('.price-sign.best')).not.toHaveClass(/gone/)
+    await expect(page.locator('.price-sign.ref')).not.toHaveClass(/gone/)
   })
 })
 
