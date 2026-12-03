@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import type { Bounds, Place } from '../../domain/places'
 import type { Fuel, Point, Station } from '../../domain/station'
+import type { MapRequest } from '../../state/useScreen'
 import { PriceMap } from './PriceMap'
 
 interface Props {
@@ -15,8 +16,8 @@ interface Props {
   selected: Station | null
   /** the person's own position: the "you are here" dot */
   position: Point | null
-  /** goes up each time the person asks the map to show something: only then does it move (useScreen) */
-  asked: number
+  /** what the person last asked of the map: it moves on a new request, and at no other time (useScreen) */
+  asked: MapRequest
   /** the starting point: the dotted line to the selected station starts here */
   start: Point | null
   /** what to show when no station is selected */
@@ -60,11 +61,11 @@ function ThemedMap(props: Props) {
   useEffect(() => map.current!.showPosition(position), [position])
   useEffect(() => {
     const cover = { top: coverTop, bottom: coverBottom, left: coverLeft }
-    // The map moves only when the person asks it to (`asked` went up). Whatever else changes what is in front
+    // The map moves only when the person asks it to (a new request). Whatever else changes what is in front
     // (they drove on, new prices, the litres, the fuel, a setting), the dot, the line and the signs follow, and the
     // map stays where they put it.
-    const camera = asked !== answered.current ? 'frame' : 'stay'
-    answered.current = asked
+    const camera = asked.count !== answered.current ? asked.how : 'stay'
+    answered.current = asked.count
     map.current!.lookAt({ start, selected, bounds, cover }, camera)
   }, [start, selected, bounds, coverTop, coverBottom, coverLeft, asked])
 

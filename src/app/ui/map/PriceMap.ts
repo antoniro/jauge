@@ -63,6 +63,8 @@ const OUR_MOVE_MS = 80
 
 /** When the person and a station cannot be framed together, the person is shown at least this close. */
 const TOWN_ZOOM = 11
+/** A place is never shown closer than this, however small it is. */
+const OVERVIEW_ZOOM = 13.2
 
 /** Air kept between what the map frames and what covers it, in px: a sign rises above its station and is wider than it. */
 const ROOM = { above: 20, below: 24, beside: 64 }
@@ -225,12 +227,15 @@ export class PriceMap {
 
   /**
    * What the map is about: the starting point, the selected station (a dotted line joins them) and what covers it.
-   * `camera` says whether the person asked to see it. 'frame': they did (a station selected, a place or "Ma
-   * position" chosen, the button back to their position), and the camera goes there, even when it showed the same
-   * thing before they moved the map. 'stay': something else changed what is in front (they drove on, new prices,
-   * the litres, the fuel, a setting), so the line and the signs follow and the camera stays where it is.
+   * `camera` says what the person asked of the map, if anything.
+   *   'frame'  they asked to see it (a station selected, a place or "Ma position" chosen, the button back to their
+   *            position): the camera goes there, even when it showed the same thing before they moved the map
+   *   'widen'  they let go of what the map was showing (a starting point released): the camera only steps back,
+   *            where it is, far enough for what comes instead
+   *   'stay'   something else changed what is in front (they drove on, new prices, the litres, the fuel, a
+   *            setting): the line and the signs follow, and the camera stays where it is
    */
-  lookAt(view: View, camera: 'frame' | 'stay') {
+  lookAt(view: View, camera: 'frame' | 'widen' | 'stay') {
     this.whenReady(() => {
       const { start, selected, cover } = view
       const coverChanged = JSON.stringify(cover) !== JSON.stringify(this.cover)
@@ -249,6 +254,7 @@ export class PriceMap {
             ? { type: 'Feature', geometry: { type: 'LineString', coordinates: arc(start, selected) }, properties: {} }
             : NO_FEATURES,
         )
+      if (camera === 'widen') return this.widen(view)
       // asked before the prices arrived: the answer is framed when they do
       const answering = this.owed && this.stations.length > 0
       // a card unfolded or a panel opened beside the list: what the camera was showing moves clear of it, unless
@@ -257,6 +263,22 @@ export class PriceMap {
       if (camera === 'frame' || answering) this.owed = !this.stations.length
       if (camera === 'frame' || answering || makingRoom) this.frame(view)
     })
+  }
+
+  /**
+   * Steps back without moving across: zooms out around the middle of what the person is looking at, as far out as
+   * the overview that takes the station's place would be shown. Already that far out, or with a station still in
+   * front (with a position, the released reference keeps its card), the camera does not move at all.
+   */
+  private widen({ start, selected, bounds }: View) {
+    if ((start && selected) || !bounds) return
+    const zoom = this.cameraFor(bounds, OVERVIEW_ZOOM)?.zoom
+    if (zoom == null || zoom >= this.map.getZoom()) return
+    this.movedByUsAt = performance.now()
+    // no centre and no padding given: the spot in the middle of what was in view stays there
+    this.map.easeTo({ zoom, duration: reducedMotion() ? 0 : 700, essential: true })
+    // the camera is where the person was looking, not on the overview: it is theirs
+    this.asPlaced = false
   }
 
   /** Puts the camera on the starting point and the selected station; without them, on the bounds, or on the person. */
@@ -270,11 +292,11 @@ export class PriceMap {
       } else {
         this.fit(new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected)), 14.2, 850, start)
       }
-    } else if (bounds) this.fit(bounds, 13.2, 900)
+    } else if (bounds) this.fit(bounds, OVERVIEW_ZOOM, 900)
     // a position with nothing ranked around it (the prices are not there yet, or no station sells the fuel)
-    else if (this.position) this.centreOn(this.position, 13.2, 850)
+    else if (this.position) this.centreOn(this.position, OVERVIEW_ZOOM, 850)
     // nowhere to look yet: the valley, in the part of the map left clear
-    else if (!this.placed) this.fit(QUEBEC, 13.2, 0)
+    else if (!this.placed) this.fit(QUEBEC, OVERVIEW_ZOOM, 0)
     this.asPlaced = true
     // with a position, the person is always part of what is framed
     this.setCentred(this.position != null)
@@ -361,14 +383,19 @@ export class PriceMap {
   private fit(bounds: maplibregl.LngLatBoundsLike, maxZoom: number, ms: number, fallback?: Point) {
     // MapLibre remembers its padding, and fitting bounds adds the new padding on top of it: once some is set,
     // it finds no room and gives up. So the camera is worked out with the new padding in place, the old one is
-    // put back, and camera and padding then glide together.
-    this.movedByUsAt = performance.now()
+    // put back (`cameraFor`), and camera and padding then glide together.
+    const camera = this.cameraFor(bounds, maxZoom)
+    if (camera) this.ease(camera, ms)
+    else if (fallback) this.centreOn(fallback, maxZoom, ms)
+  }
+
+  /** The camera that shows `bounds` in the part of the map left clear, if they fit there. */
+  private cameraFor(bounds: maplibregl.LngLatBoundsLike, maxZoom: number) {
     const before = this.map.getPadding()
     this.map.setPadding(this.padding)
     const camera = this.map.cameraForBounds(bounds, { maxZoom })
     this.map.setPadding(before)
-    if (camera) this.ease(camera, ms)
-    else if (fallback) this.centreOn(fallback, maxZoom, ms)
+    return camera
   }
 
   /** Centres on `at`, in whatever the covers leave clear, without the air kept around: it fits any window. */

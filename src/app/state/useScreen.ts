@@ -21,6 +21,18 @@ function remembered(): Remembered | null {
   return null
 }
 
+/**
+ * Something the person asked of the map; `count` tells one request from the next.
+ *   'frame'  show what is in front: the starting point and the selected station, or the place. A station selected,
+ *            the card in front tapped, a place or "Ma position" chosen, the button back to their position.
+ *   'widen'  what the map was showing was let go (a reference released): step back where the map is, without
+ *            moving across.
+ */
+export interface MapRequest {
+  count: number
+  how: 'frame' | 'widen'
+}
+
 /** Long enough to read a two-line message. */
 const NOTICE_MS = 6000
 
@@ -56,12 +68,12 @@ export function useScreen(stations: Station[], choices: Choices) {
   const front = screens.frontCard(shown, screen.selectedId)
   const frontId = shown.kind === 'ranking' ? (shown.cards[front]?.station.id ?? null) : null
   /**
-   * Goes up each time the person asks the map to show something: a station they select, a place or "Ma position"
-   * they choose, the card in front, the button back to their position. The map moves then, and at no other time:
-   * not when they drive on, not with new prices, not when the litres, the fuel or a setting change what is in front.
+   * What the person last asked of the map. The map moves on a new request, and at no other time: not when they
+   * drive on, not with new prices, not when the litres, the fuel or a setting change what is in front.
    */
-  const [mapAsked, setMapAsked] = useState(0)
-  const showOnMap = () => setMapAsked((n) => n + 1)
+  const [mapAsked, setMapAsked] = useState<MapRequest>({ count: 0, how: 'frame' })
+  const askMap = (how: MapRequest['how']) => setMapAsked(({ count }) => ({ count: count + 1, how }))
+  const showOnMap = () => askMap('frame')
 
   const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, frontId))
   const report = screens.reported(screen, stations, choices.fuel)
@@ -75,7 +87,7 @@ export function useScreen(stations: Station[], choices: Choices) {
       (position) => {
         if (mine !== asked.current) return
         setLocating(false)
-        setMapAsked((n) => n + 1)
+        askMap('frame')
         keep(KEY, { at: 'position' } satisfies Remembered)
         setScreen((s) => screens.locate(s, position, latest.current))
       },
@@ -187,7 +199,10 @@ export function useScreen(stations: Station[], choices: Choices) {
         if (screens.makeReference(screen, id, around).looking.at !== screen.looking.at) showOnMap()
         setScreen((s) => screens.makeReference(s, id, around))
       },
-      dropReference: () => setScreen(screens.dropReference),
+      dropReference: () => {
+        askMap('widen')
+        setScreen(screens.dropReference)
+      },
       /** Call with the new fuel as it is chosen. */
       changeFuel: (fuel: Fuel) => {
         const next = show(stations, screen.looking, { ...choices, fuel })

@@ -771,6 +771,89 @@ test.describe('the map', () => {
     expect(await leftOfDot()).toBe(moved)
   })
 
+  // where each solid sign points, remembered on the sign itself, then how far each has moved since
+  const solidSigns = (page: import('@playwright/test').Page) => page.locator('.price-sign:not(.quiet)')
+  const rememberSigns = (page: import('@playwright/test').Page) =>
+    solidSigns(page).evaluateAll((signs) => {
+      for (const sign of signs) {
+        const box = sign.getBoundingClientRect()
+        sign.dataset.was = `${box.left + box.width / 2},${box.bottom}`
+      }
+    })
+  const signMoves = (page: import('@playwright/test').Page) =>
+    solidSigns(page).evaluateAll((signs) =>
+      signs
+        .filter((sign) => sign.dataset.was)
+        .map((sign) => {
+          const box = sign.getBoundingClientRect()
+          const [x, y] = sign.dataset.was!.split(',').map(Number)
+          return { from: { x, y }, to: { x: box.left + box.width / 2, y: box.bottom } }
+        }),
+    )
+
+  test('releasing the starting point zooms out where the person is looking, without moving across', async ({
+    page,
+  }, info) => {
+    const { width } = page.viewportSize()!
+    await openAtBrossard(page)
+    await openList(page, info.project.name === 'wide')
+    await page
+      .getByRole('button', { name: /Partir de cette station/ })
+      .first()
+      .click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    // the map is on the starting point: its sign points at the middle of what the map shows
+    await page.waitForTimeout(600)
+    const start = (await page.locator('.price-sign.ref').boundingBox())!
+    const middle = { x: start.x + start.width / 2, y: start.y + start.height }
+    // closer in, twice, around a spot away from that middle
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.dblclick(width - 70, 240)
+      await page.waitForTimeout(600)
+    }
+    await rememberSigns(page)
+    await page.getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
+    await expect(cards(page)).toHaveCount(0)
+    await page.waitForTimeout(800)
+    const signs = (await signMoves(page)).sort((a, b) => a.from.x - b.from.x)
+    expect(signs.length).toBeGreaterThan(1)
+    // two signs give how much the map zoomed out, and the one spot that did not move
+    const [a, b] = [signs[0], signs[signs.length - 1]]
+    const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
+    const scale = apart(a.to, b.to) / apart(a.from, b.from)
+    expect(scale).toBeLessThan(0.7)
+    const still = {
+      x: (a.to.x - scale * a.from.x) / (1 - scale),
+      y: (a.to.y - scale * a.from.y) / (1 - scale),
+    }
+    expect(Math.abs(still.x - middle.x)).toBeLessThan(6)
+    expect(Math.abs(still.y - middle.y)).toBeLessThan(6)
+  })
+
+  test('releasing a reference picked around a position leaves the map where it is', async ({ page }, info) => {
+    const { width } = page.viewportSize()!
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await openList(page, info.project.name === 'wide')
+    await page
+      .getByRole('button', { name: /^\d+\. / })
+      .last()
+      .click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await page.mouse.move(width - 30, 200)
+    await page.mouse.down()
+    await page.mouse.move(width - 130, 230, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(600)
+    await rememberSigns(page)
+    await page.getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
+    await expect(frontCard(page)).not.toContainText('Ta référence')
+    await page.waitForTimeout(800)
+    const signs = await signMoves(page)
+    expect(signs.length).toBeGreaterThan(1)
+    for (const { from, to } of signs) expect(to).toEqual(from)
+  })
+
   test('"Ma position" chosen again shows the person again, even after they drove on', async ({ page }) => {
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
