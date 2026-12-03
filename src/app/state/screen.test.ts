@@ -137,6 +137,23 @@ describe('a station in the countryside, where the closest one is already more th
     expect(on.forgetIgnoredPick(picked, show(these, picked.looking, choices))).toBe(picked)
   })
 
+  it('released and unfolded, then past the limit once the radius is made smaller, is let go: its card folds, and no other station takes its place', () => {
+    const these = [...all, at('sixty', 60, 145)]
+    const five = { ...choices, radiusKm: 5 }
+    const released = on.unfold(on.dropReference(on.makeReference(screenAt(atPosition), 'sixty', around(these))), null)
+    expect(released).toMatchObject({ selectedId: 'sixty', unfolded: true })
+    // with the radius on Auto its card stays in front
+    expect(on.forgetHiddenSelection(released, show(these, released.looking, choices, 'sixty'))).toBe(released)
+    // with 5 km it is past the limit and has no card: the open card would otherwise silently become another's
+    const shown = show(these, released.looking, five, 'sixty')
+    expect(shown.kind === 'ranking' && shown.cards.some((r) => r.station.id === 'sixty')).toBe(false)
+    const letGo = on.forgetHiddenSelection(released, shown)
+    expect(letGo).toMatchObject({ selectedId: null, unfolded: false })
+    // putting the radius back brings the first card in front, folded, not the station let go
+    const back = show(these, letGo.looking, choices, letGo.selectedId)
+    expect(on.frontCard(back, letGo.selectedId)).toBe(0)
+  })
+
   it('picked, is forgotten as well once a fuel it does not sell is chosen', () => {
     const picked = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
     const diesel = all.map((s) => (s.id === 'saintRaymond' ? s : { ...s, prices: { ...s.prices, D: 160 } }))

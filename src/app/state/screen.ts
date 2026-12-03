@@ -83,6 +83,18 @@ export function forgetIgnoredPick(screen: Screen, shown: Shown): Screen {
 }
 
 /**
+ * A selected station whose card is no longer shown (a smaller radius put it past the limit, it lost its price, or
+ * nothing is ranked any more) is let go, and its card folds: the card that was open does not silently become
+ * another station's, and putting the setting back does not bring it back.
+ */
+export function forgetHiddenSelection(screen: Screen, shown: Shown): Screen {
+  const { selectedId } = screen
+  if (selectedId == null) return screen
+  if (shown.kind === 'ranking' && shown.cards.some((ranked) => ranked.station.id === selectedId)) return screen
+  return { ...screen, selectedId: null, unfolded: false }
+}
+
+/**
  * The device answered "Ma position". Asked again while already looking around the position, only the position
  * changes (the picked reference stays, unless it is now too far); otherwise the person starts looking around it.
  */

@@ -49,8 +49,9 @@ export function useScreen(stations: Station[], choices: Choices) {
     () => show(stations, screen.looking, choices, screen.selectedId),
     [stations, screen.looking, choices, screen.selectedId],
   )
-  // a picked reference the ranking ignores is forgotten at once (React redraws before anything is shown)
-  const settled = screens.forgetIgnoredPick(screen, shown)
+  // a picked reference the ranking ignores is forgotten at once, and so is a selected station that lost its card
+  // (React redraws before anything is shown)
+  const settled = screens.forgetHiddenSelection(screens.forgetIgnoredPick(screen, shown), shown)
   if (settled !== screen) setScreen(settled)
   const front = screens.frontCard(shown, screen.selectedId)
   const frontId = shown.kind === 'ranking' ? (shown.cards[front]?.station.id ?? null) : null
