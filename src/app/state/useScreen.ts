@@ -55,8 +55,13 @@ export function useScreen(stations: Station[], choices: Choices) {
   if (settled !== screen) setScreen(settled)
   const front = screens.frontCard(shown, screen.selectedId)
   const frontId = shown.kind === 'ranking' ? (shown.cards[front]?.station.id ?? null) : null
-  /** Goes up each time the person asks for their position, or to see it again: the map then shows where they are. */
-  const [recentred, setRecentred] = useState(0)
+  /**
+   * Goes up each time the person asks the map to show something: a station they select, a place or "Ma position"
+   * they choose, the card in front, the button back to their position. The map moves then, and at no other time:
+   * not when they drive on, not with new prices, not when the litres, the fuel or a setting change what is in front.
+   */
+  const [mapAsked, setMapAsked] = useState(0)
+  const showOnMap = () => setMapAsked((n) => n + 1)
 
   const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, frontId))
   const report = screens.reported(screen, stations, choices.fuel)
@@ -70,7 +75,7 @@ export function useScreen(stations: Station[], choices: Choices) {
       (position) => {
         if (mine !== asked.current) return
         setLocating(false)
-        setRecentred((n) => n + 1)
+        setMapAsked((n) => n + 1)
         keep(KEY, { at: 'position' } satisfies Remembered)
         setScreen((s) => screens.locate(s, position, latest.current))
       },
@@ -122,6 +127,7 @@ export function useScreen(stations: Station[], choices: Choices) {
     asked.current++
     setLocating(false)
     keep(KEY, { at: 'place', place } satisfies Remembered)
+    showOnMap()
     setScreen(screens.lookAt({ at: 'place', place, startId: null }))
   }
 
@@ -148,30 +154,49 @@ export function useScreen(stations: Station[], choices: Choices) {
     report,
     locating,
     notice,
-    recentred,
+    mapAsked,
     actions: {
       locate,
-      /** Back to my position on the map: nothing else changes, and the device is not asked again. */
-      recentre: () => setRecentred((n) => n + 1),
+      /**
+       * Shows on the map what is in front, again: the person and the selected station. The button back to my
+       * position, and a tap on the card in front. Nothing else changes, and the device is not asked again.
+       */
+      showOnMap,
       lookAtPlace,
       /** "Chercher ici" */
       searchHere: () => {
         if (screen.away) lookAtPlace(screen.away)
       },
       wander: (away: Place | null) => setScreen((s) => screens.wander(s, away)),
-      pick: (id: string) => setScreen((s) => screens.pick(s, shown, id, around)),
-      select: (id: string) => setScreen((s) => screens.select(s, id)),
-      backToBest: () => {
-        if (shown.kind === 'ranking') setScreen((s) => screens.select(s, shown.best.station.id))
+      pick: (id: string) => {
+        showOnMap()
+        setScreen((s) => screens.pick(s, shown, id, around))
       },
-      makeReference: (id: string) => setScreen((s) => screens.makeReference(s, id, around)),
+      select: (id: string) => {
+        showOnMap()
+        setScreen((s) => screens.select(s, id))
+      },
+      backToBest: () => {
+        if (shown.kind !== 'ranking') return
+        showOnMap()
+        setScreen((s) => screens.select(s, shown.best.station.id))
+      },
+      makeReference: (id: string) => {
+        // a station too far to drive for becomes the starting point in its town: the map goes there. Otherwise
+        // the station was already in front, and the map has nothing new to show
+        if (screens.makeReference(screen, id, around).looking.at !== screen.looking.at) showOnMap()
+        setScreen((s) => screens.makeReference(s, id, around))
+      },
       dropReference: () => setScreen(screens.dropReference),
       /** Call with the new fuel as it is chosen. */
       changeFuel: (fuel: Fuel) => {
         const next = show(stations, screen.looking, { ...choices, fuel })
         setScreen((s) => screens.changeFuel(s, next.kind === 'ranking' ? next.cards[0].station.id : null))
       },
-      unfold: () => setScreen((s) => screens.unfold(s, frontId)),
+      unfold: () => {
+        showOnMap()
+        setScreen((s) => screens.unfold(s, frontId))
+      },
       fold: () => setScreen(screens.fold),
       setListOpen: (listOpen: boolean) => setScreen((s) => ({ ...s, listOpen })),
       openSheet,

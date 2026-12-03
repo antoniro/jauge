@@ -57,7 +57,7 @@ export default function MainScreen({
   width,
   height,
 }: Props) {
-  const { screen, shown, front, report, locating, notice, recentred, actions } = useScreen(stations, settings)
+  const { screen, shown, front, report, locating, notice, mapAsked, actions } = useScreen(stations, settings)
   const { looking, sheet } = screen
   /** the map shows the person where it last put them (it says so itself) */
   const [centred, setCentred] = useState(false)
@@ -122,7 +122,7 @@ export default function MainScreen({
           referenceId={ranking?.reference.station.id}
           selected={selected?.station ?? null}
           position={looking.at === 'position' ? looking.position : null}
-          recentred={recentred}
+          asked={mapAsked}
           start={ranking?.start ?? null}
           bounds={!ranking && looking.at === 'place' ? looking.place.bounds : null}
           coverTop={cover.top}
@@ -139,7 +139,7 @@ export default function MainScreen({
         shown={looking.at === 'position' && (wide || !screen.listOpen)}
         centred={centred}
         lift={wide ? 0 : cover.bottom}
-        onRecentre={actions.recentre}
+        onRecentre={actions.showOnMap}
       />
       <SearchHere place={ranking && !screen.listOpen ? screen.away : null} onSearch={actions.searchHere} />
 

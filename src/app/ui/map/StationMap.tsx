@@ -15,8 +15,8 @@ interface Props {
   selected: Station | null
   /** the person's own position: the "you are here" dot */
   position: Point | null
-  /** goes up each time the person asks for their position, or to see it again: the map shows them again */
-  recentred: number
+  /** goes up each time the person asks the map to show something: only then does it move (useScreen) */
+  asked: number
   /** the starting point: the dotted line to the selected station starts here */
   start: Point | null
   /** what to show when no station is selected */
@@ -37,11 +37,12 @@ export default function StationMap(props: Props) {
 }
 
 function ThemedMap(props: Props) {
-  const { dark, stations, fuel, signs, bestId, referenceId, selected, position, recentred, start, bounds } = props
+  const { dark, stations, fuel, signs, bestId, referenceId, selected, position, asked, start, bounds } = props
   const { coverTop, coverBottom, coverLeft, onPick, onAway, onCentred } = props
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<PriceMap>(null)
-  const seen = useRef({ position, recentred, stations })
+  /** the last request the map answered; none yet, so that it frames what it is first given */
+  const answered = useRef<number | null>(null)
 
   useEffect(() => {
     const created = new PriceMap(box.current!, dark)
@@ -59,16 +60,13 @@ function ThemedMap(props: Props) {
   useEffect(() => map.current!.showPosition(position), [position])
   useEffect(() => {
     const cover = { top: coverTop, bottom: coverBottom, left: coverLeft }
-    // The map moves only when the person asks: selecting a station, choosing a place or "Ma position". When they
-    // drove on, or new prices arrived (another station may come in front), the dot, the line and the signs follow,
-    // but the map stays where they put it.
-    const before = seen.current
-    seen.current = { position, recentred, stations }
-    const drove = before.position != null && position != null && position !== before.position
-    const refreshed = before.stations.length > 0 && stations !== before.stations
-    const camera = recentred !== before.recentred ? 'again' : drove || refreshed ? 'stay' : 'frame'
+    // The map moves only when the person asks it to (`asked` went up). Whatever else changes what is in front
+    // (they drove on, new prices, the litres, the fuel, a setting), the dot, the line and the signs follow, and the
+    // map stays where they put it.
+    const camera = asked !== answered.current ? 'frame' : 'stay'
+    answered.current = asked
     map.current!.lookAt({ start, selected, bounds, cover }, camera)
-  }, [start, selected, bounds, coverTop, coverBottom, coverLeft, position, recentred, stations])
+  }, [start, selected, bounds, coverTop, coverBottom, coverLeft, asked])
 
   return <div ref={box} className="station-map" />
 }

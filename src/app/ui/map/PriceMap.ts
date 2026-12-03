@@ -85,6 +85,9 @@ interface View {
 }
 
 const lngLat = (p: Point): [number, number] => [p.lon, p.lat]
+/** What a view asks the camera to show, whatever the starting point: the station, or failing that the bounds. */
+const subjectOf = ({ selected, bounds }: Pick<View, 'selected' | 'bounds'>) =>
+  JSON.stringify(selected ? selected.id : bounds)
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const NO_FEATURES = { type: 'FeatureCollection' as const, features: [] }
 
@@ -147,7 +150,11 @@ export class PriceMap {
   private movedByUsAt = 0
   /** the camera has been put somewhere once: from then on it glides instead of jumping */
   private placed = false
-  private lastView = ''
+  /** what the camera was last put on (`subjectOf`), and whether it is still there: the person has not moved it since */
+  private framed = ''
+  private asPlaced = false
+  /** the person asked to see something before the prices arrived */
+  private owed = false
 
   constructor(box: HTMLElement, dark: boolean) {
     this.box = box
@@ -217,19 +224,16 @@ export class PriceMap {
   }
 
   /**
-   * Moves the camera. With a selected station: shows it and the starting point, with a dotted line between them.
-   * Without: shows the bounds asked for, or failing that the St. Lawrence valley. `camera`: 'stay' when the
-   * person's position moved on or new prices arrived (only the line is redrawn); 'again' when they asked for their
-   * position, which frames it even if nothing else changed.
+   * What the map is about: the starting point, the selected station (a dotted line joins them) and what covers it.
+   * `camera` says whether the person asked to see it. 'frame': they did (a station selected, a place or "Ma
+   * position" chosen, the button back to their position), and the camera goes there, even when it showed the same
+   * thing before they moved the map. 'stay': something else changed what is in front (they drove on, new prices,
+   * the litres, the fuel, a setting), so the line and the signs follow and the camera stays where it is.
    */
-  lookAt({ start, selected, bounds, cover }: View, camera: 'frame' | 'stay' | 'again' = 'frame') {
-    const keepCamera = camera === 'stay'
+  lookAt(view: View, camera: 'frame' | 'stay') {
     this.whenReady(() => {
-      // asked again for the same view (the prices were refreshed, say): the person may have moved the map since,
-      // and only asking for their position again brings it back
-      const view = JSON.stringify([start && lngLat(start), selected && lngLat(selected), bounds, cover])
-      if (view === this.lastView && camera !== 'again') return
-      this.lastView = view
+      const { start, selected, cover } = view
+      const coverChanged = JSON.stringify(cover) !== JSON.stringify(this.cover)
       this.start = start
       this.cover = cover
       this.padding = {
@@ -238,30 +242,42 @@ export class PriceMap {
         left: cover.left + ROOM.beside,
         right: ROOM.beside,
       }
-      const route = this.map.getSource<maplibregl.GeoJSONSource>('route')!
-      if (!start || !selected) {
-        route.setData(NO_FEATURES)
-        if (!keepCamera) {
-          this.fit(bounds ?? QUEBEC, 13.2, 900)
-          this.setCentred(false)
-        }
-        return
-      }
-      route.setData({
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates: arc(start, selected) },
-        properties: {},
-      })
-      if (keepCamera) return
+      this.map
+        .getSource<maplibregl.GeoJSONSource>('route')!
+        .setData(
+          start && selected
+            ? { type: 'Feature', geometry: { type: 'LineString', coordinates: arc(start, selected) }, properties: {} }
+            : NO_FEATURES,
+        )
+      // asked before the prices arrived: the answer is framed when they do
+      const answering = this.owed && this.stations.length > 0
+      // a card unfolded or a panel opened beside the list: what the camera was showing moves clear of it, unless
+      // the person has moved the map since, or it is no longer what is in front
+      const makingRoom = coverChanged && this.asPlaced && subjectOf(view) === this.framed
+      if (camera === 'frame' || answering) this.owed = !this.stations.length
+      if (camera === 'frame' || answering || makingRoom) this.frame(view)
+    })
+  }
+
+  /** Puts the camera on the starting point and the selected station; without them, on the bounds, or on the person. */
+  private frame(view: View) {
+    const { start, selected, bounds } = view
+    this.framed = subjectOf(view)
+    if (start && selected) {
       if (roadKm(start, selected) < SAME_SPOT_KM) {
         // stay around it, close enough to read every price
         this.ease({ center: lngLat(selected), zoom: Math.max(this.map.getZoom(), 12.6) }, 800)
       } else {
         this.fit(new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected)), 14.2, 850, start)
       }
-      // with a position, the starting point is the person
-      this.setCentred(this.position != null)
-    })
+    } else if (bounds) this.fit(bounds, 13.2, 900)
+    // a position with nothing ranked around it (the prices are not there yet, or no station sells the fuel)
+    else if (this.position) this.centreOn(this.position, 13.2, 850)
+    // nowhere to look yet: the valley, in the part of the map left clear
+    else if (!this.placed) this.fit(QUEBEC, 13.2, 0)
+    this.asPlaced = true
+    // with a position, the person is always part of what is framed
+    this.setCentred(this.position != null)
   }
 
   private whenReady(run: () => void) {
@@ -305,7 +321,7 @@ export class PriceMap {
     map.on('movestart', (e) => {
       this.movedByHand = performance.now() - this.movedByUsAt > OUR_MOVE_MS
       // a move the person made themselves (a window that changes size also "moves" the map, and is not one)
-      if ('originalEvent' in e && e.originalEvent) this.setCentred(false)
+      if ('originalEvent' in e && e.originalEvent) this.letGo()
     })
     map.on('move', () => this.declutter())
     map.on('zoom', () => this.updateBand())
@@ -368,8 +384,15 @@ export class PriceMap {
   }
 
   private flyTo(to: Point, zoom: number, ms: number) {
-    this.setCentred(false)
+    this.letGo()
     this.map.flyTo({ center: lngLat(to), zoom, duration: reducedMotion() ? 0 : ms, essential: true })
+  }
+
+  /** The person took the map somewhere themselves: it is theirs until they ask for something again. */
+  private letGo() {
+    this.asPlaced = false
+    this.owed = false
+    this.setCentred(false)
   }
 
   private setCentred(centred: boolean) {

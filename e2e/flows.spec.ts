@@ -661,6 +661,116 @@ test.describe('the map', () => {
     expect(await dot.boundingBox()).toEqual(before)
   })
 
+  test('stays where the person moved it when the litres, the fuel or a setting change what is in front', async ({
+    page,
+  }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const best = await frontCard(page).getByRole('heading').innerText()
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    const { width } = page.viewportSize()!
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(width - 30, 200)
+      await page.mouse.down()
+      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
+      await page.mouse.up()
+    }
+    await expect(here).toBeVisible()
+    const dot = page.locator('.position-dot')
+    const before = await dot.boundingBox()
+    const still = async () => {
+      await page.waitForTimeout(800)
+      await expect(here).toBeVisible()
+      expect(await dot.boundingBox()).toEqual(before)
+    }
+    // half the fill: the price gap counts for less, and a closer station becomes the best fill-up
+    for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '5 litres de moins' }).click()
+    await expect(page.getByLabel('25 litres')).toBeVisible()
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(frontCard(page).getByRole('heading')).not.toHaveText(best)
+    await still()
+    // another fuel: its own best fill-up comes in front
+    const closer = await frontCard(page).locator('.card-price .odometer').getAttribute('aria-label')
+    await page.getByRole('radio', { name: 'Diesel' }).click()
+    await expect(frontCard(page).locator('.card-price .odometer')).not.toHaveAttribute('aria-label', closer!)
+    await still()
+    // a smaller radius: fewer stations are compared
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: '5 km', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByText(/à moins de 5 km/).first()).toBeVisible()
+    await still()
+  })
+
+  test('shows a station again when its sign or its card is tapped, even if it was already in front', async ({
+    page,
+  }) => {
+    await openWithPosition(page, { timers: true })
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const best = await frontCard(page).getByRole('heading').innerText()
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    const awayFromStart = async () => {
+      const { width } = page.viewportSize()!
+      for (let i = 0; i < 4; i++) {
+        await page.mouse.move(width - 30, 200)
+        await page.mouse.down()
+        await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
+        await page.mouse.up()
+      }
+      await expect(here).toBeVisible()
+    }
+    await awayFromStart()
+    // five minutes later, the best fill-up's regular is 10 cents dearer: another station comes in front, the map stays
+    const later = JSON.parse(stationsAsOf('2026-11-26T21:25:00Z'))
+    for (const s of later.stations) if (/Moise-Vincent/.test(s.a)) s.p.R += 10
+    await page.route(`${DATA}stations.json`, (r) => r.fulfill({ json: later }))
+    const asked = page.waitForRequest(`${DATA}stations.json`)
+    await page.clock.fastForward('05:01')
+    await asked
+    await expect(frontCard(page).getByRole('heading')).not.toHaveText(best)
+    await page.clock.runFor(800)
+    await expect(here).toBeVisible()
+    // its sign on the map: the map shows it, and the person
+    const front = await frontCard(page).innerText()
+    await page.locator('.price-sign.best').dispatchEvent('click')
+    await expect(here).toHaveCount(0)
+    await expect(page.locator('.position-dot')).toBeInViewport()
+    await expect(page.locator('.price-sign.best')).toBeInViewport()
+    expect(await frontCard(page).innerText()).toBe(front)
+    // its card, already in front: the same
+    await awayFromStart()
+    await frontCard(page).locator('.card-figures').click()
+    await expect(here).toHaveCount(0)
+    await expect(page.locator('.position-dot')).toBeInViewport()
+    expect(await frontCard(page).innerText()).toBe(front)
+  })
+
+  test('makes room for a panel that opens beside the list, unless the person moved the map', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'on a phone a sheet covers the map instead')
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const dot = page.locator('.position-dot')
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    const leftOfDot = async () => (await dot.boundingBox())!.x
+    const framed = await leftOfDot()
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    const panel = (await settings.boundingBox())!
+    await expect.poll(leftOfDot).toBeGreaterThan(panel.x + panel.width)
+    await page.keyboard.press('Escape')
+    await expect.poll(leftOfDot).toBe(framed)
+    // moved by hand, the map is left alone
+    await page.mouse.move(1300, 300)
+    await page.mouse.down()
+    await page.mouse.move(1240, 320, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+    const moved = await leftOfDot()
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await expect(settings).toBeVisible()
+    await page.waitForTimeout(800)
+    expect(await leftOfDot()).toBe(moved)
+  })
+
   test('"Ma position" chosen again shows the person again, even after they drove on', async ({ page }) => {
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')

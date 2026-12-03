@@ -190,7 +190,10 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
       animate={{ scale: front ? 1 : 0.94 }}
       transition={spring}
       onClick={() => {
-        if (!front && !justDragged()) actions.select(station.id)
+        if (justDragged()) return
+        // a tap on the card in front, outside its controls, shows its station on the map again
+        if (!front) actions.select(station.id)
+        else if (!unfolded) actions.showOnMap()
       }}
     >
       {label && (
