@@ -375,6 +375,31 @@ test.describe('with a position', () => {
     expect(Math.max(...km)).toBeLessThanOrEqual(Number(reach))
   })
 
+  test('distances and savings follow the person as they drive, and the reference they picked stays', async ({
+    page,
+  }, info) => {
+    await openWithPosition(page)
+    const wide = info.project.name === 'wide'
+    await openList(page, wide)
+    await page
+      .getByRole('button', { name: /^\d+\. / })
+      .last()
+      .click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    const reference = await frontCard(page).getByRole('heading').innerText()
+    const go = frontCard(page).locator('.go-button small')
+    const before = await go.innerText()
+    // a few metres of wobble change nothing
+    await page.context().setGeolocation({ latitude: 45.4578, longitude: -73.4645 })
+    await page.waitForTimeout(500)
+    await expect(go).toHaveText(before)
+    // three kilometres north
+    await page.context().setGeolocation({ latitude: 45.4844, longitude: -73.4645 })
+    await expect(go).not.toHaveText(before)
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await expect(frontCard(page).getByRole('heading')).toHaveText(reference)
+  })
+
   test('the price report sheet names the station and its price', async ({ page }) => {
     await openWithPosition(page)
     const name = await frontCard(page).getByRole('heading').innerText()

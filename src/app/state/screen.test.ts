@@ -137,3 +137,30 @@ describe('"Chercher ici"', () => {
     expect(on.wander(screenAt(atPosition), null).away).toBeNull()
   })
 })
+
+describe('the person moving', () => {
+  const north = (km: number) => ({ lat: HERE.lat + km / 111.195, lon: HERE.lon })
+
+  it('moves the starting point once they have gone far enough', () => {
+    const moved = on.move(screenAt(atPosition), north(2))
+    expect(moved.looking).toEqual({ ...atPosition, position: north(2) })
+  })
+
+  it('ignores the small wobble of a position under 150 m', () => {
+    const screen = screenAt(atPosition)
+    expect(on.move(screen, north(0.1))).toBe(screen)
+  })
+
+  it('never drops the reference they picked, nor the card in front or what is open', () => {
+    const screen = screenAt({ ...atPosition, referenceId: 's5' }, { selectedId: 's3', unfolded: true, listOpen: true })
+    const moved = on.move(screen, north(2))
+    expect(moved).toEqual({ ...screen, looking: { at: 'position', position: north(2), referenceId: 's5' } })
+    const shown = shownOn(moved)
+    expect(shown.kind === 'ranking' && shown.reference.station.id).toBe('s5')
+  })
+
+  it('changes nothing in a place chosen by hand', () => {
+    const screen = screenAt({ ...atPlace, startId: 's2' })
+    expect(on.move(screen, north(2))).toBe(screen)
+  })
+})

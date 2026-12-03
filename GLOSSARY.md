@@ -83,7 +83,7 @@ _Avoid_: Recommendation, suggestion
 ## Where the person is looking
 
 **Position**:
-Where the person actually is, as given by their device. Only a Position puts a "you are here" dot on the map.
+Where the person actually is, as given by their device, kept up to date while the app is in view. Only a Position puts a "you are here" dot on the map.
 _Avoid_: Location, GPS, current place
 
 **Place**:

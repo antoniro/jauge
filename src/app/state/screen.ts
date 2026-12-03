@@ -3,6 +3,8 @@
 // the browser, so the rules can be tested on their own. Rules: docs/design/behaviour.md.
 import type { Looking, Shown } from '../domain/looking'
 import type { Place } from '../domain/places'
+import { straightKm } from '../domain/ranking'
+import type { Point } from '../domain/station'
 
 /** 'report' is the price report of the station whose card is in front. */
 export type Sheet = 'place' | 'settings' | 'report'
@@ -34,6 +36,23 @@ export const firstScreen = (looking: Looking, welcome: boolean): Screen => ({
 
 /** Start looking somewhere else: everything about the previous spot is forgotten, and whatever was open closes. */
 export const lookAt = (looking: Looking): Screen => firstScreen(looking, false)
+
+/**
+ * Under this, a new position from the device is ignored. Positions given without GPS wobble by tens of metres
+ * while standing still; 150 m of driving changes a detour by about 4 cents and a distance by 0,1 or 0,2 km, so
+ * below it the list would only jitter.
+ */
+export const MOVED_ENOUGH_KM = 0.15
+
+/**
+ * The device reports where the person is now. Once they have moved enough, distances and savings start from
+ * there; the reference they picked, the card in front and whatever is open stay as they were.
+ */
+export function move(screen: Screen, position: Point): Screen {
+  const { looking } = screen
+  if (looking.at !== 'position' || straightKm(looking.position, position) < MOVED_ENOUGH_KM) return screen
+  return { ...screen, looking: { ...looking, position } }
+}
 
 /** The map says where "Chercher ici" would look (null when the starting point is back in view). */
 export function wander(screen: Screen, away: Place | null): Screen {

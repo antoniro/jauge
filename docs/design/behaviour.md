@@ -56,7 +56,7 @@ The reference is always marked: an outlined "Référence" sign on the map, an ou
 
 Jauge never pretends to know where the person is.
 
-**With a position** ("Ma position", from the device): the map shows a dot where the person is. Distances and detours start there.
+**With a position** ("Ma position", from the device): the map shows a dot where the person is. Distances and detours start there. While the app is in view, the position follows the person as they drive: once they have moved 150 m or more, distances, savings and the ranking start from where they are now. Smaller moves are ignored, since a position given without GPS wobbles by tens of metres while standing still and the list would only jitter (150 m of driving changes a detour by about 4 cents). A picked reference, the card in front and whatever is open stay as they were; choosing "Ma position" again does the same. While the app is hidden the device is not asked.
 
 **With a place chosen by hand** (from the search, or "Chercher ici"): there is no dot and no ranking at first. The person sees an **overview**:
 

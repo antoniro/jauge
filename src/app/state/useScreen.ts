@@ -1,7 +1,7 @@
 // The main screen's state, wired to the browser: the device's position, what is remembered between visits, the Escape key.
 // The rules themselves are in screen.ts and in domain/looking.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { devicePosition } from '../data/position'
+import { devicePosition, followDevicePosition } from '../data/position'
 import type { Choices } from '../domain/looking'
 import { show } from '../domain/looking'
 import type { Place } from '../domain/places'
@@ -51,7 +51,12 @@ export function useScreen(stations: Station[], choices: Choices) {
         if (mine !== asked.current) return
         setLocating(false)
         keep(KEY, { at: 'position' } satisfies Remembered)
-        setScreen(screens.lookAt({ at: 'position', position, referenceId: null }))
+        // asked again while already looking around the position: only the position changes, the picked reference stays
+        setScreen((s) =>
+          s.looking.at === 'position'
+            ? { ...s, looking: { ...s.looking, position }, sheet: null }
+            : screens.lookAt({ at: 'position', position, referenceId: null }),
+        )
       },
       (why: string) => {
         if (mine !== asked.current) return
@@ -68,6 +73,24 @@ export function useScreen(stations: Station[], choices: Choices) {
   useEffect(() => {
     if (returning?.at === 'position') askDevice()
   }, [returning, askDevice])
+
+  // While the app is in view and looking around the position, the position follows the person as they drive.
+  // Hidden, the device is not asked: it costs battery, and the screen catches up when it comes back.
+  const aroundPosition = screen.looking.at === 'position'
+  useEffect(() => {
+    if (!aroundPosition) return
+    let stop: (() => void) | null = null
+    const follow = () => {
+      stop?.()
+      stop = document.hidden ? null : followDevicePosition((position) => setScreen((s) => screens.move(s, position)))
+    }
+    follow()
+    document.addEventListener('visibilitychange', follow)
+    return () => {
+      document.removeEventListener('visibilitychange', follow)
+      stop?.()
+    }
+  }, [aroundPosition])
 
   const lookAtPlace = (place: Place) => {
     asked.current++
