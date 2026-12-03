@@ -134,6 +134,73 @@ describe('the search radius', () => {
   })
 })
 
+describe('the stations compared with a picked or distant reference', () => {
+  /** a station about `km` road km north of HERE */
+  const at = (id: string, km: number, price: number) => station(id, km / 144.55, price)
+  const town = [0.5, 1, 1.5, 2, 2.5].map((km, i) => at(`t${i}`, km, 150))
+
+  it('take in every station no farther than a reference picked beyond the radius', () => {
+    // like Costco Sainte-Foy (13,5 km) hidden behind a picked Costco Lévis (23,2 km)
+    const lévis = at('lévis', 23.2, 139.9)
+    const sainteFoy = at('sainteFoy', 13.5, 139.9)
+    const ranking = ranked({ stations: [...town, sainteFoy, lévis], referenceId: 'lévis' })
+    expect(ranking.list.map((r) => r.station.id)).toContain('sainteFoy')
+    expect(betterOption(ranking)?.station.id).toBe('sainteFoy')
+    expect(ranking.radiusKm).toBe(34) // 23,2 km, and the 10 km around it
+  })
+
+  it('and the stations around that reference, a little past it', () => {
+    const picked = at('picked', 8, 150)
+    const past = at('past', 11, 140)
+    const ids = ranked({ stations: [...town, picked, past], referenceId: 'picked', radiusKm: 5 }).list.map(
+      (r) => r.station.id,
+    )
+    expect(ids).toContain('past')
+  })
+
+  it('with a radius set to 5 km and a reference at 7,6 km, the stations in between are compared', () => {
+    const between = at('between', 6.5, 145)
+    const ranking = ranked({ stations: [...town, between, at('picked', 7.6, 150)], referenceId: 'picked', radiusKm: 5 })
+    expect(ranking.list.map((r) => r.station.id)).toContain('between')
+    expect(ranking.radiusKm).toBe(13) // 7,6 km, and 5 around it
+  })
+
+  it('in the countryside, reach past a closest station beyond the radius', () => {
+    const closest = at('closest', 30, 150)
+    const cheaper = at('cheaper', 35, 140)
+    const ranking = ranked({ stations: [closest, cheaper] })
+    expect(ranking.reference.station.id).toBe('closest')
+    expect(ranking.list.map((r) => r.station.id)).toEqual(['cheaper', 'closest'])
+    expect(ranking.radiusKm).toBe(50) // 30 km and 25 around it, at most 50
+  })
+
+  it('never reach past 50 km, however far the reference', () => {
+    const across = at('across', 300, 150)
+    const at60 = at('at60', 60, 140)
+    const ranking = ranked({ stations: [...town, at60, across], referenceId: 'across' })
+    expect(ranking.radiusKm).toBe(50)
+    expect(ranking.list.map((r) => r.station.id)).not.toContain('at60')
+    expect(ranking.list.map((r) => r.station.id)).toContain('across') // the reference itself is always there
+  })
+
+  it('stay as they were for the closest station, and from a starting point', () => {
+    expect(ranked({ stations: [...town, at('far', 17, 140)] }).radiusKm).toBe(10)
+    const start = town[2]
+    expect(ranked({ stations: [...town, at('far', 17, 140)], from: start, referenceId: start.id }).radiusKm).toBe(10)
+  })
+
+  it('list every station selling the fuel within the distance they report', () => {
+    const scattered = Array.from({ length: 40 }, (_, i) => at(`s${i}`, (i * 37) % 61, 140 + (i % 7)))
+    for (const referenceId of [null, 's3', 's11', 's20']) {
+      const ranking = ranked({ stations: scattered, referenceId })
+      const within = scattered.filter((s) => roadKm(HERE, s) <= ranking.radiusKm).map((s) => s.id)
+      expect(ranking.list.map((r) => r.station.id).sort()).toEqual(
+        [...new Set([...within, ranking.reference.station.id])].sort(),
+      )
+    }
+  })
+})
+
 describe('better option', () => {
   const reference = station('ref', 0.001, 150)
   it('is the best fill-up when it beats the reference by 50 cents or more', () => {

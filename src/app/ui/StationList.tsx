@@ -26,7 +26,11 @@ interface Props {
 /** "23 stations à moins de 10 km", or in an overview "23 stations autour de Brossard". */
 export function StationCount({ shown }: { shown: Shown }) {
   if (shown.kind === 'nothing') return null
-  const count = shown.kind === 'overview' ? shown.stations.length : shown.list.length
+  // a reference farther than the compared area is listed, but is not "à moins de" it
+  const count =
+    shown.kind === 'overview'
+      ? shown.stations.length
+      : shown.list.filter((ranked) => ranked.km <= shown.radiusKm).length
   return (
     <>
       <b>

@@ -4,6 +4,8 @@ Real savings need something to be compared with. We compare with the station the
 
 Because the reference is where the person would have driven anyway, distance counts both ways: a station farther than the reference pays for the extra driving, and a station closer than a picked reference is credited with the driving it saves. Without that credit, picking a cheap station 24 km away made a station 9 km away, one cent dearer, look like a loss.
 
+For the same reason the stations compared are not only those within the search radius of the person: every station no farther than the reference, and those around it, can be the better fill-up. With a picked reference, or one beyond the radius, the compared area reaches past the reference by the search radius, capped at 50 km, the widest radius the settings offer. Without this, picking Costco Lévis (23,2 km) from Sainte-Foy hid Costco Sainte-Foy (13,5 km, same price) and the card said "Rien de mieux autour".
+
 An earlier version kept the closest station as the only reference and showed a picked station as a separate "your selection" card with a third row suggesting a better option. It mixed two comparisons in one card (savings against the closest, and a suggestion against the pick) and made cards change height. One reference at a time removed both problems.
 
 ## Considered options

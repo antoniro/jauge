@@ -22,7 +22,11 @@ export interface Ranking {
   /** highest real savings first */
   list: Ranked[]
   reference: Ranked
-  /** the search radius that was used */
+  /**
+   * How far from the starting point stations were compared, in whole km: the search radius, stretched for a picked
+   * reference or one out of reach. Every station selling the fuel this close is in the list (and so is the reference,
+   * even beyond it).
+   */
   radiusKm: number
 }
 
@@ -43,6 +47,12 @@ export interface RankInput {
 const RADIUS_KM = 10
 const WIDER_RADIUS_KM = 25
 const ENOUGH_STATIONS = 5
+/**
+ * The widest the compared area ever gets: the widest search radius the settings offer. Around Montreal that is
+ * about 700 stations, as many as the person can already ask for; a reference tapped across the province does not
+ * bring thousands more, and past 50 km the driving (12 $ there and back at 8 L/100 km) outweighs any price gap.
+ */
+const MAX_RADIUS_KM = 50
 /** The better option must beat the reference by this much, in cents. */
 const WORTH_MENTIONING_CENTS = 50
 /** Under 50 m a distance is written "0,0 km", so it counts as no distance at all. */
@@ -79,14 +89,20 @@ export function rank(input: RankInput): Ranking | null {
     .sort((a, b) => a.km - b.km)
   if (!selling.length) return null
 
-  const ref = (input.referenceId && selling.find((x) => x.station.id === input.referenceId)) || selling[0]
+  const picked = input.referenceId ? selling.find((x) => x.station.id === input.referenceId) : undefined
+  const ref = picked ?? selling[0]
   let radiusKm = input.radiusKm ?? RADIUS_KM
-  let inside = selling.filter((x) => x.km <= radiusKm)
-  if (inside.length < ENOUGH_STATIONS && input.radiusKm == null) {
+  if (input.radiusKm == null && selling.filter((x) => x.km <= radiusKm).length < ENOUGH_STATIONS) {
     radiusKm = WIDER_RADIUS_KM
-    inside = selling.filter((x) => x.km <= radiusKm)
   }
-  // a picked reference stays in the list even outside the radius
+  // The person would drive to the reference anyway: every station on this side of it, and the ones around it,
+  // can be the better fill-up. So for a picked reference, or one beyond the radius (in the countryside), the area
+  // reaches past the reference by the search radius. Whole km, so "à moins de 37 km" is true both ways.
+  if (picked || ref.km > radiusKm) {
+    radiusKm = Math.min(Math.max(radiusKm, Math.ceil(ref.km + radiusKm)), MAX_RADIUS_KM)
+  }
+  const inside = selling.filter((x) => x.km <= radiusKm)
+  // a reference stays in the list even beyond that
   if (!inside.includes(ref)) inside.push(ref)
 
   const compare = (x: (typeof selling)[number]): Ranked => {

@@ -341,6 +341,40 @@ test.describe('with a position', () => {
     }
   })
 
+  test('a reference past the radius brings in the stations on the way to it, and the count stays true', async ({
+    page,
+  }, info) => {
+    await openWithPosition(page)
+    const wide = info.project.name === 'wide'
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: '5 km', exact: true }).click()
+    await page.keyboard.press('Escape')
+    const count = page.locator('.list-count p, .side-panel-count').first()
+    await expect(count).toHaveText(/à moins de 5 km$/)
+    // the last of the list becomes the reference: the 5 km around it are compared too
+    await openList(page, wide)
+    await page
+      .getByRole('button', { name: /^\d+\. / })
+      .last()
+      .click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await expect(count).not.toHaveText(/à moins de 5 km$/)
+    const [, n, reach] = /^(\d+) stations à moins de (\d+) km$/.exec(
+      (await count.textContent())!.replace(/\s+/g, ' ').trim(),
+    )!
+    expect(Number(reach)).toBeGreaterThan(5)
+    // what the line says is what is listed: that many rows, none farther
+    await openList(page, wide)
+    const rows = page.locator('.station-list .list-row')
+    await expect(rows).toHaveCount(Number(n))
+    const km = (await rows.locator('.list-row-main small').allInnerTexts())
+      .map((text) => /≈ ([\d,]+) km/.exec(text)?.[1])
+      .filter(Boolean)
+      .map((n) => Number(n!.replace(',', '.')))
+    expect(Math.max(...km)).toBeGreaterThan(5)
+    expect(Math.max(...km)).toBeLessThanOrEqual(Number(reach))
+  })
+
   test('the price report sheet names the station and its price', async ({ page }) => {
     await openWithPosition(page)
     const name = await frontCard(page).getByRole('heading').innerText()
