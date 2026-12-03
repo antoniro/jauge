@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtKm, fmtMoney, fmtPrice, isNothing, signedMoney } from './format'
+import { fmtKm, fmtMoney, fmtPrice, signedCents } from './format'
 
 describe('how numbers are written', () => {
   it('prices like station signs, with one decimal and a comma', () => {
@@ -17,13 +17,11 @@ describe('how numbers are written', () => {
 
 describe('savings with their sign', () => {
   it('gains get a plus, losses a real minus sign', () => {
-    expect(signedMoney(1.53)).toBe('+1,53')
-    expect(signedMoney(-0.4)).toBe('−0,40')
+    expect(signedCents(153)).toBe('+1,53')
+    expect(signedCents(-40)).toBe('−0,40')
   })
-  it('an amount that rounds to zero has no sign, and counts as nothing', () => {
-    expect(signedMoney(-0.004)).toBe('0,00')
-    expect(signedMoney(0.004)).toBe('0,00')
-    expect(isNothing(-0.004)).toBe(true)
-    expect(isNothing(-0.006)).toBe(false)
+  it('zero has no sign', () => {
+    expect(signedCents(0)).toBe('0,00')
+    expect(signedCents(-0)).toBe('0,00')
   })
 })

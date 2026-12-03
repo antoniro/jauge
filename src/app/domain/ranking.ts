@@ -7,13 +7,14 @@ export interface Ranked {
   price: number
   /** distance from the starting point */
   km: number
-  /** how much more driving than to the reference station, there and back; negative when this station is closer */
+  /** how much more driving than to the reference station, there and back; negative when this station is closer. 0 under 50 m */
   extraKm: number
-  priceSaving: number
-  /** what that driving costs; negative when this station is closer: the driving it saves */
-  detourCost: number
-  /** the price saving minus the detour cost; can be zero or negative */
-  realSavings: number
+  /** what its price saves on the fill, in whole cents (rounded) */
+  priceCents: number
+  /** what that driving costs, in whole cents (rounded); negative when this station is closer: the driving it saves */
+  detourCents: number
+  /** the real savings in cents: exactly the price saving minus the detour cost, as shown. Can be zero or negative */
+  realCents: number
   isReference: boolean
 }
 
@@ -42,8 +43,10 @@ export interface RankInput {
 const RADIUS_KM = 10
 const WIDER_RADIUS_KM = 25
 const ENOUGH_STATIONS = 5
-/** The better option must beat the reference by this much, in dollars. */
-const WORTH_MENTIONING = 0.5
+/** The better option must beat the reference by this much, in cents. */
+const WORTH_MENTIONING_CENTS = 50
+/** Under 50 m a distance is written "0,0 km", so it counts as no distance at all. */
+const NO_DISTANCE_KM = 0.05
 
 /** There is no routing service: distances are the straight line times 1.3, always shown with "≈". */
 const ROAD_FACTOR = 1.3
@@ -58,6 +61,14 @@ export function straightKm(a: Point, b: Point) {
 }
 
 export const roadKm = (a: Point, b: Point) => straightKm(a, b) * ROAD_FACTOR
+
+/**
+ * Whole cents, half a cent rounded away from zero, so a gain and a loss of the same size are written the same.
+ * Amounts are rounded once, here: everything shown, compared and sorted uses these cents, so what the screen
+ * says always adds up (the price line plus the detour line is the amount). The tiny margin absorbs floating-point
+ * noise: 4,5 cents computed as 4,4999999 still rounds to 5.
+ */
+export const toCents = (cents: number) => Math.sign(cents) * Math.floor(Math.abs(cents) + 0.5 + 1e-6) || 0
 
 /** Null when no station sells the fuel. */
 export function rank(input: RankInput): Ranking | null {
@@ -80,19 +91,22 @@ export function rank(input: RankInput): Ranking | null {
 
   const compare = (x: (typeof selling)[number]): Ranked => {
     // the reference is where the person would have gone anyway, so a closer station saves the driving in between
-    const extraKm = (x.km - ref.km) * 2
-    const detourCost = ((extraKm * consumption) / 100) * (ref.price / 100)
-    const priceSaving = ((ref.price - x.price) / 100) * fillLitres
-    return { ...x, extraKm, detourCost, priceSaving, realSavings: priceSaving - detourCost, isReference: x === ref }
+    const rawExtraKm = (x.km - ref.km) * 2
+    const extraKm = Math.abs(rawExtraKm) < NO_DISTANCE_KM ? 0 : rawExtraKm
+    // litres burned (or not burned), at the reference's price per litre
+    const detourCents = toCents(((extraKm * consumption) / 100) * ref.price)
+    const priceCents = toCents((ref.price - x.price) * fillLitres)
+    return { ...x, extraKm, priceCents, detourCents, realCents: priceCents - detourCents, isReference: x === ref }
   }
   const reference = compare(ref)
   const list = inside.map((x) => (x === ref ? reference : compare(x)))
-  list.sort((a, b) => b.realSavings - a.realSavings || a.km - b.km)
+  // on equal cents the reference comes first: a station that saves nothing is not a better fill-up than it
+  list.sort((a, b) => b.realCents - a.realCents || +b.isReference - +a.isReference || a.km - b.km)
   return { list, reference, radiusKm }
 }
 
 /** What the reference's card points to: the best fill-up, when going there instead saves at least 50 cents. */
 export function betterOption(ranking: Ranking): Ranked | null {
   const best = ranking.list[0]
-  return best && !best.isReference && best.realSavings >= WORTH_MENTIONING ? best : null
+  return best && !best.isReference && best.realCents >= WORTH_MENTIONING_CENTS ? best : null
 }

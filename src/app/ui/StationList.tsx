@@ -1,7 +1,7 @@
 // The stations as list rows: ranked by real savings, or in the overview of a place simply by posted price.
 // Shared by the phone's list sheet and the wide side panel.
 import { motion, useReducedMotion } from 'motion/react'
-import { fmtKm, fmtPrice, isNothing, signedMoney } from '../domain/format'
+import { fmtKm, fmtPrice, signedCents } from '../domain/format'
 import type { Shown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import type { Fuel, Station } from '../domain/station'
@@ -65,9 +65,9 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
   const rankedRow = (ranked: Ranked, i: number, best: number, closestByDefault: boolean) => {
     const { station, isReference } = ranked
     const live = i < LIVE_ROWS
-    const saves = !isReference && ranked.realSavings > 0 && !isNothing(ranked.realSavings)
-    const loses = !isReference && ranked.realSavings < 0 && !isNothing(ranked.realSavings)
-    const amount = `${isReference ? '0,00' : signedMoney(-ranked.realSavings)} $`
+    const saves = !isReference && ranked.realCents > 0
+    const loses = !isReference && ranked.realCents < 0
+    const amount = `${signedCents(-ranked.realCents)} $`
     return (
       <motion.li key={station.id} layout={live ? 'position' : false} transition={spring}>
         <button
@@ -97,7 +97,7 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
             <small>¢/L</small>
           </span>
           <span className="list-row-bar">
-            <i style={{ transform: `scaleX(${clamp(ranked.realSavings / best, 0, 1)})` }} />
+            <i style={{ transform: `scaleX(${clamp(ranked.realCents / best, 0, 1)})` }} />
           </span>
           {isReference ? (
             <span className="list-row-ref">Référence</span>
@@ -114,8 +114,9 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
   let rows: React.ReactNode = null
   if (shown.kind === 'overview') rows = shown.stations.map(overviewRow)
   if (shown.kind === 'ranking') {
-    // the bars are drawn against the best savings; a cent at least, so nothing divides by zero
-    const best = Math.max(0.01, shown.best.realSavings)
+    // the bars are drawn against the best savings, in the cents shown: a station that saves 0,00 $ has no bar.
+    // A cent at least, so nothing divides by zero
+    const best = Math.max(1, shown.best.realCents)
     rows = shown.list.map((ranked, i) => rankedRow(ranked, i, best, !shown.referencePicked))
   }
   return <ol className="station-list">{rows}</ol>

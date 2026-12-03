@@ -312,6 +312,35 @@ test.describe('with a position', () => {
     await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', '−15,83 $')
   })
 
+  test('on every card the two lines of the details add up to its amount, to the cent', async ({ page }, info) => {
+    await openWithPosition(page)
+    const wide = info.project.name === 'wide'
+    // 45 L: a tenth of a cent a litre is half a cent, where rounding each part on its own went wrong
+    await page.getByRole('button', { name: '5 litres de moins' }).click()
+    await expect(page.getByLabel('45 litres')).toBeVisible()
+    const cents = (text: string) =>
+      Math.round(
+        Number(
+          text
+            .replace(/[^\d,−+]/g, '')
+            .replace('−', '-')
+            .replace(',', '.'),
+        ) * 100,
+      )
+    for (const rank of [2, 3, 4, 5, 6]) {
+      await openList(page, wide)
+      await page.getByRole('button', { name: new RegExp(`^${rank}\\. `) }).click()
+      const card = frontCard(page)
+      if ((await card.getAttribute('data-ref')) != null) continue
+      await card.getByRole('button', { name: /Voir les détails/ }).click()
+      const lines = card.getByLabel('D’où vient ce montant').locator('p em')
+      const [price, detour] = await lines.allInnerTexts()
+      const amount = await card.locator('.card-savings .odometer').getAttribute('aria-label')
+      expect(cents(price) + cents(detour), `${price} + ${detour} = ${amount}`).toBe(cents(amount!))
+      await page.keyboard.press('Escape')
+    }
+  })
+
   test('the price report sheet names the station and its price', async ({ page }) => {
     await openWithPosition(page)
     const name = await frontCard(page).getByRole('heading').innerText()

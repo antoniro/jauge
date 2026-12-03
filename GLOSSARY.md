@@ -65,7 +65,7 @@ What the extra driving to reach a Station costs, compared with going to the Refe
 _Avoid_: Travel cost, driving cost
 
 **Real savings**:
-The money saved on the Fill volume at a Station's Posted price, compared with the Reference station, minus the Detour cost. It can be zero or negative.
+The money saved on the Fill volume at a Station's Posted price, compared with the Reference station, minus the Detour cost. Both parts are rounded to whole cents first, so the amount is exactly what the two shown parts add up to. It can be zero or negative.
 _Avoid_: Savings, discount, net saving
 
 **Best fill-up**:

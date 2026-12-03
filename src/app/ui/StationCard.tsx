@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode, RefObject } from 'react'
 import { directionsUrl } from '../domain/directions'
-import { fmtKm, fmtPrice, isNothing, signedMoney } from '../domain/format'
+import { fmtKm, fmtPrice, signedCents } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import { betterOption } from '../domain/ranking'
@@ -71,9 +71,9 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
   // saves nothing against itself: whether there is better elsewhere.
   let headline: ReactNode
   if (!isReference) {
-    const saves = ranked.realSavings > 0 && !isNothing(ranked.realSavings)
-    const loses = ranked.realSavings < 0 && !isNothing(ranked.realSavings)
-    const amount = signedMoney(-ranked.realSavings)
+    const saves = ranked.realCents > 0
+    const loses = ranked.realCents < 0
+    const amount = signedCents(-ranked.realCents)
     headline = (
       <div
         className="card-savings"
@@ -125,7 +125,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     )
   } else if (elsewhere) {
     // what it saves is this card's real answer: set like the amount of any other card, and rolling like it
-    const amount = signedMoney(-elsewhere.realSavings)
+    const amount = signedCents(-elsewhere.realCents)
     comparison = goTo(
       elsewhere,
       `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} $ sur ton plein. La voir`,
@@ -155,7 +155,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     )
   } else if (next) {
     // the proof that nothing is better: the next station, and what it would cost
-    const amount = `${signedMoney(-next.realSavings)} $`
+    const amount = `${signedCents(-next.realCents)} $`
     comparison = goTo(
       next,
       `La station suivante : ${stationName(next.station)}, ${amount}. La voir`,

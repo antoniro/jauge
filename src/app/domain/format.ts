@@ -11,13 +11,9 @@ export const fmtPrice = (cents: number) => one.format(cents)
 export const fmtMoney = (dollars: number) => two.format(dollars)
 export const fmtKm = (km: number) => (km < 10 ? one : none).format(km)
 
-/** Money with its sign, for savings: +1,53 or −0,40. A rounded zero has no sign. */
-export function signedMoney(dollars: number) {
-  const rounded = Math.round(dollars * 100) / 100
-  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${fmtMoney(Math.abs(rounded))}`
+/** Whole cents as money with its sign, for savings: +1,53 or −0,40. Zero has no sign. */
+export function signedCents(cents: number) {
+  return `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${fmtMoney(Math.abs(cents) / 100)}`
 }
-
-/** Under half a cent an amount is written 0,00: neither a gain nor a loss. */
-export const isNothing = (dollars: number) => Math.abs(dollars) < 0.005
 
 export const FUEL_LABEL: Record<Fuel, string> = { R: 'Régulier', S: 'Super', D: 'Diesel' }
