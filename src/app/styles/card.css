@@ -1,20 +1,21 @@
 /* The station card: folded (who, savings, price, comparison, "Y aller"), unfolded (why, other fuels, chart, actions), and the phone's rail of cards with its page dots. */
 
-/* ---------- card rail (phone): one card in front, the next one peeking in ---------- */
+/* ---------- card rail (phone): one card in front in the middle, its neighbours peeking in on each side ---------- */
 .card-rail {
   position: absolute;
   z-index: 6;
   left: 0;
   right: 0;
   padding-top: 16px;
-  padding-left: 20px;
 }
-/* the cards are anchored by their bottom edge, so one unfolds upward */
+/* the cards are anchored by their bottom edge, so one unfolds upward; the first one starts in the middle of the
+   screen. They touch: a card that is not in front is drawn smaller (StationCard), which leaves 10 px beside the
+   one in front */
 .card-rail-track {
   display: flex;
   align-items: flex-end;
-  gap: var(--card-gap);
   width: max-content;
+  margin-left: calc((100% - var(--card-width)) / 2);
   cursor: grab;
   touch-action: pan-y;
   will-change: transform;
@@ -23,7 +24,7 @@
   display: flex;
   justify-content: center;
   gap: 5px;
-  margin: 10px 20px 0 0;
+  margin-top: 10px;
   pointer-events: none;
   transition: opacity 0.2s;
 }

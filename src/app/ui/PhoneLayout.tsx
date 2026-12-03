@@ -2,13 +2,14 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { CardRail } from './CardRail'
 import type { LayoutProps } from './layout'
-import { CARD_HEIGHT, PHONE } from './layout'
+import { CARD_HEIGHT, PHONE, phoneCardWidth } from './layout'
 import { ListSheet } from './ListSheet'
 import { SourceLine } from './SourceLine'
 import { StationCount } from './StationList'
 import { TopControls } from './TopControls'
 
 export function PhoneLayout({
+  width,
   height,
   controls,
   shown,
@@ -55,6 +56,7 @@ export function PhoneLayout({
           listOpen={screen.listOpen}
           listY={listY}
           closedY={closedY}
+          cardWidth={phoneCardWidth(width)}
           bottom={railBottom}
           moreMax={height - railBottom - CARD_HEIGHT - PHONE.headroom}
         />

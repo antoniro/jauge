@@ -8,6 +8,7 @@ import type { Actions } from '../state/useScreen'
 import type { Controls } from './TopControls'
 
 export interface LayoutProps {
+  width: number
   height: number
   controls: Controls
   shown: Shown
@@ -35,8 +36,14 @@ export const PHONE = {
   listPeek: 80,
   /** between the list's head and the cards */
   railGap: 12,
+  /** the width a card's content is set for: on a narrow phone the card keeps it as long as the screen allows */
   cardWidth: 326,
-  cardGap: 10,
+  /** beside the card in front, on each side, where its neighbour peeks in; a roomier phone gets a wider card */
+  cardSide: 32,
+  /** the least there is beside the card in front, on a narrow phone */
+  cardSideMin: 16,
+  /** on a small tablet the card stops growing here, and more of its neighbours shows */
+  cardMaxWidth: 400,
   /** left clear above an unfolded card */
   headroom: 30,
 }
@@ -57,13 +64,22 @@ export const WIDE = {
   headroom: 36,
 }
 
+/**
+ * How wide a card of the phone's row is. The card in front sits in the middle of the screen, with the same room on
+ * each side for the edge of its neighbour. From 358 to 390 px of screen the card is 326 px and the room varies
+ * (16 to 32 px); a wider screen keeps 32 px and widens the card (366 px on a 430 px phone); a narrower one keeps
+ * 16 px and narrows it (288 px on a 320 px phone).
+ */
+export function phoneCardWidth(screenWidth: number) {
+  const roomy = Math.max(PHONE.cardWidth, screenWidth - 2 * PHONE.cardSide)
+  return Math.min(roomy, PHONE.cardMaxWidth, screenWidth - 2 * PHONE.cardSideMin)
+}
+
 const px = (value: number) => `${value}px`
 
 export const cssVariables = {
   '--top-controls': px(PHONE.topControls),
   '--list-peek': px(PHONE.listPeek),
-  '--card-width': px(PHONE.cardWidth),
-  '--card-gap': px(PHONE.cardGap),
   '--panel-width': px(WIDE.panelWidth),
   '--panel-gap': px(WIDE.gap),
   '--docked-card-width': px(WIDE.cardWidth),

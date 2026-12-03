@@ -103,6 +103,7 @@ What the map shows depends on how far out it is zoomed:
 The cards are the twelve best-ranked stations, best first, plus the reference if it is not among them, and, last, a reference just released that would otherwise have no card.
 
 - Swiping the row, tapping a neighbour, tapping a sign on the map and tapping a list row all select a station. The map follows.
+- On a phone the selected card sits in the middle of the screen, folded or unfolded. The edge of the card before it and of the card after it show on each side, so both can be tapped; the first card has nothing on its left, the last nothing on its right. The row slides to the middle with the same spring whichever way it goes.
 - Tapping the name row of the selected card unfolds it in place. Tapping it again, pressing Escape, or (on a phone) tapping outside folds it.
 - Going to another station while a card is unfolded keeps the new card unfolded.
 - Escape closes one thing at a time: an open sheet first, then the unfolded card, then the open list.

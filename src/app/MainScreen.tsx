@@ -42,10 +42,20 @@ interface Props {
   dark: boolean
   /** the list sits beside the map instead of under it */
   wide: boolean
+  width: number
   height: number
 }
 
-export default function MainScreen({ stations, outOfDateSince, settings, onSettings, dark, wide, height }: Props) {
+export default function MainScreen({
+  stations,
+  outOfDateSince,
+  settings,
+  onSettings,
+  dark,
+  wide,
+  width,
+  height,
+}: Props) {
   const { screen, shown, front, report, locating, notice, recentred, actions } = useScreen(stations, settings)
   const { looking, sheet } = screen
   const { fuel } = settings
@@ -71,6 +81,7 @@ export default function MainScreen({ stations, outOfDateSince, settings, onSetti
     onSettings: () => actions.openSheet('settings'),
   }
   const layout: LayoutProps = {
+    width,
     height,
     controls,
     shown,

@@ -238,7 +238,7 @@ The working scale is 12, 14, 16, 20, 28 px. Sizes between two steps exist only f
 **Phone.** The map fills the screen. Three layers sit on it:
 
 1. Top: the place chip and the settings button on the left; the fuel switch with the litres control under it on the right. 14 px from the edges.
-2. Bottom: a row of station cards, 326 px wide with 10 px between them, the next one peeking in from the right. Page dots under the row.
+2. Bottom: a row of station cards. The card in front sits in the middle of the screen, and the edges of the card before it and of the card after it peek in on each side by the same amount (the first card has nothing on its left, the last nothing on its right). Unfolded, it stays in the middle. A card is 326 px wide on screens from 358 to 390 px, which leaves 16 to 32 px on each side. A wider screen keeps the 32 px and widens the card (366 px on a 430 px phone, 400 px at most); a narrower one keeps 16 px and narrows it (288 px on a 320 px phone). The cards touch in the row: the ones that are not in front are drawn a little smaller, which leaves about 10 px beside the card in front. Page dots under the row, in the middle.
 3. Under the cards: an 80 px strip with the station count, the source line and the "Liste" button. Dragging it up, or pressing the button, opens the full list over the map, leaving the top controls visible.
 
 The map keeps the selected station and the starting point clear of these layers.

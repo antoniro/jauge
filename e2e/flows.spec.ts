@@ -179,6 +179,46 @@ test.describe('with a position', () => {
     await expect(card.getByRole('button', { name: /Voir les détails/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  for (const width of [320, 360, 430]) {
+    test(`on a phone ${width} px wide the card in front sits in the middle, its neighbours peeking in`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name === 'wide', 'the wide layout docks a single card')
+      await page.setViewportSize({ width, height: 844 })
+      await openWithPosition(page)
+      const edges = (card: import('@playwright/test').Locator) =>
+        card.evaluate((el) => {
+          const { left, right } = el.getBoundingClientRect()
+          return { left, right }
+        })
+      /** how far the card in front is from the middle of the screen */
+      const offCentre = async () => {
+        const { left, right } = await edges(frontCard(page))
+        return Math.abs(left - (width - right))
+      }
+      // the first card: nothing on its left, the second one peeking in on its right
+      await expect.poll(offCentre).toBeLessThan(0.1)
+      expect((await edges(frontCard(page))).left).toBeGreaterThanOrEqual(16)
+      expect((await edges(cards(page).nth(1))).left).toBeLessThan(width - 4)
+      // a card in the middle of the row: one neighbour peeking in on each side, by the same amount
+      await cards(page).nth(1).dispatchEvent('click')
+      await expect(cards(page).nth(1)).toHaveAttribute('data-on')
+      await expect.poll(offCentre).toBeLessThan(0.1)
+      const front = await edges(frontCard(page))
+      const before = (await edges(cards(page).nth(0))).right
+      const after = (await edges(cards(page).nth(2))).left
+      expect(before).toBeGreaterThan(4)
+      expect(before).toBeLessThan(front.left)
+      expect(before).toBeCloseTo(width - after, 1)
+      // unfolded, it stays in the middle
+      await frontCard(page)
+        .getByRole('button', { name: /Voir les détails/ })
+        .click()
+      await expect(frontCard(page).getByRole('button', { name: 'Ma référence' })).toBeVisible()
+      expect(await edges(frontCard(page))).toEqual(front)
+    })
+  }
+
   test('a price that has not changed lately still gets its line on the chart', async ({ page }) => {
     await openWithPosition(page)
     // prices that last changed five weeks ago: no change is recorded in the months the chart asks for

@@ -50,6 +50,7 @@ export default function App() {
           onSettings={changeSettings}
           dark={dark}
           wide={size.width >= WIDE_FROM}
+          width={size.width}
           height={size.height}
         />
       </div>
