@@ -63,6 +63,8 @@ const cheapestFirst = (a: { price: number; key: string }, b: { price: number; ke
   a.price - b.price || (a.key < b.key ? -1 : 1)
 /** Town bubbles are kept ready this far past the edges of the screen (px), so that they slide in with the map. */
 const AREA_MARGIN = 90
+/** And light tags this far: a tag stands above its station, so it would otherwise appear already inside the screen. */
+const QUIET_MARGIN = 40
 const SHORT_REGION: Record<string, string> = {
   'Gaspésie-Îles-de-la-Madeleine': 'Gaspésie',
   'Saguenay-Lac-Saint-Jean': 'Saguenay',
@@ -595,12 +597,12 @@ export class PriceMap {
     })
   }
 
-  /** Near: a light price tag on the stations in view that have no solid sign, the cheapest first. */
+  /** Near: a light price tag on the stations in view (and just past its edges) that have no solid sign, the cheapest first. */
   private drawQuietPrices() {
     const { fuel } = this
     const wanted = new Map<string, { station: Station; price: number }>()
     if (this.band === 'near') {
-      const inView = this.inView()
+      const inView = this.inView(QUIET_MARGIN)
       const signed = new Set(this.signed)
       this.stations
         .filter((s) => s.prices[fuel] != null && !signed.has(s.id) && inView(s))
