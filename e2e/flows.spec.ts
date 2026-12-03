@@ -1202,6 +1202,46 @@ test.describe('the map', () => {
     })
   }
 
+  test("no bubble sits under the button for the map's credits", async ({ page }) => {
+    await openFromFurtherOut(page, { credits: true })
+    await expect(page.locator('.maplibregl-ctrl-attrib')).toBeVisible()
+    const shown = page.locator('.area-bubble.town:not(.mini)')
+    await expect(shown.first()).toBeVisible()
+    const middles = (selector: string) =>
+      page.locator(selector).evaluateAll((all) =>
+        all.map((el) => {
+          const { left, top, width, height } = el.getBoundingClientRect()
+          return { text: el.textContent, x: left + width / 2, y: top + height / 2, width, height }
+        }),
+      )
+    const [credits] = await middles('.maplibregl-ctrl-attrib')
+    // the map is dragged until the nearest bubble is right where the button is
+    const bubbles = await middles('.area-bubble.town:not(.mini)')
+    const far = (bubble: { x: number; y: number }) => Math.hypot(bubble.x - credits.x, bubble.y - credits.y)
+    const nearest = bubbles.reduce((a, b) => (far(b) < far(a) ? b : a))
+    const { width } = page.viewportSize()!
+    const from = { x: width - 30, y: 300 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    for (let i = 1; i <= 10; i++) {
+      await page.mouse.move(from.x + ((credits.x - nearest.x) * i) / 10, from.y + ((credits.y - nearest.y) * i) / 10, {
+        steps: 2,
+      })
+      await page.waitForTimeout(40)
+    }
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    // that bubble has stepped back, and whatever is shown is clear of the button
+    const moved = page.locator('.area-bubble.town', { hasText: nearest.text! })
+    await expect(moved.first()).toHaveClass(/mini/)
+    for (const bubble of await middles('.area-bubble.town:not(.mini)')) {
+      const apart =
+        Math.abs(bubble.x - credits.x) >= (bubble.width + credits.width) / 2 ||
+        Math.abs(bubble.y - credits.y) >= (bubble.height + credits.height) / 2
+      expect(apart).toBe(true)
+    }
+  })
+
   test('from further out than a town, only the signs that stand out are left', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
     await openWithPosition(page)

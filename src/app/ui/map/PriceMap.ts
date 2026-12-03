@@ -84,6 +84,9 @@ const OVERVIEW_ZOOM = 13.2
 /** While the map moves, what it shows (which bubbles, which tags) is worked out again this often, in ms. */
 const REDRAW_MS = 100
 
+/** Air kept between the button for the map's credits and the nearest bubble or tag, in px. */
+const CREDITS_AIR = 4
+
 /** A tap on a bubble steps in at least this many zoom levels: its group breaks apart into smaller ones. */
 const STEP_IN = 1.25
 /** It does not step in closer than this by itself: here every station shows its price. */
@@ -173,6 +176,8 @@ export class PriceMap {
   /** what each town or region bubble stands for right now: a tap on it frames that */
   private shownAreas = new Map<string, AreaPrice>()
   private shownRegions = new Map<string, AreaPrice>()
+  /** where the button for the map's credits is, on the map: bubbles and tags keep clear of it */
+  private credits: Box | null = null
   private drawnAt = 0
   private readonly regionBubbles = new Map<string, Tag>()
   private position: Point | null = null
@@ -268,6 +273,8 @@ export class PriceMap {
     this.whenReady(() => {
       const { start, selected, cover } = view
       const coverChanged = JSON.stringify(cover) !== JSON.stringify(this.cover)
+      // the controls above the map changed size: the button for the credits sits under them
+      if (coverChanged) this.measureCredits()
       this.start = start
       this.cover = cover
       this.padding = {
@@ -341,7 +348,16 @@ export class PriceMap {
     recolour(map, dark)
     this.labelLayers = placeLabelLayers(map)
     // the credits start folded
-    this.box.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+    const credits = this.box.querySelector('.maplibregl-ctrl-attrib')
+    credits?.classList.remove('maplibregl-compact-show')
+    const findCredits = () => {
+      this.measureCredits()
+      this.declutter()
+    }
+    // they take more room once opened, and move with the window
+    credits?.addEventListener('click', () => requestAnimationFrame(findCredits))
+    map.on('resize', findCredits)
+    this.measureCredits()
 
     map.addSource('route', { type: 'geojson', data: NO_FEATURES })
     map.addLayer({
@@ -511,6 +527,20 @@ export class PriceMap {
 
   // ---------- what is drawn ----------
 
+  /** Finds the button for the map's credits (the round "i", or the line of text it opens into). */
+  private measureCredits() {
+    const credits = this.box.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect()
+    const own = this.box.getBoundingClientRect()
+    this.credits = credits?.width
+      ? {
+          x: credits.left - own.left - CREDITS_AIR,
+          y: credits.top - own.top - CREDITS_AIR,
+          width: credits.width + 2 * CREDITS_AIR,
+          height: credits.height + 2 * CREDITS_AIR,
+        }
+      : null
+  }
+
   /** Makes the bubbles, the tags and the signs match what the map is showing now. */
   private draw() {
     this.drawnAt = performance.now()
@@ -674,6 +704,7 @@ export class PriceMap {
    * a bubble hides. A dot is never drawn over a sign or a bubble: it goes under their edge, and once its middle
    * would be covered, or it would touch another dot, it is taken off the map ("gone"): the sign beside it stands
    * for both stations. Several stations on one spot are then one sign and a dot or two, not a black heap.
+   * Bubbles and tags also keep clear of the button for the map's credits, which is drawn over them.
    */
   private declutter() {
     const taken: Box[] = []
@@ -690,6 +721,7 @@ export class PriceMap {
     const byPrice = (tags: Map<string, Tag>) => [...tags.values()].sort(cheapestFirst)
 
     if (this.band === 'region') {
+      if (this.credits) taken.push(this.credits)
       // the regions closest to the person keep their bubble
       const from = this.start ?? QUEBEC_MIDDLE
       const far = ({ marker }: Tag) => {
@@ -722,6 +754,8 @@ export class PriceMap {
       else if (far && rank === 3) tag.el.classList.add('gone')
       else dots.push({ tag, x, y })
     }
+    // the button for the map's credits is drawn over bubbles and tags: none goes under it
+    if (this.credits) taken.push(this.credits)
     // then the town bubbles, the cheapest first: they give way to the signs
     settle(byPrice(this.areaBubbles), bubble)
     // then the dots: under the edge of a sign or a bubble at most, and clear of each other

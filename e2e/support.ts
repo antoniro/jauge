@@ -47,11 +47,24 @@ export function feedAsOf(iso: string) {
 export const FEED = 'https://regieessencequebec.ca/stations.geojson.gz'
 export const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data/'
 
+/** A map style that draws nothing; with `credits`, it names a source, so the map shows its button for the credits. */
+const emptyStyle = (credits: boolean) => ({
+  version: 8,
+  sources: credits
+    ? { land: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: 'Carte de test' } }
+    : {},
+  layers: credits ? [{ id: 'land', type: 'circle', source: 'land' }] : [],
+})
+
 /**
  * With `timers`, the page's clock and timers can be moved forward by the test (page.clock.fastForward).
  * `pricesAsOf` is when our prices date from: ten minutes before the test's moment by default.
+ * With `credits`, the map has credits to show, as the real one does.
  */
-export async function prepare(page: Page, { timers = false, pricesAsOf = '2026-11-26T21:20:00Z' } = {}) {
+export async function prepare(
+  page: Page,
+  { timers = false, pricesAsOf = '2026-11-26T21:20:00Z', credits = false } = {},
+) {
   if (timers) await page.clock.install({ time: NOW })
   else await page.clock.setFixedTime(NOW)
   await page.route(`${DATA}stations.json`, (r) =>
@@ -65,7 +78,7 @@ export async function prepare(page: Page, { timers = false, pricesAsOf = '2026-1
   await page.route('https://regieessencequebec.ca/**', (r) => r.abort())
   // an empty map style: the map is ready at once and draws nothing behind our own layers
   await page.route('https://tiles.openfreemap.org/**', (r) =>
-    r.request().url().includes('/styles/') ? r.fulfill({ json: { version: 8, sources: {}, layers: [] } }) : r.abort(),
+    r.request().url().includes('/styles/') ? r.fulfill({ json: emptyStyle(credits) }) : r.abort(),
   )
 }
 
