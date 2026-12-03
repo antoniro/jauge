@@ -273,16 +273,44 @@ describe('the station being read', () => {
   })
   it('is what the price report stays about, whatever comes in front since', () => {
     const screen = on.openSheet(screenAt(southOfHere), 'report', 'southern')
-    const shownNow = (s: Screen, these = all) => show(these, s.looking, choices, s.selectedId)
-    expect(on.reported(screen, shownNow(screen))?.station.id).toBe('southern')
+    expect(on.reported(screen, all, 'R')?.station.id).toBe('southern')
     const elsewhere = on.select(screen, 'northern')
-    expect(on.reported(elsewhere, shownNow(elsewhere))?.station.id).toBe('southern')
+    expect(on.reported(elsewhere, all, 'R')?.station.id).toBe('southern')
     // new prices without regular at that station: the report closes rather than move to another one
     const withoutIt = all.map((s) => (s.id === 'southern' ? { ...s, prices: {} } : s))
-    expect(on.reported(screen, shownNow(screen, withoutIt))).toBeNull()
+    expect(on.reported(screen, withoutIt, 'R')).toBeNull()
+    expect(
+      on.reported(
+        screen,
+        all.filter((s) => s.id !== 'southern'),
+        'R',
+      ),
+    ).toBeNull()
   })
   it('is not chosen by opening another sheet', () => {
     expect(on.openSheet(screenAt(southOfHere), 'settings', 'southern').selectedId).toBeNull()
+  })
+})
+
+describe('the price report', () => {
+  it("stays open in a place when new prices take the starting point's price away, back to the overview", () => {
+    const screen = on.openSheet(screenAt({ ...atPlace, startId: 's0' }, { selectedId: 's3' }), 'report', 's3')
+    const withoutStart = stations.map((s) => (s.id === 's0' ? { ...s, prices: {} } : s))
+    expect(show(withoutStart, screen.looking, choices).kind).toBe('overview')
+    expect(on.reported(screen, withoutStart, 'R')).toMatchObject({ station: { id: 's3' }, price: 143 })
+  })
+
+  it('stays open about a station whose card was only there because it was selected, once another is', () => {
+    // a station beyond the radius, whose card is kept while it is selected
+    const beyond = station('beyond', 0.2, 139)
+    const all = [...stations, beyond]
+    const screen = on.openSheet(screenAt(atPosition, { selectedId: 'beyond' }), 'report', 'beyond')
+    const elsewhere = on.select(screen, 's2')
+    const shown = show(all, elsewhere.looking, choices, elsewhere.selectedId)
+    expect(shown.kind === 'ranking' && [...shown.cards, ...shown.list].some((r) => r.station.id === 'beyond')).toBe(
+      false,
+    )
+    expect(on.reported(elsewhere, all, 'R')).toMatchObject({ station: { id: 'beyond' }, price: 139 })
   })
 })
 

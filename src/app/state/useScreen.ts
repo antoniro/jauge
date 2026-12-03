@@ -58,7 +58,7 @@ export function useScreen(stations: Station[], choices: Choices) {
   const [recentred, setRecentred] = useState(0)
 
   const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, frontId))
-  const report = screens.reported(screen, shown)
+  const report = screens.reported(screen, stations, choices.fuel)
   // the reported station lost its price for this fuel: there is nothing left to report (React redraws at once)
   if (screen.sheet === 'report' && report == null) setScreen({ ...screen, sheet: null })
 

@@ -1,13 +1,13 @@
 // The sheet behind "Prix inexact ?": whose price it is, then a link to the Régie, where prices are corrected.
 // The Régie's site has no page per station and no form another site can post to (docs/design/behaviour.md).
 import { FUEL_LABEL, fmtPrice } from '../domain/format'
-import type { Ranked } from '../domain/ranking'
 import type { Fuel } from '../domain/station'
+import type { Reported } from '../state/screen'
 import { stationName, stationWhere } from '../domain/station'
 import { BrandBadge } from './BrandBadge'
 import { IconFlag } from './icons'
 
-export function ReportPrice({ fuel, ranked }: { fuel: Fuel; ranked: Ranked }) {
+export function ReportPrice({ fuel, ranked }: { fuel: Fuel; ranked: Reported }) {
   const { station, price } = ranked
   return (
     <div className="report">

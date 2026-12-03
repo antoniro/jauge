@@ -7,7 +7,7 @@ import type { Place } from '../domain/places'
 import { townAround } from '../domain/places'
 import type { Around } from '../domain/ranking'
 import { straightKm, tooFarToDriveFor } from '../domain/ranking'
-import type { Point } from '../domain/station'
+import type { Fuel, Point, Station } from '../domain/station'
 
 /** 'report' is the price report of the station whose card was in front when it opened (`reportedId`). */
 export type Sheet = 'place' | 'settings' | 'report'
@@ -196,14 +196,19 @@ export const unfold = (screen: Screen, frontId: string | null): Screen => ({
 export const openSheet = (screen: Screen, sheet: Sheet | null, frontId: string | null): Screen =>
   sheet === 'report' ? { ...reading(screen, frontId), sheet, reportedId: frontId } : { ...screen, sheet }
 
+/** The station a price report is about, and its posted price for the fuel. */
+export type Reported = Pick<Ranked, 'station' | 'price'>
+
 /**
- * What the open price report is about: always the station that opened it, whatever comes in front since.
- * Null when no report is open, or when new prices took that station's price for the fuel away: then it closes.
+ * What the open price report is about: always the station that opened it, whatever is on screen since (another
+ * card in front, its card gone, the overview of a place). Null when no report is open, or when new prices took
+ * that station, or its price for the fuel, away: then it closes.
  */
-export function reported(screen: Screen, shown: Shown): Ranked | null {
-  if (screen.sheet !== 'report' || shown.kind !== 'ranking') return null
-  const about = (ranked: Ranked) => ranked.station.id === screen.reportedId
-  return shown.cards.find(about) ?? shown.list.find(about) ?? null
+export function reported(screen: Screen, stations: Station[], fuel: Fuel): Reported | null {
+  if (screen.sheet !== 'report') return null
+  const station = stations.find((s) => s.id === screen.reportedId)
+  const price = station?.prices[fuel]
+  return station && price != null ? { station, price } : null
 }
 export const fold = (screen: Screen): Screen => ({ ...screen, unfolded: false })
 
