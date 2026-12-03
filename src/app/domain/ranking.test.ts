@@ -171,16 +171,36 @@ describe('the stations compared with a picked or distant reference', () => {
     const ranking = ranked({ stations: [closest, cheaper] })
     expect(ranking.reference.station.id).toBe('closest')
     expect(ranking.list.map((r) => r.station.id)).toEqual(['cheaper', 'closest'])
-    expect(ranking.radiusKm).toBe(50) // 30 km and 25 around it, at most 50
+    expect(ranking.radiusKm).toBe(Math.ceil(ranking.reference.km + 25)) // 30 km and 25 around it
   })
 
-  it('never reach past 50 km, however far the reference', () => {
+  it('in the countryside, reach past a closest station even beyond 50 km', () => {
+    // like 47.26, -71.86: the closest station 51,1 km away, a Saint-Raymond one at 52,4 km saving 4,67 $
+    const closest = at('closest', 51.1, 150)
+    const saintRaymond = at('saintRaymond', 52.4, 139.9)
+    const ranking = ranked({ stations: [closest, saintRaymond] })
+    expect(ranking.reference.station.id).toBe('closest')
+    expect(ranking.list.map((r) => r.station.id)).toEqual(['saintRaymond', 'closest'])
+    expect(ranking.radiusKm).toBe(77) // 51,1 km and 25 around it
+  })
+
+  it('a reference picked more than 50 km away is not one: the closest station is', () => {
+    // like a Québec City station tapped from downtown Montreal: a station 2,7 km away was credited with 82,34 $
     const across = at('across', 300, 150)
-    const at60 = at('at60', 60, 140)
-    const ranking = ranked({ stations: [...town, at60, across], referenceId: 'across' })
-    expect(ranking.radiusKm).toBe(50)
-    expect(ranking.list.map((r) => r.station.id)).not.toContain('at60')
-    expect(ranking.list.map((r) => r.station.id)).toContain('across') // the reference itself is always there
+    const near = at('near', 2.7, 150)
+    const ranking = ranked({ stations: [...town, near, across], referenceId: 'across' })
+    expect(ranking.reference.station.id).toBe('t0')
+    expect(ranking.list.every((r) => r.detourCents >= 0)).toBe(true) // no driving credited at all
+    expect(ranking.list.map((r) => r.station.id)).not.toContain('across')
+  })
+
+  it('a reference picked up to 50 km away is one, and the stations around it are compared', () => {
+    const at50 = at('at50', 49.9, 150)
+    const at58 = at('at58', 58, 140)
+    const ranking = ranked({ stations: [...town, at58, at50], referenceId: 'at50' })
+    expect(ranking.reference.station.id).toBe('at50')
+    expect(ranking.radiusKm).toBe(Math.ceil(ranking.reference.km + 10))
+    expect(ranking.list.map((r) => r.station.id)).toContain('at58')
   })
 
   it('stay as they were for the closest station, and from a starting point', () => {

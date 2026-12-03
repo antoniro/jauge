@@ -53,11 +53,11 @@ How much fuel the person's vehicle uses, in litres per 100 km. It defaults to 8 
 _Avoid_: Mileage, efficiency, MPG
 
 **Search radius**:
-How far around the Starting point the app looks for Stations to rank (and, in an Overview, how far around the middle of the Place it lists them). It defaults to 10 km, widens to 25 km when fewer than 5 Stations are found, and the person can change it. When the Reference station is picked or lies beyond it, the Stations compared reach past the Reference station by the same distance, up to 50 km.
+How far around the Starting point the app looks for Stations to rank (and, in an Overview, how far around the middle of the Place it lists them). It defaults to 10 km, widens to 25 km when fewer than 5 Stations are found, and the person can change it. When the Reference station is picked or lies beyond it, the Stations compared reach past the Reference station by the same distance.
 _Avoid_: Range, zone, area
 
 **Reference station**:
-The Station every other one is compared against: the one the person would have gone to anyway. By default it is the closest Station that sells the chosen Fuel type; the person can pick another. Shown as "Ta référence".
+The Station every other one is compared against: the one the person would have gone to anyway. By default it is the closest Station that sells the chosen Fuel type; the person can pick another, up to 50 km from their Position (one farther becomes the Starting point instead). Shown as "Ta référence".
 _Avoid_: Baseline station, default station, nearest
 
 **Detour cost**:
@@ -95,7 +95,7 @@ What the person sees after choosing a Place and before picking a Starting point:
 _Avoid_: Browse mode, explore
 
 **Starting point**:
-Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station).
+Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). A Station tapped more than 50 km from the Position becomes the Starting point in its town, as if that town had been chosen by hand.
 _Avoid_: Origin, anchor, home
 
 **Area price**:

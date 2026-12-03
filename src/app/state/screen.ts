@@ -3,8 +3,9 @@
 // the browser, so the rules can be tested on their own. Rules: docs/design/behaviour.md.
 import type { Looking, Shown } from '../domain/looking'
 import type { Place } from '../domain/places'
-import { straightKm } from '../domain/ranking'
-import type { Point } from '../domain/station'
+import { townAround } from '../domain/places'
+import { straightKm, tooFarToDriveFor } from '../domain/ranking'
+import type { Point, Station } from '../domain/station'
 
 /** 'report' is the price report of the station whose card is in front. */
 export type Sheet = 'place' | 'settings' | 'report'
@@ -75,19 +76,28 @@ export const select = (screen: Screen, id: string | null): Screen => ({ ...scree
  * A station was tapped, on the map or in the list. One that has a card comes forward.
  * Any other becomes the reference (and in a place chosen by hand, the starting point).
  */
-export function pick(screen: Screen, shown: Shown, id: string): Screen {
+export function pick(screen: Screen, shown: Shown, id: string, stations: Station[]): Screen {
   if (shown.kind === 'nothing') return screen
   const closed = { ...screen, listOpen: false }
   const hasCard = shown.kind === 'ranking' && shown.cards.some((ranked) => ranked.station.id === id)
-  return hasCard ? select(closed, id) : makeReference(closed, id)
+  return hasCard ? select(closed, id) : makeReference(closed, id, stations)
 }
 
-/** In a place chosen by hand the reference is the starting point, so this moves both. With a position, only the reference. */
-export function makeReference(screen: Screen, id: string): Screen {
+/**
+ * In a place chosen by hand the reference is the starting point, so this moves both. With a position, only the
+ * reference; but a station more than 50 km away is not where the person would go anyway: it becomes the starting
+ * point in its town, as if they had chosen that town by hand (the next visit still asks for the position).
+ */
+export function makeReference(screen: Screen, id: string, stations: Station[]): Screen {
   const { looking } = screen
   if (looking.at === 'nowhere') return screen
-  const moved: Looking = looking.at === 'position' ? { ...looking, referenceId: id } : { ...looking, startId: id }
-  return { ...screen, looking: moved, selectedId: null }
+  if (looking.at === 'place') return { ...screen, looking: { ...looking, startId: id }, selectedId: null }
+  const station = stations.find((s) => s.id === id)
+  if (station && tooFarToDriveFor(looking.position, station)) {
+    const place = townAround(stations, station)
+    return { ...screen, looking: { at: 'place', place, startId: id }, selectedId: null, away: null }
+  }
+  return { ...screen, looking: { ...looking, referenceId: id }, selectedId: null }
 }
 
 /**

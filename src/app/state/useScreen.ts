@@ -131,12 +131,12 @@ export function useScreen(stations: Station[], choices: Choices) {
         if (screen.away) lookAtPlace(screen.away)
       },
       wander: (away: Place | null) => setScreen((s) => screens.wander(s, away)),
-      pick: (id: string) => setScreen((s) => screens.pick(s, shown, id)),
+      pick: (id: string) => setScreen((s) => screens.pick(s, shown, id, stations)),
       select: (id: string) => setScreen((s) => screens.select(s, id)),
       backToBest: () => {
         if (shown.kind === 'ranking') setScreen((s) => screens.select(s, shown.best.station.id))
       },
-      makeReference: (id: string) => setScreen((s) => screens.makeReference(s, id)),
+      makeReference: (id: string) => setScreen((s) => screens.makeReference(s, id, stations)),
       dropReference: () => setScreen(screens.dropReference),
       changeFuel: () => setScreen(screens.changeFuel),
       unfold: () => setScreen(screens.unfold),

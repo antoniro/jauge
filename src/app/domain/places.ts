@@ -50,6 +50,20 @@ export function townsWithStations(stations: Station[]): Town[] {
     .sort((a, b) => b.stations - a.stations)
 }
 
+/** The town a station is in, as the place search gives it; the station's own spot when its address names none. */
+export function townAround(stations: Station[], station: Station): Place {
+  const name = townOf(station)
+  const town = name && townsWithStations(stations).find((t) => t.name === name && t.region === station.region)
+  return (
+    town || {
+      name: name || station.name,
+      lat: station.lat,
+      lon: station.lon,
+      bounds: [station.lon, station.lat, station.lon, station.lat],
+    }
+  )
+}
+
 const inside = ([west, south, east, north]: Bounds, p: Point) =>
   p.lon >= west && p.lon <= east && p.lat >= south && p.lat <= north
 
