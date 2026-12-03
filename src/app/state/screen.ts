@@ -70,6 +70,18 @@ export function move(screen: Screen, position: Point, around: Around): Screen {
 }
 
 /**
+ * A reference the person picked that the ranking ignores, for any reason (the radius made smaller, a fuel it does
+ * not sell, a price it lost, the person driving away), is forgotten: what is on screen then stays, and putting the
+ * radius or the fuel back does not bring the pick back without a word.
+ */
+export function forgetIgnoredPick(screen: Screen, shown: Shown): Screen {
+  const { looking } = screen
+  if (looking.at !== 'position' || looking.referenceId == null) return screen
+  if (shown.kind !== 'ranking' || shown.referencePicked) return screen
+  return { ...screen, looking: { ...looking, referenceId: null } }
+}
+
+/**
  * The device answered "Ma position". Asked again while already looking around the position, only the position
  * changes (the picked reference stays, unless it is now too far); otherwise the person starts looking around it.
  */

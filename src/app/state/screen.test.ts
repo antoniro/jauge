@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Looking } from '../domain/looking'
+import type { Choices, Looking } from '../domain/looking'
 import { show } from '../domain/looking'
 import type { Place } from '../domain/places'
 import type { Station } from '../domain/station'
@@ -117,6 +117,31 @@ describe('a station in the countryside, where the closest one is already more th
   })
   it('farther, becomes the starting point', () => {
     expect(on.makeReference(screenAt(atPosition), 'beyond', around(all)).looking.at).toBe('place')
+  })
+
+  it('picked, then ignored once the radius is made smaller, is forgotten: setting it back does not bring it back', () => {
+    // 60 km: within 51,1 + 25 km with the radius on Auto, past 51,1 + 5 km with 5 km
+    const these = [...all, at('sixty', 60, 145)]
+    const five = { ...choices, radiusKm: 5 }
+    const isPicked = (screen: Screen, chosen: Choices = choices) => {
+      const shown = show(these, screen.looking, chosen)
+      return shown.kind === 'ranking' && shown.referencePicked
+    }
+    const picked = on.makeReference(screenAt(atPosition), 'sixty', around(these))
+    expect(isPicked(picked)).toBe(true)
+    expect(isPicked(picked, five)).toBe(false)
+    const forgotten = on.forgetIgnoredPick(picked, show(these, picked.looking, five))
+    expect(forgotten.looking).toEqual(atPosition)
+    expect(isPicked(forgotten)).toBe(false)
+    // one the ranking still uses stays
+    expect(on.forgetIgnoredPick(picked, show(these, picked.looking, choices))).toBe(picked)
+  })
+
+  it('picked, is forgotten as well once a fuel it does not sell is chosen', () => {
+    const picked = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
+    const diesel = all.map((s) => (s.id === 'saintRaymond' ? s : { ...s, prices: { ...s.prices, D: 160 } }))
+    const shown = show(diesel, picked.looking, { ...choices, fuel: 'D' })
+    expect(on.forgetIgnoredPick(picked, shown).looking).toEqual(atPosition)
   })
 })
 
