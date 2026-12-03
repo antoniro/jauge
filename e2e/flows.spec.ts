@@ -572,7 +572,10 @@ test.describe('the map', () => {
     }
     const myPosition = async () => {
       await page.getByRole('button', { name: /Tu regardes autour de/ }).click()
-      await page.getByRole('dialog', { name: 'Choisir un endroit' }).getByRole('button', { name: /Ma position/ }).click()
+      await page
+        .getByRole('dialog', { name: 'Choisir un endroit' })
+        .getByRole('button', { name: /Ma position/ })
+        .click()
       await expect(here).toHaveCount(0)
     }
     // standing still
