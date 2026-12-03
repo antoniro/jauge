@@ -65,7 +65,7 @@ export default function MainScreen({ stations, outOfDateSince, settings, onSetti
     fillLitres: settings.fillLitres,
     onFuel: (fuel: Fuel) => {
       onSettings({ fuel })
-      actions.changeFuel()
+      actions.changeFuel(fuel)
     },
     onLitres: (fillLitres) => onSettings({ fillLitres }),
     onPlace: () => actions.openSheet('place'),

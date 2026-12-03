@@ -141,10 +141,14 @@ export function dropReference(screen: Screen): Screen {
   return screen
 }
 
-/** The answer for another fuel is its own best fill-up, not the station that was in front (nor a report about its price). */
-export const changeFuel = (screen: Screen): Screen => ({
+/**
+ * The answer for another fuel is its own first card (`firstId`: its best fill-up, or the picked reference), not
+ * the station that was in front, nor a report about its price. When a card was open, that first card is held in
+ * front like any card being read, so the next position cannot swap it for another.
+ */
+export const changeFuel = (screen: Screen, firstId: string | null): Screen => ({
   ...screen,
-  selectedId: null,
+  selectedId: screen.unfolded || screen.sheet === 'report' ? firstId : null,
   sheet: screen.sheet === 'report' ? null : screen.sheet,
 })
 

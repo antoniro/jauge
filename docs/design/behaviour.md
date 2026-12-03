@@ -133,7 +133,7 @@ Unfolded, a card adds:
 - **Litres**: 10 to 120, in steps of 5. It is one setting for the whole app, so it lives at the top, never on a card.
 - **Settings**.
 
-Changing fuel or litres updates every amount in place; numbers roll.
+Changing fuel or litres updates every amount in place; numbers roll. Changing fuel brings that fuel's first card to the front (its best fill-up, or the picked reference) and closes a price report about the old fuel. With a card unfolded, the new first card unfolds in its place and is held in front like any card being read, so the next position cannot swap it for another.
 
 ## Settings
 

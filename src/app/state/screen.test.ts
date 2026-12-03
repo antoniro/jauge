@@ -175,12 +175,19 @@ describe('releasing the reference', () => {
 })
 
 describe('switching fuel', () => {
-  it('brings the first card back in front, and closes a report about the old price', () => {
-    const next = on.changeFuel(screenAt(atPosition, { selectedId: 's3', sheet: 'report', unfolded: true }))
-    expect(next).toMatchObject({ selectedId: null, sheet: null, unfolded: true })
+  it('brings the first card back in front', () => {
+    expect(on.changeFuel(screenAt(atPosition, { selectedId: 's3' }), 's0').selectedId).toBeNull()
+  })
+  it('closes a report about the old price, and holds the first card for the new fuel in front', () => {
+    const next = on.changeFuel(screenAt(atPosition, { selectedId: 's3', sheet: 'report' }), 's0')
+    expect(next).toMatchObject({ selectedId: 's0', sheet: null })
   })
   it('leaves the settings open', () => {
-    expect(on.changeFuel(screenAt(atPosition, { sheet: 'settings' })).sheet).toBe('settings')
+    expect(on.changeFuel(screenAt(atPosition, { sheet: 'settings' }), 's0').sheet).toBe('settings')
+  })
+  it('with a card unfolded, holds the first card for the new fuel in front', () => {
+    const next = on.changeFuel(screenAt(atPosition, { selectedId: 's3', unfolded: true }), 's0')
+    expect(next).toMatchObject({ selectedId: 's0', unfolded: true })
   })
 })
 
@@ -223,6 +230,21 @@ describe('the station being read', () => {
     const screen = on.openSheet(screenAt(southOfHere), 'report', 'southern')
     expect(screen.sheet).toBe('report')
     expect(inFront(on.move(screen, twoHundredMetresNorth, around(all)))).toBe('southern')
+  })
+  it('stays in front once another fuel is chosen with the details open', () => {
+    // the same two stations on either side for super
+    const both = all.map((s) => ({ ...s, prices: { ...s.prices, S: s.prices.R! + 30 } }))
+    const superChoices = { ...choices, fuel: 'S' as const }
+    const inFrontForSuper = (screen: Screen) => {
+      const shown = show(both, screen.looking, superChoices, screen.selectedId)
+      if (shown.kind !== 'ranking') throw new Error('nothing ranked')
+      return shown.cards[on.frontCard(shown, screen.selectedId)].station.id
+    }
+    const opened = on.unfold(screenAt(southOfHere), 'southern')
+    const first = show(both, southOfHere, superChoices)
+    const switched = on.changeFuel(opened, first.kind === 'ranking' ? first.cards[0].station.id : null)
+    expect(inFrontForSuper(switched)).toBe('southern')
+    expect(inFrontForSuper(on.move(switched, twoHundredMetresNorth, around(both)))).toBe('southern')
   })
   it('is not chosen by opening another sheet', () => {
     expect(on.openSheet(screenAt(southOfHere), 'settings', 'southern').selectedId).toBeNull()

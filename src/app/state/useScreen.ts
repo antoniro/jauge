@@ -5,7 +5,7 @@ import { devicePosition, followDevicePosition } from '../data/position'
 import type { Choices } from '../domain/looking'
 import { show } from '../domain/looking'
 import type { Place } from '../domain/places'
-import type { Station } from '../domain/station'
+import type { Fuel, Station } from '../domain/station'
 import { keep, recall } from './kept'
 import type { Screen, Sheet } from './screen'
 import * as screens from './screen'
@@ -155,7 +155,11 @@ export function useScreen(stations: Station[], choices: Choices) {
       },
       makeReference: (id: string) => setScreen((s) => screens.makeReference(s, id, around)),
       dropReference: () => setScreen(screens.dropReference),
-      changeFuel: () => setScreen(screens.changeFuel),
+      /** Call with the new fuel as it is chosen. */
+      changeFuel: (fuel: Fuel) => {
+        const next = show(stations, screen.looking, { ...choices, fuel })
+        setScreen((s) => screens.changeFuel(s, next.kind === 'ranking' ? next.cards[0].station.id : null))
+      },
       unfold: () => setScreen((s) => screens.unfold(s, frontId)),
       fold: () => setScreen(screens.fold),
       setListOpen: (listOpen: boolean) => setScreen((s) => ({ ...s, listOpen })),
