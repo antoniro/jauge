@@ -1021,6 +1021,7 @@ test.describe('the map', () => {
       prices.filter({ hasText: bubble.price! }).evaluateAll((all) =>
         all.some((el) => {
           const { left, right, top, bottom } = el.getBoundingClientRect()
+          const { innerWidth, innerHeight } = el.ownerDocument.defaultView!
           return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight
         }),
       )
