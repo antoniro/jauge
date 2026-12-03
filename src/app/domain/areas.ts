@@ -137,13 +137,28 @@ class Nearby<T extends Point> {
 }
 
 /**
- * Which of two bubbles keeps the space where they would overlap: the one that speaks for more stations (a village
+ * The usual order of bubbles where they would overlap: the one that speaks for more stations first (a village
  * gives way to a town, a town to a city: four times as many or so), and of two alike the cheaper. Always in the
- * same order: two bubbles at the same price never swap places.
+ * same order: two bubbles at the same price never swap places. A clearly cheaper bubble still wins (`winsOver`).
  */
 export function weightiestFirst(a: AreaPrice, b: AreaPrice) {
   const weight = (area: AreaPrice) => Math.floor(Math.log2(area.stations) / 2)
   return weight(b) - weight(a) || a.price - b.price || b.stations - a.stations || (a.key < b.key ? -1 : 1)
+}
+
+/** 5 ¢/L, in tenths of a cent as prices are shown: a bubble this much cheaper wins the space, whatever its size. */
+const CLEARLY_CHEAPER = 50
+const tenths = (price: number) => Math.round(price * 10)
+
+/**
+ * Does `a` keep the space where it and `b` would overlap? The cheaper one does when it is at least 5 ¢ cheaper
+ * (Saint-Roch-de-l'Achigan at 131,5 before Saint-Lin–Laurentides at 155,9); otherwise the usual order
+ * (`weightiestFirst`): the bigger place, then the cheaper.
+ */
+export function winsOver(a: AreaPrice, b: AreaPrice) {
+  const cheaperBy = tenths(b.price) - tenths(a.price)
+  if (Math.abs(cheaperBy) >= CLEARLY_CHEAPER) return cheaperBy > 0
+  return weightiestFirst(a, b) < 0
 }
 
 /** One name at a time: of the bubbles that share a name, only the cheapest is kept. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fixture from '../../../e2e/fixtures/stations.json'
 import { station } from '../testing/stations'
 import type { AreaPrice, PlaceLabel } from './areas'
-import { oneOfEachName, reachKmAt, regionPrices, townPrices, weightiestFirst } from './areas'
+import { oneOfEachName, reachKmAt, regionPrices, townPrices, weightiestFirst, winsOver } from './areas'
 import { straightKm } from './ranking'
 import type { Station } from './station'
 import { townOf } from './station'
@@ -210,6 +210,37 @@ describe('which bubbles are shown', () => {
     const [a, b, c] = [bubble('Anjou', 147, 9), bubble('Rosemont', 152, 14), bubble('Villeray', 152, 8)]
     const sorted = [c, b, a].sort(weightiestFirst)
     expect(sorted.map((x) => x.name)).toEqual(['Anjou', 'Rosemont', 'Villeray'])
+  })
+
+  it('a bubble at least 5 ¢ cheaper keeps the space, however small its place', () => {
+    const village = bubble("Saint-Roch-de-l'Achigan", 131.5, 3)
+    const town = bubble('Saint-Lin–Laurentides', 155.9, 12)
+    expect(winsOver(village, town)).toBe(true)
+    expect(winsOver(town, village)).toBe(false)
+  })
+
+  it('less than 5 ¢ cheaper is not enough: the bigger place keeps it', () => {
+    const city = bubble('Saint-Jean', 160, 29)
+    expect(winsOver(bubble('Lacolle', 155.1, 2), city)).toBe(false)
+    expect(winsOver(city, bubble('Lacolle', 155.1, 2))).toBe(true)
+  })
+
+  it('counts the 5 ¢ in tenths of a cent, as prices are shown: 4,9 ¢ is not enough, 5,0 ¢ is', () => {
+    const town = bubble('Saint-Lin–Laurentides', 155.9, 12)
+    expect(winsOver(bubble("Saint-Roch-de-l'Achigan", 150.9, 3), town)).toBe(true)
+    expect(winsOver(bubble("Saint-Roch-de-l'Achigan", 151, 3), town)).toBe(false)
+    expect(winsOver(town, bubble("Saint-Roch-de-l'Achigan", 150.9, 3))).toBe(false)
+    expect(winsOver(town, bubble("Saint-Roch-de-l'Achigan", 151, 3))).toBe(true)
+  })
+
+  it('a price worked out with a little floating-point error still counts as the price shown', () => {
+    // 1302 × 0.1 is 130.20000000000002, and 135.2 minus that is 4.99999…
+    expect(winsOver(bubble('Lacolle', 1302 * 0.1, 2), bubble('Saint-Jean', 135.2, 29))).toBe(true)
+  })
+
+  it('of two places of about the same size, the cheaper keeps it, by any amount', () => {
+    expect(winsOver(bubble('Anjou', 151.9, 9), bubble('Rosemont', 152, 14))).toBe(true)
+    expect(winsOver(bubble('Rosemont', 152, 14), bubble('Anjou', 151.9, 9))).toBe(false)
   })
 })
 

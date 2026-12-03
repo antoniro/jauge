@@ -3,6 +3,7 @@ import type { Box } from './declutter'
 import {
   REFERENCE_PLACES,
   claim,
+  claimEach,
   clearDots,
   dotBody,
   dotBox,
@@ -14,6 +15,66 @@ import {
 } from './declutter'
 
 const box = (x: number, y: number): Box => ({ x, y, width: 10, height: 10 })
+
+describe('bubbles that would overlap', () => {
+  interface Item {
+    name: string
+    x: number
+    /** a smaller number goes first in the usual order */
+    order: number
+    /** what it wins over, whatever the order */
+    beats?: string[]
+  }
+  const item = (name: string, x: number, order: number, beats: string[] = []): Item => ({ name, x, order, beats })
+  const wide = (it: Item): Box => ({ x: it.x, y: 0, width: 30, height: 20 })
+  const wins = (a: Item, b: Item) => a.beats!.includes(b.name) || (!b.beats!.includes(a.name) && a.order < b.order)
+  const shown = (items: Item[], taken: Box[] = []) =>
+    claimEach(
+      [...items].sort((a, b) => a.order - b.order),
+      wide,
+      taken,
+      wins,
+    ).map((it) => it.name)
+
+  it('keep the usual order when nothing wins against it', () => {
+    expect(shown([item('town', 0, 1), item('village', 10, 2), item('far', 100, 3)])).toEqual(['town', 'far'])
+  })
+  it('give the space to one that wins over the one in its way, which steps back', () => {
+    expect(shown([item('town', 0, 1), item('cheap village', 10, 2, ['town'])])).toEqual(['cheap village'])
+  })
+  it('give it only when it wins over every one in its way', () => {
+    const items = [item('a', 0, 1), item('b', 40, 2), item('c', 25, 3, ['a'])]
+    expect(shown(items)).toEqual(['a', 'b'])
+  })
+  it('give the space back to one that only lost to a bubble that stepped back', () => {
+    // b loses to a; a steps back for c, which is clear of b: b comes back
+    const items = [item('a', 20, 1), item('b', 0, 2), item('c', 40, 3, ['a'])]
+    expect(shown(items)).toEqual(['b', 'c'])
+  })
+  it('never take the space of a sign', () => {
+    const taken = [{ x: 0, y: 0, width: 10, height: 10 }]
+    expect(shown([item('town', 0, 1), item('cheap village', 5, 2, ['town'])], taken)).toEqual([])
+    expect(taken).toHaveLength(1)
+  })
+  it('take the room of those shown, for what comes after', () => {
+    const taken: Box[] = []
+    shown([item('town', 0, 1), item('far', 100, 2)], taken)
+    expect(taken).toHaveLength(2)
+  })
+  it('give the same answer whatever order they arrive in, even when each wins over the next in a circle', () => {
+    // a beats b, b beats c, c beats a: all three on one spot
+    const circle = [item('a', 0, 1), item('b', 5, 2), item('c', 10, 3, ['a'])]
+    const once = shown(circle)
+    expect(once).toHaveLength(1)
+    expect(shown([...circle].reverse())).toEqual(once)
+    expect(shown([circle[1], circle[2], circle[0]])).toEqual(once)
+  })
+  it('keep what they show when a bubble far away comes or goes, as the map moves', () => {
+    const here = [item('town', 0, 2), item('cheap village', 10, 3, ['town']), item('city', 60, 1)]
+    const before = shown(here)
+    expect(shown([...here, item('edge', 300, 0)])).toEqual(['edge', ...before])
+  })
+})
 
 describe('claiming space on the map', () => {
   it('goes to whoever asks first', () => {

@@ -19,6 +19,35 @@ export function claim(taken: Box[], box: Box): boolean {
   return true
 }
 
+/**
+ * Which of `items` get their room on the map, clear of what is `taken` already (signs, which nothing moves aside)
+ * and of each other; the room of those kept is added to `taken`. `items` come in their usual order, the one that
+ * usually wins first. Where one would overlap some already kept, it takes their room only if it `wins` over every
+ * one of them, and they step back; otherwise it does. One that stepped back gets its room again at the end if
+ * what was in its way has stepped back too. The same items always give the same answer, in the usual order.
+ */
+export function claimEach<T>(items: T[], boxOf: (item: T) => Box, taken: Box[], wins: (a: T, b: T) => boolean): T[] {
+  const boxes = new Map(items.map((item) => [item, boxOf(item)]))
+  const room = (item: T) => boxes.get(item)!
+  let kept: T[] = []
+  for (const item of items) {
+    if (!free(taken, room(item))) continue
+    const inTheWay = kept.filter((other) => overlap(room(other), room(item)))
+    if (inTheWay.some((other) => !wins(item, other))) continue
+    kept = kept.filter((other) => !inTheWay.includes(other))
+    kept.push(item)
+  }
+  // a second chance, in the usual order, for those whose way is clear now
+  for (const item of items) {
+    if (kept.includes(item) || !free(taken, room(item))) continue
+    if (kept.every((other) => !overlap(room(other), room(item)))) kept.push(item)
+  }
+  const shown = new Set(kept)
+  const inOrder = items.filter((item) => shown.has(item))
+  for (const item of inOrder) taken.push(room(item))
+  return inOrder
+}
+
 // How much room each thing takes on the map, in px. The sizes follow styles/map.css.
 const SIGN = {
   selected: { width: 96, height: 46 },

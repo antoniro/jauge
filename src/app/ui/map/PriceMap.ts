@@ -12,7 +12,7 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { AreaPrice } from '../../domain/areas'
-import { oneOfEachName, reachKmAt, regionPrices, townPrices, weightiestFirst } from '../../domain/areas'
+import { oneOfEachName, reachKmAt, regionPrices, townPrices, weightiestFirst, winsOver } from '../../domain/areas'
 import type { Bounds, Place } from '../../domain/places'
 import { roadKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
@@ -23,6 +23,7 @@ import {
   REFERENCE_PLACES,
   bubbleBox,
   claim,
+  claimEach,
   clearDots,
   dotBody,
   dotBox,
@@ -727,7 +728,8 @@ export class PriceMap {
 
   /**
    * Area: the lowest price of each town around what the map shows. A name is written once (`oneOfEachName`), and
-   * where two bubbles would overlap, the one that speaks for more stations stays, or the cheaper of two alike.
+   * where two bubbles would overlap, one at least 5 ¢ cheaper stays; otherwise the one that speaks for more
+   * stations, or the cheaper of two alike (`winsOver`).
    * A bubble that is still wanted is not touched; one whose town now has another lowest price (another zoom step
    * groups it differently) only gets the new price written on it.
    */
@@ -736,15 +738,14 @@ export class PriceMap {
     if (this.band === 'area') {
       // a little past the edges, so that bubbles are there before the map brings them in
       const around = this.areasAt(stepOf(this.map.getZoom())).filter(this.inView(AREA_MARGIN))
-      // a bubble that a sign or a weightier bubble will cover is not put on the map: fewer things to move with
-      // it, and the next one down gets the room
+      // a bubble that a sign or a bubble that wins over it will cover is not put on the map: fewer things to move
+      // with it, and the next one down gets the room
       const { taken } = this.settleSigns()
-      const clear = oneOfEachName(around)
-        .sort(weightiestFirst)
-        .filter((area) => {
-          const { x, y } = this.map.project(lngLat(area))
-          return claim(taken, sureBubbleBox(x, y, area.name, this.nameWidth))
-        })
+      const room = (area: AreaPrice) => {
+        const { x, y } = this.map.project(lngLat(area))
+        return sureBubbleBox(x, y, area.name, this.nameWidth)
+      }
+      const clear = claimEach(oneOfEachName(around).sort(weightiestFirst), room, taken, winsOver)
       wanted = new Map(clear.slice(0, MAX_AREA_BUBBLES).map((area) => [area.key, area]))
     }
     this.shownAreas = wanted
@@ -883,12 +884,15 @@ export class PriceMap {
 
     const { taken: signs, dots } = this.settleSigns()
     taken.push(...signs)
-    // then the town bubbles, the weightiest first: they give way to the signs
+    // then the town bubbles, by the same rule as when they were chosen: they give way to the signs
     const areaOf = (tag: Tag) => this.shownAreas.get(tag.key)!
-    settle(
-      [...this.areaBubbles.values()].sort((a, b) => weightiestFirst(areaOf(a), areaOf(b))),
-      bubble,
-    )
+    const towns = [...this.areaBubbles.values()].sort((a, b) => weightiestFirst(areaOf(a), areaOf(b)))
+    const roomOf = (tag: Tag) => {
+      const { x, y } = this.map.project(tag.marker.getLngLat())
+      return bubble(tag, x, y)
+    }
+    const placed = new Set(claimEach(towns, roomOf, taken, (a, b) => winsOver(areaOf(a), areaOf(b))))
+    for (const tag of towns) tag.el.classList.toggle('mini', !placed.has(tag))
     // then the dots, each drawn whole or not at all: the person's own first, then those of the signs that had no
     // room, clear of every sign and bubble and of each other, then the small ones of the other stations
     const dotted: Box[] = []
