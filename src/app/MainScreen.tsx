@@ -46,7 +46,7 @@ interface Props {
 }
 
 export default function MainScreen({ stations, outOfDateSince, settings, onSettings, dark, wide, height }: Props) {
-  const { screen, shown, front, locating, notice, recentred, actions } = useScreen(stations, settings)
+  const { screen, shown, front, report, locating, notice, recentred, actions } = useScreen(stations, settings)
   const { looking, sheet } = screen
   const { fuel } = settings
   const towns = useMemo(() => townsWithStations(stations), [stations])
@@ -55,7 +55,6 @@ export default function MainScreen({ stations, outOfDateSince, settings, onSetti
   const ranking = shown.kind === 'ranking' ? shown : null
   const selected = ranking?.cards[front] ?? null
   const unfolded = ranking != null && screen.unfolded
-  const reported = sheet === 'report' ? selected : null
 
   const controls: Controls = {
     placeName: placeName(looking),
@@ -134,8 +133,8 @@ export default function MainScreen({ stations, outOfDateSince, settings, onSetti
       <Sheet open={sheet === 'settings'} onClose={actions.closeSheet} wide={wide} label="Réglages">
         <Settings settings={settings} onChange={onSettings} />
       </Sheet>
-      <Sheet open={reported != null} onClose={actions.closeSheet} wide={wide} label="Signaler un prix inexact">
-        {reported && <ReportPrice fuel={fuel} ranked={reported} />}
+      <Sheet open={report != null} onClose={actions.closeSheet} wide={wide} label="Signaler un prix inexact">
+        {report && <ReportPrice fuel={fuel} ranked={report} />}
       </Sheet>
     </div>
   )

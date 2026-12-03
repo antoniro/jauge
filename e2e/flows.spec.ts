@@ -449,6 +449,26 @@ test.describe('with a position', () => {
       /regieessencequebec\.ca/,
     )
   })
+
+  test('the price report closes when new prices take the price of its station away', async ({ page }) => {
+    await openWithPosition(page)
+    const name = (await frontCard(page).getByRole('heading').textContent())!
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    await frontCard(page).getByRole('button', { name: 'Prix inexact ?' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Signaler un prix inexact' })
+    await expect(sheet).toContainText(name)
+    // new prices, without regular at that station (and any other of the same name), asked for as the app comes back
+    // in view
+    const later = JSON.parse(stationsAsOf('2026-11-26T21:25:00Z'))
+    for (const s of later.stations) if (s.b === name || s.n === name) delete s.p.R
+    await page.route(`${DATA}stations.json`, (r) => r.fulfill({ json: later }))
+    const asked = page.waitForRequest(`${DATA}stations.json`)
+    await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    await asked
+    await expect(sheet).toHaveCount(0)
+  })
 })
 
 test.describe('the fuel', () => {

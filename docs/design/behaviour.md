@@ -147,7 +147,7 @@ Changing fuel or litres updates every amount in place; numbers roll. Changing fu
 
 ## Reporting a wrong price
 
-"Prix inexact ?" opens a small sheet showing the station, the fuel and the price, one sentence saying that stations report their own prices to the Régie, and a button that opens the Régie's site.
+"Prix inexact ?" opens a small sheet showing the station, the fuel and the price, one sentence saying that stations report their own prices to the Régie, and a button that opens the Régie's site. The sheet stays about the station that opened it, whatever comes in front since; if new prices take that station's price for the fuel away, it closes rather than show another station.
 
 ![Report sheet](img/report.webp)
 

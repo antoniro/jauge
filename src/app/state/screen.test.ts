@@ -246,6 +246,16 @@ describe('the station being read', () => {
     expect(inFrontForSuper(switched)).toBe('southern')
     expect(inFrontForSuper(on.move(switched, twoHundredMetresNorth, around(both)))).toBe('southern')
   })
+  it('is what the price report stays about, whatever comes in front since', () => {
+    const screen = on.openSheet(screenAt(southOfHere), 'report', 'southern')
+    const shownNow = (s: Screen, these = all) => show(these, s.looking, choices, s.selectedId)
+    expect(on.reported(screen, shownNow(screen))?.station.id).toBe('southern')
+    const elsewhere = on.select(screen, 'northern')
+    expect(on.reported(elsewhere, shownNow(elsewhere))?.station.id).toBe('southern')
+    // new prices without regular at that station: the report closes rather than move to another one
+    const withoutIt = all.map((s) => (s.id === 'southern' ? { ...s, prices: {} } : s))
+    expect(on.reported(screen, shownNow(screen, withoutIt))).toBeNull()
+  })
   it('is not chosen by opening another sheet', () => {
     expect(on.openSheet(screenAt(southOfHere), 'settings', 'southern').selectedId).toBeNull()
   })

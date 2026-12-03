@@ -55,6 +55,9 @@ export function useScreen(stations: Station[], choices: Choices) {
   const [recentred, setRecentred] = useState(0)
 
   const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, frontId))
+  const report = screens.reported(screen, shown)
+  // the reported station lost its price for this fuel: there is nothing left to report (React redraws at once)
+  if (screen.sheet === 'report' && report == null) setScreen({ ...screen, sheet: null })
 
   /** Asks the device where the person is. When it cannot say, the place search opens: the app never guesses. */
   const askDevice = useCallback(() => {
@@ -137,6 +140,8 @@ export function useScreen(stations: Station[], choices: Choices) {
     shown,
     /** index of the card in front, -1 when there are no cards */
     front,
+    /** the station the open price report is about */
+    report,
     locating,
     notice,
     recentred,

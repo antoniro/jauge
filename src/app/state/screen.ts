@@ -2,13 +2,14 @@
 // and what is open over the map. Each function below is one thing that can happen; none of them touches
 // the browser, so the rules can be tested on their own. Rules: docs/design/behaviour.md.
 import type { Looking, Shown } from '../domain/looking'
+import type { Ranked } from '../domain/ranking'
 import type { Place } from '../domain/places'
 import { townAround } from '../domain/places'
 import type { Around } from '../domain/ranking'
 import { straightKm, tooFarToDriveFor } from '../domain/ranking'
 import type { Point } from '../domain/station'
 
-/** 'report' is the price report of the station whose card is in front. */
+/** 'report' is the price report of the station whose card was in front when it opened (`reportedId`). */
 export type Sheet = 'place' | 'settings' | 'report'
 
 export interface Screen {
@@ -20,6 +21,8 @@ export interface Screen {
   /** phone: the list covers the map */
   listOpen: boolean
   sheet: Sheet | null
+  /** the station the price report is about */
+  reportedId: string | null
   /** first visit: the screen that says what Jauge does and asks where to look */
   welcome: boolean
   /** the person moved the map away from their starting point: where "Chercher ici" would look */
@@ -32,6 +35,7 @@ export const firstScreen = (looking: Looking, welcome: boolean): Screen => ({
   unfolded: false,
   listOpen: false,
   sheet: null,
+  reportedId: null,
   welcome,
   away: null,
 })
@@ -169,10 +173,18 @@ export const unfold = (screen: Screen, frontId: string | null): Screen => ({
 })
 
 /** Opens a sheet over the map; the price report is about the station whose card is in front (`frontId`). */
-export const openSheet = (screen: Screen, sheet: Sheet | null, frontId: string | null): Screen => ({
-  ...(sheet === 'report' ? reading(screen, frontId) : screen),
-  sheet,
-})
+export const openSheet = (screen: Screen, sheet: Sheet | null, frontId: string | null): Screen =>
+  sheet === 'report' ? { ...reading(screen, frontId), sheet, reportedId: frontId } : { ...screen, sheet }
+
+/**
+ * What the open price report is about: always the station that opened it, whatever comes in front since.
+ * Null when no report is open, or when new prices took that station's price for the fuel away: then it closes.
+ */
+export function reported(screen: Screen, shown: Shown): Ranked | null {
+  if (screen.sheet !== 'report' || shown.kind !== 'ranking') return null
+  const about = (ranked: Ranked) => ranked.station.id === screen.reportedId
+  return shown.cards.find(about) ?? shown.list.find(about) ?? null
+}
 export const fold = (screen: Screen): Screen => ({ ...screen, unfolded: false })
 
 /** Escape closes one thing at a time: the sheet on top, then the unfolded card, then the open list. */
