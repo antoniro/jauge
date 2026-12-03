@@ -55,6 +55,13 @@ export function move(screen: Screen, position: Point): Screen {
   return { ...screen, looking: { ...looking, position } }
 }
 
+/**
+ * The person took back the permission to use their position while the app was following it: nothing is calculated
+ * from where they were any more, and the place search opens, as when the device refuses at first.
+ */
+export const positionRefused = (screen: Screen): Screen =>
+  screen.looking.at === 'position' ? { ...lookAt({ at: 'nowhere' }), sheet: 'place' } : screen
+
 /** The map says where "Chercher ici" would look (null when the starting point is back in view). */
 export function wander(screen: Screen, away: Place | null): Screen {
   const same = screen.away?.name === away?.name && screen.away?.lat === away?.lat && screen.away?.lon === away?.lon
@@ -120,8 +127,27 @@ export const changeFuel = (screen: Screen): Screen => ({
   sheet: screen.sheet === 'report' ? null : screen.sheet,
 })
 
-/** Unfolding always shows the card, so the list steps aside. */
-export const unfold = (screen: Screen): Screen => ({ ...screen, unfolded: true, listOpen: false })
+/**
+ * The station whose details or report are being read stays in front: the card in front is remembered, so a new
+ * position or new prices cannot swap what is open for another station's.
+ */
+const reading = (screen: Screen, frontId: string | null): Screen => ({
+  ...screen,
+  selectedId: frontId ?? screen.selectedId,
+})
+
+/** Unfolding always shows the card, so the list steps aside. `frontId` is the station whose card is in front. */
+export const unfold = (screen: Screen, frontId: string | null): Screen => ({
+  ...reading(screen, frontId),
+  unfolded: true,
+  listOpen: false,
+})
+
+/** Opens a sheet over the map; the price report is about the station whose card is in front (`frontId`). */
+export const openSheet = (screen: Screen, sheet: Sheet | null, frontId: string | null): Screen => ({
+  ...(sheet === 'report' ? reading(screen, frontId) : screen),
+  sheet,
+})
 export const fold = (screen: Screen): Screen => ({ ...screen, unfolded: false })
 
 /** Escape closes one thing at a time: the sheet on top, then the unfolded card, then the open list. */

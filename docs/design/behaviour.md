@@ -58,7 +58,7 @@ The reference is always marked: an outlined "Référence" sign on the map, an ou
 
 Jauge never pretends to know where the person is.
 
-**With a position** ("Ma position", from the device): the map shows a dot where the person is. Distances and detours start there. While the app is in view, the position follows the person as they drive: once they have moved 150 m or more, distances, savings and the ranking start from where they are now. Smaller moves are ignored, since a position given without GPS wobbles by tens of metres while standing still and the list would only jitter (150 m of driving changes a detour by about 4 cents). A picked reference, the card in front and whatever is open stay as they were, except a reference left more than 50 km behind; choosing "Ma position" again does the same. While the app is hidden the device is not asked.
+**With a position** ("Ma position", from the device): the map shows a dot where the person is. Distances and detours start there. While the app is in view, the position follows the person as they drive: once they have moved 150 m or more, distances, savings and the ranking start from where they are now. Smaller moves are ignored, since a position given without GPS wobbles by tens of metres while standing still and the list would only jitter (150 m of driving changes a detour by about 4 cents). A picked reference, the card in front and whatever is open stay as they were, except a reference left more than 50 km behind; choosing "Ma position" again does the same. Once a card's details or its price report are open, that station stays in front even if another becomes the best fill-up as the person moves. The map moves the dot and the dotted line, but stays where the person left it; it frames again when they select a station or choose "Ma position". While the app is hidden the device is not asked.
 
 **With a place chosen by hand** (from the search, or "Chercher ici"): there is no dot and no ranking at first. The person sees an **overview**:
 
@@ -77,7 +77,7 @@ In a place, the reference and the starting point are always the same station. Ta
 
 "Chercher ici" appears when the person has moved the map until their own spot has left the screen. It opens an overview of what they are looking at.
 
-If the device refuses to give a position, the place search opens.
+If the device refuses to give a position, the place search opens. The same happens if the person takes the permission back while the app is following them: nothing is calculated from where they were any more.
 
 ## The map
 
@@ -95,7 +95,7 @@ What the map shows depends on how far out it is zoomed:
 - The neighbourhood, town and region of a station must come from official boundaries. (The mockup approximates this; see the last section.)
 - Tapping a bubble flies to the cheapest station in that area.
 - The person's own best stations keep their signs and win the space; a bubble that would cover them is hidden.
-- When the selection changes, the map moves to show both the starting point and the selected station, with a dotted line between them, clear of the cards and controls.
+- When the selection changes, the map moves to show both the starting point and the selected station, with a dotted line between them, clear of the cards and controls. When only the person's position moves, the dot and the line follow but the map does not.
 - The map is never rotated or tilted.
 
 ## Cards

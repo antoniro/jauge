@@ -400,6 +400,14 @@ test.describe('with a position', () => {
     await expect(frontCard(page).getByRole('heading')).toHaveText(reference)
   })
 
+  test('a position taken back while it is followed is no longer used, and the place search opens', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await page.context().clearPermissions()
+    await expect(page.getByRole('dialog', { name: 'Choisir un endroit' })).toBeVisible()
+    await expect(cards(page)).toHaveCount(0)
+  })
+
   test('a reference released with its × keeps its card in front, even from beyond the radius', async ({
     page,
   }, info) => {
@@ -496,6 +504,31 @@ test.describe('the map', () => {
     await here.click()
     await expect(cards(page)).toHaveCount(0)
     await expect(page.getByText(/autour de/).first()).toBeVisible()
+  })
+
+  test('stays where the person moved it while they drive on, until they select a station', async ({ page }, info) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    const { width } = page.viewportSize()!
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(width - 30, 200)
+      await page.mouse.down()
+      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
+      await page.mouse.up()
+    }
+    await expect(here).toBeVisible()
+    const go = frontCard(page).locator('.go-button small')
+    const before = await go.innerText()
+    // three kilometres north: the dot and the savings follow, the map does not jump back
+    await page.context().setGeolocation({ latitude: 45.4844, longitude: -73.4645 })
+    await expect(go).not.toHaveText(before)
+    await page.waitForTimeout(800)
+    await expect(here).toBeVisible()
+    // selecting a station shows it, and the starting point, again
+    await openList(page, info.project.name === 'wide')
+    await page.locator('.station-list .list-row:not([data-on])').first().click()
+    await expect(here).toHaveCount(0)
   })
 
   test('from far away it shows one price per region', async ({ page }, info) => {

@@ -15,6 +15,8 @@ interface Props {
   selected: Station | null
   /** the person's own position: the "you are here" dot */
   position: Point | null
+  /** goes up each time the person asks for their position: the map shows them again */
+  recentred: number
   /** the starting point: the dotted line to the selected station starts here */
   start: Point | null
   /** what to show when no station is selected */
@@ -33,10 +35,11 @@ export default function StationMap(props: Props) {
 }
 
 function ThemedMap(props: Props) {
-  const { dark, stations, fuel, signs, bestId, referenceId, selected, position, start, bounds } = props
+  const { dark, stations, fuel, signs, bestId, referenceId, selected, position, recentred, start, bounds } = props
   const { coverTop, coverBottom, coverLeft, onPick, onAway } = props
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<PriceMap>(null)
+  const seen = useRef({ position, recentred })
 
   useEffect(() => {
     const created = new PriceMap(box.current!, dark)
@@ -53,8 +56,13 @@ function ThemedMap(props: Props) {
   useEffect(() => map.current!.showPosition(position), [position])
   useEffect(() => {
     const cover = { top: coverTop, bottom: coverBottom, left: coverLeft }
-    map.current!.lookAt({ start, selected, bounds, cover })
-  }, [start, selected, bounds, coverTop, coverBottom, coverLeft])
+    // the person drove on: the dot and the line follow them, but the map stays where they put it, until they
+    // select a station or ask for their position again
+    const before = seen.current
+    seen.current = { position, recentred }
+    const drove = before.position != null && position != null && position !== before.position
+    map.current!.lookAt({ start, selected, bounds, cover }, drove && recentred === before.recentred)
+  }, [start, selected, bounds, coverTop, coverBottom, coverLeft, position, recentred])
 
   return <div ref={box} className="station-map" />
 }

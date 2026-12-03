@@ -204,9 +204,10 @@ export class PriceMap {
 
   /**
    * Moves the camera. With a selected station: shows it and the starting point, with a dotted line between them.
-   * Without: shows the bounds asked for, or failing that the St. Lawrence valley.
+   * Without: shows the bounds asked for, or failing that the St. Lawrence valley. With `keepCamera` (the person's
+   * position moved on), only the line is redrawn.
    */
-  lookAt({ start, selected, bounds, cover }: View) {
+  lookAt({ start, selected, bounds, cover }: View, keepCamera = false) {
     this.whenReady(() => {
       // asked again for the same view (the prices were refreshed, say): the person may have moved the map since
       const view = JSON.stringify([start && lngLat(start), selected && lngLat(selected), bounds, cover])
@@ -222,7 +223,7 @@ export class PriceMap {
       const route = this.map.getSource<maplibregl.GeoJSONSource>('route')!
       if (!start || !selected) {
         route.setData(NO_FEATURES)
-        this.fit(bounds ?? QUEBEC, 13.2, 900)
+        if (!keepCamera) this.fit(bounds ?? QUEBEC, 13.2, 900)
         return
       }
       route.setData({
@@ -230,6 +231,7 @@ export class PriceMap {
         geometry: { type: 'LineString', coordinates: arc(start, selected) },
         properties: {},
       })
+      if (keepCamera) return
       if (roadKm(start, selected) < SAME_SPOT_KM) {
         // stay around it, close enough to read every price
         this.ease({ center: lngLat(selected), zoom: Math.max(this.map.getZoom(), 12.6) }, 800)

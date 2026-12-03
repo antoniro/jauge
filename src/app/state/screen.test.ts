@@ -174,7 +174,54 @@ describe('looking somewhere else', () => {
 
 describe('unfolding a card', () => {
   it('closes the list, so the card is never hidden behind it', () => {
-    expect(on.unfold(screenAt(atPosition, { listOpen: true }))).toMatchObject({ unfolded: true, listOpen: false })
+    expect(on.unfold(screenAt(atPosition, { listOpen: true }), 's0')).toMatchObject({ unfolded: true, listOpen: false })
+  })
+})
+
+describe('the station being read', () => {
+  // like Sainte-Martine: two stations at the same price on either side, and a 200 m move changes which one is best
+  const ref = station('ref', 0.0009, 150)
+  const northern = station('northern', 0.02, 148)
+  const southern = station('southern', -0.02, 148)
+  const all = [ref, northern, southern]
+  const southOfHere: Looking = { ...atPosition, position: { lat: HERE.lat - 0.0001, lon: HERE.lon } }
+  const inFront = (screen: Screen) => {
+    const shown = show(all, screen.looking, choices, screen.selectedId)
+    if (shown.kind !== 'ranking') throw new Error('nothing ranked')
+    return shown.cards[on.frontCard(shown, screen.selectedId)].station.id
+  }
+  const twoHundredMetresNorth = { lat: HERE.lat + 0.0018, lon: HERE.lon }
+
+  it('changes with the position while nothing is open', () => {
+    const screen = screenAt(southOfHere)
+    expect(inFront(screen)).toBe('southern')
+    expect(inFront(on.move(screen, twoHundredMetresNorth))).toBe('northern')
+  })
+  it('stays in front once its details are open', () => {
+    const screen = on.unfold(screenAt(southOfHere), 'southern')
+    expect(inFront(on.move(screen, twoHundredMetresNorth))).toBe('southern')
+  })
+  it('stays in front once its price report is open', () => {
+    const screen = on.openSheet(screenAt(southOfHere), 'report', 'southern')
+    expect(screen.sheet).toBe('report')
+    expect(inFront(on.move(screen, twoHundredMetresNorth))).toBe('southern')
+  })
+  it('is not chosen by opening another sheet', () => {
+    expect(on.openSheet(screenAt(southOfHere), 'settings', 'southern').selectedId).toBeNull()
+  })
+})
+
+describe('the position taken back while it is followed', () => {
+  it('is no longer used, and the place search opens', () => {
+    const next = on.positionRefused(
+      screenAt({ ...atPosition, referenceId: 's3' }, { selectedId: 's3', unfolded: true }),
+    )
+    expect(next).toEqual({ ...on.firstScreen({ at: 'nowhere' }, false), sheet: 'place' })
+    expect(shownOn(next)).toEqual({ kind: 'nothing' })
+  })
+  it('changes nothing in a place chosen by hand', () => {
+    const screen = screenAt({ ...atPlace, startId: 's2' })
+    expect(on.positionRefused(screen)).toBe(screen)
   })
 })
 

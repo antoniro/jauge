@@ -2,7 +2,7 @@
 
 When someone looks at another town, the first mockup placed them on a station in the middle of that town and calculated detours from there, as if their device had reported that spot. The numbers looked precise and meant nothing. We now keep two cases apart. With a real position from the device, distances start from the person. With a place chosen by hand, the app shows an overview first (the map of the place, every price, a list sorted by posted price, no ranking by savings), and the station the person then taps becomes the starting point: it is the reference, and distances and savings are measured from it.
 
-A position, unlike a place, moves: while the app is in view it follows the person (moves under 150 m are ignored), and the reference they picked stays, until they are more than 50 km from it.
+A position, unlike a place, moves: while the app is in view it follows the person (moves under 150 m are ignored), and the reference they picked stays, until they are more than 50 km from it. If they take back the permission to use it, the position is dropped and the place search opens, as when the device refuses at first.
 
 Tapping a station more than 50 km from the position is treated as choosing its town by hand and tapping it there (docs/adr/0003): the station becomes the starting point, and the position is set aside until the person asks for "Ma position" again. The place is not remembered for the next visit, which starts from the position as the person last chose.
 

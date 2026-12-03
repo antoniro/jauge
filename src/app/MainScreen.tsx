@@ -46,7 +46,7 @@ interface Props {
 }
 
 export default function MainScreen({ stations, outOfDateSince, settings, onSettings, dark, wide, height }: Props) {
-  const { screen, shown, front, locating, notice, actions } = useScreen(stations, settings)
+  const { screen, shown, front, locating, notice, recentred, actions } = useScreen(stations, settings)
   const { looking, sheet } = screen
   const { fuel } = settings
   const towns = useMemo(() => townsWithStations(stations), [stations])
@@ -109,6 +109,7 @@ export default function MainScreen({ stations, outOfDateSince, settings, onSetti
           referenceId={ranking?.reference.station.id}
           selected={selected?.station ?? null}
           position={looking.at === 'position' ? looking.position : null}
+          recentred={recentred}
           start={ranking?.start ?? null}
           bounds={!ranking && looking.at === 'place' ? looking.place.bounds : null}
           coverTop={cover.top}

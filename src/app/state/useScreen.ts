@@ -43,8 +43,11 @@ export function useScreen(stations: Station[], choices: Choices) {
     [stations, screen.looking, choices, screen.selectedId],
   )
   const front = screens.frontCard(shown, screen.selectedId)
+  const frontId = shown.kind === 'ranking' ? (shown.cards[front]?.station.id ?? null) : null
+  /** Goes up each time the person asks for their position: the map then shows where they are again. */
+  const [recentred, setRecentred] = useState(0)
 
-  const openSheet = (sheet: Sheet | null) => setScreen((s) => ({ ...s, sheet }))
+  const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, frontId))
 
   /** Asks the device where the person is. When it cannot say, the place search opens: the app never guesses. */
   const askDevice = useCallback(() => {
@@ -53,6 +56,7 @@ export function useScreen(stations: Station[], choices: Choices) {
       (position) => {
         if (mine !== asked.current) return
         setLocating(false)
+        setRecentred((n) => n + 1)
         keep(KEY, { at: 'position' } satisfies Remembered)
         // asked again while already looking around the position: only the position changes, the picked reference stays
         setScreen((s) =>
@@ -85,7 +89,17 @@ export function useScreen(stations: Station[], choices: Choices) {
     let stop: (() => void) | null = null
     const follow = () => {
       stop?.()
-      stop = document.hidden ? null : followDevicePosition((position) => setScreen((s) => screens.move(s, position)))
+      stop = document.hidden
+        ? null
+        : followDevicePosition(
+            (position) => setScreen((s) => screens.move(s, position)),
+            (why) => {
+              asked.current++
+              setLocating(false)
+              setNotice(why)
+              setScreen(screens.positionRefused)
+            },
+          )
     }
     follow()
     document.addEventListener('visibilitychange', follow)
@@ -123,6 +137,7 @@ export function useScreen(stations: Station[], choices: Choices) {
     front,
     locating,
     notice,
+    recentred,
     actions: {
       locate,
       lookAtPlace,
@@ -139,7 +154,7 @@ export function useScreen(stations: Station[], choices: Choices) {
       makeReference: (id: string) => setScreen((s) => screens.makeReference(s, id, stations)),
       dropReference: () => setScreen(screens.dropReference),
       changeFuel: () => setScreen(screens.changeFuel),
-      unfold: () => setScreen(screens.unfold),
+      unfold: () => setScreen((s) => screens.unfold(s, frontId)),
       fold: () => setScreen(screens.fold),
       setListOpen: (listOpen: boolean) => setScreen((s) => ({ ...s, listOpen })),
       openSheet,
