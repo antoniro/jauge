@@ -143,6 +143,17 @@ describe('a station in the countryside, where the closest one is already more th
     const shown = show(diesel, picked.looking, { ...choices, fuel: 'D' })
     expect(on.forgetIgnoredPick(picked, shown).looking).toEqual(atPosition)
   })
+
+  it('picked, is forgotten as well when nothing can be ranked: a fuel nobody sells shows no ranking at all', () => {
+    const picked = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
+    const shown = show(all, picked.looking, { ...choices, fuel: 'D' })
+    expect(shown.kind).toBe('nothing')
+    const forgotten = on.forgetIgnoredPick(picked, shown)
+    expect(forgotten.looking).toEqual(atPosition)
+    // back on regular, the closest station is the reference again
+    const back = show(all, forgotten.looking, choices)
+    expect(back.kind === 'ranking' && back.reference.station.id).toBe('closest')
+  })
 })
 
 describe('"Ma référence"', () => {
