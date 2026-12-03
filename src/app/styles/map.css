@@ -129,11 +129,13 @@
 .price-sign.ref.mini:not(.on) span {
   min-width: 0;
 }
-/* from far out, a sign that does not stand out leaves the map altogether */
-.price-sign.gone {
+/* from far out, a sign that does not stand out leaves the map altogether; so does one that is no longer wanted */
+.price-sign.gone,
+.price-sign.leaving {
   pointer-events: none;
 }
-.price-sign.gone span {
+.price-sign.gone span,
+.price-sign.leaving span {
   opacity: 0;
   transform: scale(0.4);
 }
@@ -154,28 +156,30 @@
   box-shadow:
     inset 0 0 0 1px var(--line),
     0 2px 6px -1px rgba(0, 0, 0, 0.35);
-  animation: quiet-rise 0.25s ease-out backwards;
-  transition: opacity 0.18s;
+  animation: none;
+  /* coming: it rises onto its dot */
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.3s var(--spring);
 }
 .price-sign.quiet span::after {
   content: none;
 }
+/* A tag that is not shown: it has just been put on the map ("entering"), it is on its way out ("leaving"), or
+   something more important has its place ("mini"). It sinks back and fades, quicker than it came. */
+.price-sign.quiet.entering,
+.price-sign.quiet.leaving,
 .price-sign.quiet.mini {
   pointer-events: none;
 }
+.price-sign.quiet.entering span,
+.price-sign.quiet.leaving span,
 .price-sign.quiet.mini span {
   opacity: 0;
-}
-@keyframes quiet-rise {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .price-sign.quiet span {
-    animation: none;
-  }
+  transform: translateY(4px) scale(0.86);
+  transition:
+    opacity 0.16s ease-in,
+    transform 0.16s ease-in;
 }
 
 /* ---------- the person's position ---------- */
@@ -207,13 +211,11 @@
   }
 }
 
-/* ---------- area bubbles: the lowest price of a region (far away) or of a town or neighbourhood (in between) ----------
-   MapLibre moves the button itself, so the look lives on the inner span. Hidden ones stay placed and only fade out. */
+/* ---------- area bubbles: the lowest price of a region (the whole province) or of a town (in between) ----------
+   MapLibre moves the button itself, so the look lives on the inner span. */
 .station-map .area-bubble {
   padding: 0;
   cursor: pointer;
-  visibility: hidden;
-  transition: visibility 0s 0.2s;
 }
 .area-bubble > span {
   display: flex;
@@ -225,10 +227,10 @@
   box-shadow:
     inset 0 0 0 1px var(--line),
     var(--shadow-map);
-  opacity: 0;
+  /* coming: it grows into place with the app's spring */
   transition:
-    opacity 0.2s,
-    transform 0.18s var(--spring);
+    opacity 0.2s ease-out,
+    transform 0.36s var(--spring);
 }
 .area-bubble:active > span {
   transform: scale(0.95);
@@ -264,16 +266,31 @@
   font: 750 16px/1 var(--font-num);
 }
 
+/* A bubble that is not shown stays on its spot, small and see-through, so that it can grow back: it has just
+   been put on the map ("entering"), it is on its way out ("leaving"), something more important has its place
+   ("mini"), or the map is not at its zoom (data-band, below). It goes quicker than it came. */
+.station-map .area-bubble.entering,
+.station-map .area-bubble.leaving,
+.station-map .area-bubble.mini,
+.station-map:not([data-band='region']) .area-bubble.region,
+.station-map:not([data-band='area']) .area-bubble.town {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s 0.16s;
+}
+.station-map .area-bubble.entering > span,
+.station-map .area-bubble.leaving > span,
+.station-map .area-bubble.mini > span,
+.station-map:not([data-band='region']) .area-bubble.region > span,
+.station-map:not([data-band='area']) .area-bubble.town > span {
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 0.16s ease-in,
+    transform 0.16s ease-in;
+}
+
 /* ---------- zoom bands (data-band on the map): which of the layers above are shown ---------- */
-[data-band='region'] .area-bubble.region:not(.mini),
-[data-band='area'] .area-bubble.town:not(.mini) {
-  visibility: visible;
-  transition: none;
-}
-[data-band='region'] .area-bubble.region:not(.mini) > span,
-[data-band='area'] .area-bubble.town:not(.mini) > span {
-  opacity: 1;
-}
 [data-band='area'] .price-sign.quiet {
   pointer-events: none;
 }

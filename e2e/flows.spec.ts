@@ -1068,6 +1068,99 @@ test.describe('the map', () => {
     expect(spot.y).toBeLessThan(height)
   })
 
+  test('moving the map keeps the bubbles it shows, and takes away on the way those it leaves behind', async ({
+    page,
+  }) => {
+    await openFromFurtherOut(page)
+    const bubbles = page.locator('.area-bubble.town')
+    await expect(page.locator('.area-bubble.town:not(.mini)').first()).toBeVisible()
+    const { width } = page.viewportSize()!
+    // every bubble on the map is marked, with where it is
+    const before = await bubbles.evaluateAll((all) =>
+      all.map((bubble) => {
+        const { left, width } = bubble.getBoundingClientRect()
+        bubble.dataset.was = String(left)
+        return { text: bubble.textContent, middle: left + width / 2 }
+      }),
+    )
+    expect(before.length).toBeGreaterThan(2)
+    // a slow drag to the left, far enough to push the first bubble well off the screen, the finger still down
+    const far = Math.round(Math.min(...before.map((bubble) => bubble.middle)) + 120)
+    expect(far).toBeLessThan(width - 40)
+    await page.mouse.move(width - 20, 260)
+    await page.mouse.down()
+    for (let i = 1; i <= 12; i++) {
+      await page.mouse.move(width - 20 - (i * far) / 12, 260, { steps: 2 })
+      await page.waitForTimeout(40)
+    }
+    const during = await bubbles.evaluateAll((all) =>
+      all.map((bubble) => ({
+        text: bubble.textContent,
+        moved: bubble.dataset.was == null ? null : bubble.getBoundingClientRect().left - Number(bubble.dataset.was),
+      })),
+    )
+    await page.mouse.up()
+    // the bubbles that were there and still are have not been made again: the same ones slid with the map
+    const kept = during.filter((bubble) => bubble.moved != null)
+    expect(kept.length).toBeGreaterThan(1)
+    for (const bubble of kept) {
+      expect(Math.abs(bubble.moved! + far)).toBeLessThan(30)
+    }
+    // none was made again in the meantime
+    expect(during.every((bubble) => bubble.moved != null)).toBe(true)
+    // and the ones pushed off the screen left the map while it moved, not once it stopped
+    expect(during.length).toBeLessThan(before.length)
+  })
+
+  /** Notes on the map itself every bubble or light tag that arrives ("entering") or goes ("leaving") with an animation. */
+  const watchBubbles = (page: import('@playwright/test').Page) =>
+    page.evaluate(`{
+      const map = document.querySelector('.station-map')
+      new MutationObserver((changes) => {
+        for (const { target } of changes) {
+          if (!target.matches('.area-bubble, .price-sign.quiet')) continue
+          if (target.classList.contains('entering')) map.dataset.sawEntering = 'yes'
+          if (target.classList.contains('leaving')) map.dataset.sawLeaving = 'yes'
+        }
+      }).observe(map, { subtree: true, attributes: true, attributeFilter: ['class'] })
+    }`)
+
+  test('bubbles grow in and fade out when what the map shows changes', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openFromFurtherOut(page)
+    const map = page.locator('.station-map')
+    await expect(page.locator('.area-bubble.town:not(.mini):not(.entering)').first()).toBeVisible()
+    await expect(page.locator('.area-bubble.town:not(.mini) > span').first()).not.toHaveCSS(
+      'transition-duration',
+      /^0s/,
+    )
+    await watchBubbles(page)
+    // stepping in on a town breaks its bubble apart: it leaves, smaller ones or the stations' prices arrive
+    const bubble = await bubbleInTheClear(page, 'town')
+    await page.mouse.click(bubble.x, bubble.y)
+    await expect(map).toHaveAttribute('data-saw-leaving', 'yes')
+    await expect(map).toHaveAttribute('data-saw-entering', 'yes')
+    // what left is taken off the map once it has faded, and nothing stays half arrived
+    await expect(page.locator('.station-map .leaving, .station-map .entering')).toHaveCount(0)
+  })
+
+  test('with reduced motion, bubbles appear and go at once', async ({ page }) => {
+    await openFromFurtherOut(page)
+    const map = page.locator('.station-map')
+    const shown = page.locator('.area-bubble.town:not(.mini)')
+    await expect(shown.first()).toBeVisible()
+    await expect(shown.first().locator('> span')).toHaveCSS('transition-duration', /^(0s|1e-05s)(, (0s|1e-05s))*$/)
+    await watchBubbles(page)
+    const before = await page.locator('.area-bubble.town').count()
+    const bubble = await bubbleInTheClear(page, 'town')
+    await page.mouse.click(bubble.x, bubble.y)
+    await expect(map).not.toHaveAttribute('data-band', 'region')
+    await expect.poll(() => page.locator('.area-bubble.town').count()).not.toBe(before)
+    await page.waitForTimeout(300)
+    await expect(map).not.toHaveAttribute('data-saw-leaving')
+    await expect(map).not.toHaveAttribute('data-saw-entering')
+  })
+
   test('from further out than a town, only the signs that stand out are left', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
     await openWithPosition(page)

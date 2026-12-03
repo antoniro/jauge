@@ -39,6 +39,17 @@ export function quietBox(x: number, y: number): Box {
   return { x: x - QUIET_TAG.width / 2, y: y - QUIET_TAG.height - QUIET_LIFT / 2, ...QUIET_TAG }
 }
 
+/**
+ * The room a town bubble is sure to take before it is drawn and measured: a little less than it will. Two bubbles
+ * whose sure rooms overlap can never both be shown, so the dearer one is not put on the map at all.
+ */
+export function sureBubbleBox(x: number, y: number, name: string): Box {
+  // the styles cut a name at 104 px; a letter is about 6.4 px wide, and the price under it about 40 px
+  const width = Math.min(Math.max(name.length * 6.4, 40), 104)
+  const height = BUBBLE_HEIGHT - 12
+  return { x: x - width / 2, y: y - height / 2, width, height }
+}
+
 /** A bubble is centred on (x, y) and as wide as its text (`ownWidth`). */
 export function bubbleBox(x: number, y: number, ownWidth: number): Box {
   const width = ownWidth + 2 * BUBBLE_GAP

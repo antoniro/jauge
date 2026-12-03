@@ -17,11 +17,11 @@ import type { Bounds, Place } from '../../domain/places'
 import { roadKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import type { Box } from './declutter'
-import { QUIET_LIFT, bubbleBox, claim, quietBox, signBox } from './declutter'
+import { QUIET_LIFT, bubbleBox, claim, quietBox, signBox, sureBubbleBox } from './declutter'
 import type { LabelLayer } from './labels'
 import { labelsOnScreen, nearestLabel, placeLabelLayers, namesPartOfTown } from './labels'
 import type { Tag } from './markers'
-import { areaBubble, priceSign, sync } from './markers'
+import { areaBubble, priceSign, repriceBubble, sync } from './markers'
 import { cssColour, recolour, styleUrl, withoutPatterns } from './style'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -57,7 +57,10 @@ const QUEBEC: Bounds = [-74.9, 45, -70.8, 47.2]
 const QUEBEC_MIDDLE: Point = { lat: (QUEBEC[1] + QUEBEC[3]) / 2, lon: (QUEBEC[0] + QUEBEC[2]) / 2 }
 
 const MAX_QUIET_TAGS = 80
-const MAX_AREA_BUBBLES = 60
+const MAX_AREA_BUBBLES = 90
+/** The cheapest first, and always in the same order: two bubbles at the same price never swap places. */
+const cheapestFirst = (a: { price: number; key: string }, b: { price: number; key: string }) =>
+  a.price - b.price || (a.key < b.key ? -1 : 1)
 /** Town bubbles are kept ready this far past the edges of the screen (px), so that they slide in with the map. */
 const AREA_MARGIN = 90
 const SHORT_REGION: Record<string, string> = {
@@ -77,6 +80,9 @@ const OUR_MOVE_MS = 80
 const TOWN_ZOOM = 11
 /** A place is never shown closer than this, however small it is. */
 const OVERVIEW_ZOOM = 13.2
+
+/** While the map moves, what it shows (which bubbles, which tags) is worked out again this often, in ms. */
+const REDRAW_MS = 100
 
 /** A tap on a bubble steps in at least this many zoom levels: its group breaks apart into smaller ones. */
 const STEP_IN = 1.25
@@ -164,6 +170,10 @@ export class PriceMap {
   private readonly signs = new Map<string, Tag>()
   private readonly quietTags = new Map<string, Tag>()
   private readonly areaBubbles = new Map<string, Tag>()
+  /** what each town or region bubble stands for right now: a tap on it frames that */
+  private shownAreas = new Map<string, AreaPrice>()
+  private shownRegions = new Map<string, AreaPrice>()
+  private drawnAt = 0
   private readonly regionBubbles = new Map<string, Tag>()
   private position: Point | null = null
   private positionDot: maplibregl.Marker | null = null
@@ -217,9 +227,7 @@ export class PriceMap {
           ),
         )
         if (pricesChanged) this.drawRegionPrices()
-        this.updateBand()
-        this.drawQuietPrices()
-        this.drawAreaPrices()
+        this.draw()
       }
       this.marks = marks
       for (const [id, { el }] of this.signs) {
@@ -367,16 +375,16 @@ export class PriceMap {
       // a move the person made themselves (a window that changes size also "moves" the map, and is not one)
       if ('originalEvent' in e && e.originalEvent) this.letGo()
     })
-    map.on('move', () => this.declutter())
-    map.on('zoom', () => this.updateBand())
-    map.on('moveend', () => {
-      this.updateBand()
-      this.drawQuietPrices()
+    // While the map moves, MapLibre keeps every marker on its spot; which markers there are is worked out again
+    // a few times a second, so bubbles and tags come and go with the finger and not once it has stopped.
+    map.on('move', () => {
+      if (performance.now() - this.drawnAt >= REDRAW_MS) this.draw()
+      else this.declutter()
     })
+    map.on('moveend', () => this.draw())
     // place names are only known once the map has finished drawing them
     map.on('idle', () => {
-      this.learnNeighbourhoods()
-      this.drawAreaPrices()
+      if (this.learnNeighbourhoods()) this.draw()
       this.reportAway()
     })
 
@@ -504,6 +512,15 @@ export class PriceMap {
 
   // ---------- what is drawn ----------
 
+  /** Makes the bubbles, the tags and the signs match what the map is showing now. */
+  private draw() {
+    this.drawnAt = performance.now()
+    this.updateBand()
+    this.drawQuietPrices()
+    this.drawAreaPrices()
+    this.declutter()
+  }
+
   private updateBand() {
     const band = bandAt(this.map.getZoom(), this.pricedInView(), this.band)
     if (band === this.band) return
@@ -513,16 +530,24 @@ export class PriceMap {
     for (const { id, opacity } of this.labelLayers) {
       this.map.setPaintProperty(id, 'text-opacity', band === 'area' ? 0 : opacity)
     }
-    this.declutter()
   }
 
   /** How many stations selling the fuel are on screen. */
   private pricedInView() {
-    const view = this.map.getBounds()
     const { fuel } = this
+    const inView = this.inView()
     let count = 0
-    for (const s of this.stations) if (s.prices[fuel] != null && view.contains(lngLat(s))) count++
+    for (const s of this.stations) if (s.prices[fuel] != null && inView(s)) count++
     return count
+  }
+
+  /** Says whether a point is in what the map shows, `margin` px past its edges included. */
+  private inView(margin = 0) {
+    const { clientWidth, clientHeight } = this.box
+    const northWest = this.map.unproject([-margin, -margin])
+    const southEast = this.map.unproject([clientWidth + margin, clientHeight + margin])
+    return (p: Point) =>
+      p.lon >= northWest.lng && p.lon <= southEast.lng && p.lat <= northWest.lat && p.lat >= southEast.lat
   }
 
   /** A dot for every station selling the fuel that has no solid sign. */
@@ -546,10 +571,10 @@ export class PriceMap {
     const { fuel } = this
     const wanted = new Map<string, { station: Station; price: number }>()
     if (this.band === 'near') {
-      const view = this.map.getBounds()
+      const inView = this.inView()
       const signed = new Set(this.signed)
       this.stations
-        .filter((s) => s.prices[fuel] != null && !signed.has(s.id) && view.contains(lngLat(s)))
+        .filter((s) => s.prices[fuel] != null && !signed.has(s.id) && inView(s))
         .sort((a, b) => a.prices[fuel]! - b.prices[fuel]!)
         .slice(0, MAX_QUIET_TAGS)
         .forEach((station) => wanted.set(station.id, { station, price: station.prices[fuel]! }))
@@ -562,27 +587,39 @@ export class PriceMap {
         QUIET_LIFT,
       ),
     )
-    this.declutter()
   }
 
-  /** Area: the lowest price of each town around what the map shows, cheapest first when there are too many. */
+  /**
+   * Area: the lowest price of each town around what the map shows, the cheapest where two would overlap.
+   * A bubble that is still wanted is not touched; one whose town now has another lowest price (another zoom step
+   * groups it differently) only gets the new price written on it.
+   */
   private drawAreaPrices() {
     let wanted = new Map<string, AreaPrice>()
     if (this.band === 'area') {
-      const { clientWidth, clientHeight } = this.box
-      const northWest = this.map.unproject([-AREA_MARGIN, -AREA_MARGIN])
-      const southEast = this.map.unproject([clientWidth + AREA_MARGIN, clientHeight + AREA_MARGIN])
-      const around = this.areasAt(stepOf(this.map.getZoom())).filter(
-        (a) => a.lon >= northWest.lng && a.lon <= southEast.lng && a.lat <= northWest.lat && a.lat >= southEast.lat,
-      )
-      if (around.length > MAX_AREA_BUBBLES) around.sort((a, b) => a.price - b.price).splice(MAX_AREA_BUBBLES)
-      wanted = new Map(around.map((area) => [area.key, area]))
+      // a little past the edges, so that bubbles are there before the map brings them in
+      const around = this.areasAt(stepOf(this.map.getZoom())).filter(this.inView(AREA_MARGIN)).sort(cheapestFirst)
+      // a bubble that a cheaper one is sure to cover is not put on the map: fewer things to move with it
+      const taken: Box[] = []
+      const clear = around.filter((area) => {
+        const { x, y } = this.map.project(lngLat(area))
+        return claim(taken, sureBubbleBox(x, y, area.name))
+      })
+      wanted = new Map(clear.slice(0, MAX_AREA_BUBBLES).map((area) => [area.key, area]))
     }
-    const changed = sync(this.areaBubbles, wanted, (area) => {
-      const zoomIn = () => this.stepInto(area)
-      return this.pin(areaBubble('town', area.name, area.name, area.price, zoomIn), area, 'center')
-    })
-    if (changed) this.declutter()
+    this.shownAreas = wanted
+    sync(
+      this.areaBubbles,
+      wanted,
+      ({ key, name, price, lat, lon }) => {
+        const zoomIn = () => {
+          const area = this.shownAreas.get(key)
+          if (area) this.stepInto(area)
+        }
+        return this.pin(areaBubble('town', name, name, price, zoomIn), { lat, lon }, 'center')
+      },
+      (el, area) => repriceBubble(el, area.name, area.price),
+    )
   }
 
   /** The town bubbles of a zoom step. */
@@ -609,20 +646,28 @@ export class PriceMap {
     for (const { key, name, lat, lon, kind } of labelsOnScreen(this.map, this.labelLayers)) {
       if (namesPartOfTown(kind)) known.set(key, { key, name, lat, lon })
     }
+    if (known.size === before) return false
     // the bubbles of that zoom level are named again
-    if (known.size > before)
-      for (const step of this.areas.keys()) if (Math.floor(step) === level) this.areas.delete(step)
+    for (const step of this.areas.keys()) if (Math.floor(step) === level) this.areas.delete(step)
+    return true
   }
 
   /** Region: one bubble per administrative region. They are always there; the styles show them only from far away. */
   private drawRegionPrices() {
-    const wanted = new Map(regionPrices(this.stations, this.fuel).map((region) => [region.key, region]))
-    sync(this.regionBubbles, wanted, (region) => {
-      const name = SHORT_REGION[region.name] ?? region.name
-      // close enough for the towns of the region to show
-      const zoomIn = () => this.stepInto(region, REGIONS_BELOW_ZOOM + 0.6)
-      return this.pin(areaBubble('region', name, region.name, region.price, zoomIn), region, 'center')
-    })
+    this.shownRegions = new Map(regionPrices(this.stations, this.fuel).map((region) => [region.key, region]))
+    sync(
+      this.regionBubbles,
+      this.shownRegions,
+      ({ key, name, price, lat, lon }) => {
+        const zoomIn = () => {
+          const region = this.shownRegions.get(key)
+          // close enough for the towns of the region to show
+          if (region) this.stepInto(region, REGIONS_BELOW_ZOOM + 0.6)
+        }
+        return this.pin(areaBubble('region', SHORT_REGION[name] ?? name, name, price, zoomIn), { lat, lon }, 'center')
+      },
+      (el, region) => repriceBubble(el, region.name, region.price),
+    )
   }
 
   /** Whatever would sit on top of something more important steps back (the "mini" style: a sign shrinks to a dot, a tag or a bubble hides). */
@@ -638,7 +683,7 @@ export class PriceMap {
       tag.width ||= tag.el.offsetWidth // measured once it is laid out
       return bubbleBox(x, y, tag.width)
     }
-    const byPrice = (tags: Map<string, Tag>) => [...tags.values()].sort((a, b) => a.price - b.price)
+    const byPrice = (tags: Map<string, Tag>) => [...tags.values()].sort(cheapestFirst)
 
     if (this.band === 'region') {
       // the regions closest to the person keep their bubble
