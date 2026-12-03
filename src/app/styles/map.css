@@ -261,6 +261,8 @@
   z-index: 2;
   padding: 0;
   cursor: pointer;
+  /* a town bubble that a sign would cover is moved aside (`translate`, set by PriceMap): it slides there */
+  transition: translate 0.16s ease-out;
 }
 .area-bubble > span {
   display: flex;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Box } from './declutter'
 import {
   REFERENCE_PLACES,
+  asideFrom,
   claim,
   claimEach,
   clearDots,
@@ -73,6 +74,127 @@ describe('bubbles that would overlap', () => {
     const here = [item('town', 0, 2), item('cheap village', 10, 3, ['town']), item('city', 60, 1)]
     const before = shown(here)
     expect(shown([...here, item('edge', 300, 0)])).toEqual(['edge', ...before])
+  })
+
+  describe('with a city people know among them', () => {
+    /** As `shown`, where `known` outrank everything else (and so win over it). */
+    const shownWith = (known: string[], items: Item[], taken: Box[] = []) => {
+      const outranks = (a: Item, b: Item) => known.includes(a.name) && !known.includes(b.name)
+      return claimEach(
+        [...items].sort((a, b) => a.order - b.order),
+        wide,
+        taken,
+        (a, b) => outranks(a, b) || (!outranks(b, a) && wins(a, b)),
+        outranks,
+      ).map((it) => it.name)
+    }
+
+    it('the city keeps the space, whatever the village wins over otherwise', () => {
+      const items = [item('city', 0, 1), item('cheap village', 10, 2, ['city'])]
+      expect(shownWith(['city'], items)).toEqual(['city'])
+      expect(shownWith([], items)).toEqual(['cheap village'])
+    })
+
+    it('is never left hidden by a village: it takes the room back from one that came after it stepped back', () => {
+      // the city loses to the cheap city beside it, which then steps back for a cheaper one further on; a village
+      // took the room in between: without the last word, the city would stay hidden behind the village
+      const items = [
+        item('cheap city', 20, 1),
+        item('city', 0, 2),
+        item('cheaper city', 45, 3, ['cheap city']),
+        item('village', -25, 4),
+      ]
+      const cities = ['city', 'cheap city', 'cheaper city']
+      expect(shownWith(cities, items)).toEqual(['city', 'cheaper city'])
+      // the same four as plain places: the first to be clear keeps the room
+      expect(shownWith([], [...items.slice(0, 3), item('village', -25, 0)])).toEqual(['village', 'cheaper city'])
+    })
+
+    it('still gives way to a sign', () => {
+      const taken = [{ x: 0, y: 0, width: 10, height: 10 }]
+      expect(shownWith(['city'], [item('city', 0, 1), item('village', 40, 2)], taken)).toEqual(['village'])
+    })
+
+    it('leaves the others as they were when it is clear of them', () => {
+      const here = [item('town', 0, 2), item('cheap village', 10, 3, ['town'])]
+      expect(shownWith(['city'], [...here, item('city', 100, 1)])).toEqual(['city', ...shown(here)])
+    })
+  })
+})
+
+describe('a bubble that a sign would cover', () => {
+  const sign: Box = { x: 100, y: 100, width: 62, height: 34 }
+  const bubble = (x: number, y: number): Box => ({ x, y, width: 80, height: 48 })
+  const moved = (b: Box, by: { dx: number; dy: number }): Box => ({ ...b, x: b.x + by.dx, y: b.y + by.dy })
+
+  it('stays where it is when no sign is in its way', () => {
+    expect(asideFrom([sign], bubble(300, 100), 48)).toEqual({ dx: 0, dy: 0 })
+    expect(asideFrom([], bubble(100, 100), 48)).toEqual({ dx: 0, dy: 0 })
+    // touching is not overlapping
+    expect(asideFrom([sign], bubble(162, 100), 48)).toEqual({ dx: 0, dy: 0 })
+  })
+
+  it("slides the shortest way out when only the sign's corner is in it", () => {
+    // 12 px of the sign are over its left edge, 21 px over its top: it goes right
+    const corner = bubble(150, 113)
+    expect(asideFrom([sign], corner, 48)).toEqual({ dx: 12, dy: 0 })
+    expect(free([sign], moved(corner, asideFrom([sign], corner, 48)!))).toBe(true)
+    // and the other way round: it goes down
+    expect(asideFrom([sign], bubble(120, 125), 48)).toEqual({ dx: 0, dy: 9 })
+    expect(asideFrom([sign], bubble(30, 80), 48)).toEqual({ dx: -10, dy: 0 })
+    expect(asideFrom([sign], bubble(90, 60), 48)).toEqual({ dx: 0, dy: -8 })
+  })
+
+  it('always clears a sign standing right in its middle, straight up or down', () => {
+    for (let y = 60; y <= 130; y += 5) {
+      const under = bubble(91, y)
+      const aside = asideFrom([sign], under, 48)
+      expect(aside, `bubble at ${y}`).not.toBeNull()
+      expect(aside!.dx).toBe(0)
+      expect(free([sign], moved(under, aside!))).toBe(true)
+    }
+  })
+
+  it('never goes farther than it may: with no short way out, it has no room', () => {
+    const big: Box = { x: 0, y: 0, width: 400, height: 400 }
+    expect(asideFrom([big], bubble(160, 176), 48)).toBeNull()
+    expect(asideFrom([sign], bubble(120, 125), 8)).toBeNull()
+  })
+
+  it('does not slide out of one sign into another', () => {
+    // the short way out of the first sign is to the right, where a second one stands: it goes down, the next shortest
+    const second: Box = { x: 170, y: 100, width: 62, height: 34 }
+    const corner = bubble(150, 113)
+    const aside = asideFrom([sign, second], corner, 48)!
+    expect(aside).toEqual({ dx: 0, dy: 21 })
+    expect(free([sign, second], moved(corner, aside))).toBe(true)
+  })
+
+  it('moves by whole px, the same way each time', () => {
+    const aside = asideFrom([sign], bubble(150.4, 113.2), 48)!
+    expect(Number.isInteger(aside.dx) && Number.isInteger(aside.dy)).toBe(true)
+    expect(free([sign], moved(bubble(150.4, 113.2), aside))).toBe(true)
+    expect(asideFrom([sign], bubble(150.4, 113.2), 48)).toEqual(aside)
+  })
+
+  it("Montréal chosen as the place, from far out: the best price's sign stands in Montréal's bubble, which slides clear and shows", () => {
+    // as reported at zoom 8.5 on a phone: the sign of the cheapest station of the place at (131, 458), Montréal's
+    // bubble around (190, 421)
+    const best = signBox(131, 458, false, false)
+    const montreal = sureBubbleBox(190, 421, 'Montréal')
+    expect(free([best], montreal)).toBe(false)
+    const aside = asideFrom([best], montreal, 48)!
+    const room = moved(montreal, aside)
+    expect(Math.abs(aside.dx) + Math.abs(aside.dy)).toBeLessThanOrEqual(24)
+    const taken = [best]
+    expect(
+      claimEach(
+        ['Montréal'],
+        () => room,
+        taken,
+        () => true,
+      ),
+    ).toEqual(['Montréal'])
   })
 })
 
