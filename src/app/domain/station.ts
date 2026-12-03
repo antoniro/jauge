@@ -25,18 +25,83 @@ export interface Station extends Point {
 /** What a station is called on screen: its banner, or its own name when it has none. */
 export const stationName = (s: Station) => s.brand ?? s.name
 
+/** The words that stay in lower case inside a French place name: "Saint-Roch-de-l'Achigan", "Venise-en-Québec". */
+const SMALL_WORDS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'sur', 'sous', 'en', 'et', 'à', 'au', 'aux'])
+const capitalised = (word: string) => word.charAt(0).toLocaleUpperCase('fr') + word.slice(1)
+const written = new Map<string, string>()
+
+/**
+ * A place name written the way French place names are: a capital on every word but the small ones inside the
+ * name ("Sainte-Catherine-de-la-Jacques-Cartier", "Val-d'Or", "L'Île-Perrot"). The Régie writes some towns in
+ * capitals, shortens "Saint" now and then, and adds what a merged town is made of: "SAINT-ROCH-DE-L'ACHIGAN",
+ * "St-Jean-sur-Richelieu", "Hemmingford (village & canton)".
+ */
+export function placeName(asWritten: string): string {
+  const known = written.get(asWritten)
+  if (known != null) return known
+  let name = asWritten
+    .trim()
+    .replace(/\s*\([^)]*\)$/, '')
+    .replace(/\s*-\s*/g, '-')
+    .replace(/(^|[\s-])st(e?)-/gi, '$1Saint$2-')
+  // all in capitals (or with none), the capitals say nothing: start again from small letters
+  const capitals = name.replace(/[^\p{Lu}]/gu, '').length
+  const smalls = name.replace(/[^\p{Ll}]/gu, '').length
+  const recased = capitals > smalls || capitals === 0
+  if (recased) name = name.toLocaleLowerCase('fr')
+  // words, each with what comes before it: a space, a hyphen, or a dash that starts another name ("Rosemont–La Petite-Patrie")
+  name = name.replace(/(^|[\s\-–—]+)([^\s\-–—]+)/gu, (_all, before: string, word: string) => {
+    const starts = before === '' || /[–—]/.test(before)
+    const elided = /^([ld])(['’])(.+)$/i.exec(word)
+    if (elided) {
+      const [, letter, apostrophe, rest] = elided
+      return before + (starts ? letter.toUpperCase() : letter.toLowerCase()) + apostrophe + capitalised(rest)
+    }
+    if (!starts && SMALL_WORDS.has(word.toLocaleLowerCase('fr'))) return before + word.toLocaleLowerCase('fr')
+    // a word after a space is left as it was written, unless the capitals said nothing ("Gouvernement régional")
+    if (!recased && /\s$/.test(before)) return before + word
+    const whole = capitalised(word)
+    return before + (recased ? whole.replace(/^Mc(\p{L})/u, (_mc, next: string) => `Mc${next.toUpperCase()}`) : whole)
+  })
+  written.set(asWritten, name)
+  return name
+}
+
 /** "37 rue Ontario, CP 69, Notre-Dame-du-Nord": the street comes first and the town last, whatever is in between. */
 function addressParts(address: string) {
   const parts = address.split(',').map((part) => part.trim())
   const street = parts[0]
-  const town = parts.length > 1 ? parts[parts.length - 1] : ''
-  // the Régie writes some towns in capitals
-  const shouted = town !== '' && town === town.toUpperCase()
-  return { street, town: shouted ? town.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase()) : town }
+  return { street, town: parts.length > 1 ? placeName(parts[parts.length - 1]) : '' }
 }
 
 /** The town a station's address ends with. */
 export const townOf = (s: Station) => addressParts(s.address).town
+
+/** A name without capitals or accents, a space and a hyphen being the same: how two spellings of one place compare. */
+export const sameName = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/’/g, "'")
+    .replace(/[\s\-–—]+/g, '-')
+
+/**
+ * What tells one town from another: its name, however it is spelled ("RIVIERE-DU-LOUP" and "Rivière-du-Loup" are
+ * one town), and its region, since two towns can share a name.
+ */
+export const townKey = (s: Station) => `${sameName(townOf(s))}|${s.region}`
+
+/** The name of a town as most of its stations write it, with its accents when some leave them out. */
+export function townName(stations: Station[]): string {
+  const spellings = new Map<string, number>()
+  for (const s of stations) spellings.set(townOf(s), (spellings.get(townOf(s)) ?? 0) + 1)
+  const accents = (name: string) => name.normalize('NFD').length - name.length
+  return [...spellings]
+    .sort(([a, na], [b, nb]) => nb - na || accents(b) - accents(a) || (a < b ? -1 : 1))
+    .map(([name]) => name)[0]
+}
 
 /** Street and town, as shown under a station's name. */
 export function stationWhere(s: Station) {

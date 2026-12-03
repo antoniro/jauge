@@ -1,7 +1,7 @@
 // Places the person can choose to look at by hand. Terms: GLOSSARY.md.
 import { roadKm } from './ranking'
 import type { Fuel, Point, Station } from './station'
-import { townOf } from './station'
+import { townKey, townName, townOf } from './station'
 
 /** West, south, east, north. */
 export type Bounds = [number, number, number, number]
@@ -26,9 +26,8 @@ export const middle = (values: number[]) => values.toSorted((a, b) => a - b)[val
 export function townsWithStations(stations: Station[]): Town[] {
   const groups = new Map<string, Station[]>()
   for (const s of stations) {
-    const town = townOf(s)
-    if (!town) continue
-    const key = `${town}|${s.region}`
+    if (!townOf(s)) continue
+    const key = townKey(s)
     const group = groups.get(key)
     if (group) group.push(s)
     else groups.set(key, [s])
@@ -38,7 +37,7 @@ export function townsWithStations(stations: Station[]): Town[] {
       const lats = group.map((s) => s.lat)
       const lons = group.map((s) => s.lon)
       return {
-        name: townOf(group[0]),
+        name: townName(group),
         region: group[0].region,
         stations: group.length,
         // in the middle of its stations
@@ -53,9 +52,9 @@ export function townsWithStations(stations: Station[]): Town[] {
 /** The town a station is in, as the place search gives it; the station's own spot when its address names none. */
 export function townAround(stations: Station[], station: Station): Place {
   const name = townOf(station)
-  const town = name && townsWithStations(stations).find((t) => t.name === name && t.region === station.region)
+  const ofTown = name ? stations.filter((s) => townKey(s) === townKey(station)) : []
   return (
-    town || {
+    townsWithStations(ofTown)[0] ?? {
       name: name || station.name,
       lat: station.lat,
       lon: station.lon,
