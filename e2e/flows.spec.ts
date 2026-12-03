@@ -9,6 +9,7 @@ import {
   openFromFurtherOut,
   openWithPosition,
   prepare,
+  type Saved,
   stationsAsOf,
   stationsUnchangedSince,
 } from './support.ts'
@@ -1013,9 +1014,17 @@ test.describe('the map', () => {
     expect(spot.x).toBeLessThan(width)
     expect(spot.y).toBeGreaterThan(0)
     expect(spot.y).toBeLessThan(height)
-    // and so is the price it advertised: on a sign, a tag or a smaller bubble
+    // and so is the price it advertised: on a sign, a tag or a smaller bubble (several stations of a city can
+    // post that price, some of them just past the edges of the screen: one on screen is enough)
     const prices = page.locator('.price-sign:not(.mini):not(.gone) span, .area-bubble.town:not(.mini) b')
-    await expect(prices.filter({ hasText: bubble.price! }).first()).toBeInViewport()
+    const onScreen = () =>
+      prices.filter({ hasText: bubble.price! }).evaluateAll((all) =>
+        all.some((el) => {
+          const { left, right, top, bottom } = el.getBoundingClientRect()
+          return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight
+        }),
+      )
+    await expect.poll(onScreen).toBe(true)
   })
 
   test('tapping a region bubble steps in where the bubble was, close enough to show prices there', async ({
@@ -1183,6 +1192,57 @@ test.describe('the map', () => {
       expect(Math.min(...above)).toBeGreaterThan(Math.max(...below))
     })
   }
+
+  /**
+   * Prices with which the lowest of Montréal is at the station in the very middle of the town, where the town's
+   * bubble sits: with Montréal chosen as the place, the orange sign stands right in the bubble's place.
+   */
+  const cheapestInTheMiddle = (stations: Saved[]) => {
+    const town = (s: Saved) => s.a.split(',').pop()!.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    const middle = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]
+    const ofTown = stations.filter((s) => town(s) === 'montreal' && s.p.R != null)
+    const [lat, lon] = [middle(ofTown.map((s) => s.lat)), middle(ofTown.map((s) => s.lon))]
+    const far = (s: Saved) => Math.hypot(s.lat - lat, (s.lon - lon) * 0.7)
+    ofTown.reduce((a, b) => (far(b) < far(a) ? b : a)).p.R = 120
+  }
+  const bubbleOf = (page: import('@playwright/test').Page, name: string) =>
+    page.locator('.area-bubble.town:not(.mini)').filter({ has: page.getByText(name, { exact: true }) })
+
+  test("a town's bubble moves clear of the best price's sign instead of going", async ({ page }) => {
+    await openFromFurtherOut(page, { prices: cheapestInTheMiddle })
+    await expect(page.locator('.station-map')).toHaveAttribute('data-band', 'area')
+    const sign = page.locator('.price-sign.best:not(.mini) span')
+    await expect(sign).toHaveText('120,0')
+    // the town still has its bubble, with that price
+    const bubble = bubbleOf(page, 'Montréal').locator('span')
+    await expect(bubble).toBeVisible()
+    await expect(bubble).toContainText('120,0')
+    await mapAtRest(page)
+    await page.waitForTimeout(300)
+    const [above, beside] = [(await sign.boundingBox())!, (await bubble.boundingBox())!]
+    // beside the sign, not under it
+    const apart =
+      beside.x >= above.x + above.width - 1 ||
+      beside.x + beside.width <= above.x + 1 ||
+      beside.y >= above.y + above.height - 1 ||
+      beside.y + beside.height <= above.y + 1
+    expect(apart).toBe(true)
+    // and still over its town: the sign's station, where the bubble would be, is within the bubble's own size of it
+    const station = { x: above.x + above.width / 2, y: above.y + above.height }
+    expect(Math.abs(beside.x + beside.width / 2 - station.x)).toBeLessThan(beside.width)
+    expect(Math.abs(beside.y + beside.height / 2 - station.y)).toBeLessThan(beside.height + 12)
+  })
+
+  test('a bubble that moves aside for a sign slides there, and does not jump', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openFromFurtherOut(page, { prices: cheapestInTheMiddle })
+    const bubble = bubbleOf(page, 'Montréal')
+    await expect(bubble).toBeVisible()
+    // it has been moved from its spot, and such a move is drawn over a moment
+    await expect(bubble).not.toHaveCSS('translate', 'none')
+    await expect(bubble).toHaveCSS('transition-property', 'translate')
+    await expect(bubble).toHaveCSS('transition-duration', '0.16s')
+  })
 
   test("no bubble sits under the button for the map's credits", async ({ page }) => {
     await openFromFurtherOut(page, { credits: true })

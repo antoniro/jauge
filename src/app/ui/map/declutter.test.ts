@@ -108,6 +108,8 @@ describe('bubbles that would overlap', () => {
       expect(shownWith(cities, items)).toEqual(['city', 'cheaper city'])
       // the same four as plain places: the first to be clear keeps the room
       expect(shownWith([], [...items.slice(0, 3), item('village', -25, 0)])).toEqual(['village', 'cheaper city'])
+      // and what that village was hiding, clear of the city, gets the room it left
+      expect(shownWith(cities, [...items, item('hamlet', -50, 5)])).toEqual(['city', 'cheaper city', 'hamlet'])
     })
 
     it('still gives way to a sign', () => {

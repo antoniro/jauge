@@ -49,12 +49,9 @@ export function claimEach<T>(
     const inTheWay = inTheWayOf(item)
     if (inTheWay.every((other) => wins(item, other))) takeRoom(item, inTheWay)
   }
-  // a second chance, in the usual order, for those whose way is clear now
-  for (const item of fits) {
-    if (!kept.includes(item) && !inTheWayOf(item).length) kept.push(item)
-  }
-  // and the room of one left out goes to it when it outranks all that is in its way: each time, something gives
-  // way to something that outranks it, so this ends
+  // Then those left out, in the usual order, until nothing changes: one whose way is clear now gets its room
+  // again, and one that outranks all that is in its way takes that room. Each time a bubble is added, or some
+  // give way to one that outranks them, so this ends.
   for (let changed = true; changed;) {
     changed = false
     for (const item of fits) {

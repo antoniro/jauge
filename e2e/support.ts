@@ -10,9 +10,14 @@ const history = (price: (fuel: string) => string) =>
   ['R', 'S', 'D'].map((f) => `2026-11-24T14:00:00Z,${f},${price(f)}\n`).join('') +
   '2026-11-25T15:10:00Z,R,144.9\n2026-11-26T12:40:00Z,R,141.9\n'
 
-/** The stations, with prices dating from `iso`. By default they are ten minutes old; older, the collector has stopped. */
-export function stationsAsOf(iso: string) {
-  return JSON.stringify({ ...JSON.parse(stations), generatedAt: iso })
+/**
+ * The stations, with prices dating from `iso`. By default they are ten minutes old; older, the collector has stopped.
+ * `change` gives some of them other prices first.
+ */
+export function stationsAsOf(iso: string, change: (stations: Saved[]) => void = () => {}) {
+  const saved = JSON.parse(stations)
+  change(saved.stations)
+  return JSON.stringify({ ...saved, generatedAt: iso })
 }
 
 /** The same stations, as if none of their prices had changed since `iso`. */
@@ -61,15 +66,22 @@ const emptyStyle = (credits: boolean) => ({
  * `pricesAsOf` is when our prices date from: ten minutes before the test's moment by default.
  * With `credits`, the map has credits to show, as the real one does.
  * With `styleAfterMs`, the map style arrives that late, as on a slow phone: the cards show before the map has loaded.
+ * `prices` gives some stations other prices than the fixed ones.
  */
 export async function prepare(
   page: Page,
-  { timers = false, pricesAsOf = '2026-11-26T21:20:00Z', credits = false, styleAfterMs = 0 } = {},
+  {
+    timers = false,
+    pricesAsOf = '2026-11-26T21:20:00Z',
+    credits = false,
+    styleAfterMs = 0,
+    prices = (_stations: Saved[]) => {},
+  } = {},
 ) {
   if (timers) await page.clock.install({ time: NOW })
   else await page.clock.setFixedTime(NOW)
   await page.route(`${DATA}stations.json`, (r) =>
-    r.fulfill({ contentType: 'application/json', body: stationsAsOf(pricesAsOf) }),
+    r.fulfill({ contentType: 'application/json', body: stationsAsOf(pricesAsOf, prices) }),
   )
   await page.route(`${DATA}meta.json`, (r) =>
     r.fulfill({ json: { generatedAt: '2026-11-26T20:25:00Z', since: '2026-11-24T14:00:00Z', stations: 344 } }),
@@ -92,7 +104,7 @@ const brossard = {
   lon: -73.46451,
   bounds: bounds((JSON.parse(stations).stations as Saved[]).filter((s) => /, brossard$/i.test(s.a))),
 }
-type Saved = {
+export type Saved = {
   n: string
   b: string | null
   a: string
