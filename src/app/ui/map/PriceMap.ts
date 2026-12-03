@@ -61,6 +61,9 @@ const SAME_SPOT_KM = 0.08
 /** A move that begins this soon after we moved the camera is ours, not the person's. */
 const OUR_MOVE_MS = 80
 
+/** When the person and a station cannot be framed together, the person is shown at least this close. */
+const TOWN_ZOOM = 11
+
 /** Air kept between what the map frames and what covers it, in px: a sign rises above its station and is wider than it. */
 const ROOM = { above: 20, below: 24, beside: 64 }
 
@@ -124,6 +127,7 @@ export class PriceMap {
   private signed: string[] = []
   private marks: Marks = {}
   private start: Point | null = null
+  private cover = { top: 0, bottom: 0, left: 0 }
   private padding = { top: 0, bottom: 0, left: 0, right: 0 }
 
   private readonly signs = new Map<string, Tag>()
@@ -217,6 +221,7 @@ export class PriceMap {
       if (view === this.lastView && camera !== 'again') return
       this.lastView = view
       this.start = start
+      this.cover = cover
       this.padding = {
         top: cover.top + ROOM.above,
         bottom: cover.bottom + ROOM.below,
@@ -239,7 +244,7 @@ export class PriceMap {
         // stay around it, close enough to read every price
         this.ease({ center: lngLat(selected), zoom: Math.max(this.map.getZoom(), 12.6) }, 800)
       } else {
-        this.fit(new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected)), 14.2, 850)
+        this.fit(new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected)), 14.2, 850, start)
       }
     })
   }
@@ -315,7 +320,12 @@ export class PriceMap {
     this.map.easeTo({ ...camera, padding: this.padding, duration, essential: true })
   }
 
-  private fit(bounds: maplibregl.LngLatBoundsLike, maxZoom: number, ms: number) {
+  /**
+   * Frames `bounds` in the part of the map left clear. When that part is too thin to frame them (a narrow window
+   * with the list and an unfolded card beside the map), the camera centres on `fallback` instead, in what is left
+   * clear: the person, so that "Ma position" always shows them.
+   */
+  private fit(bounds: maplibregl.LngLatBoundsLike, maxZoom: number, ms: number, fallback?: Point) {
     // MapLibre remembers its padding, and fitting bounds adds the new padding on top of it: once some is set,
     // it finds no room and gives up. So the camera is worked out with the new padding in place, the old one is
     // put back, and camera and padding then glide together.
@@ -325,6 +335,19 @@ export class PriceMap {
     const camera = this.map.cameraForBounds(bounds, { maxZoom })
     this.map.setPadding(before)
     if (camera) this.ease(camera, ms)
+    else if (fallback) this.centreOn(fallback, maxZoom, ms)
+  }
+
+  /** Centres on `at`, in whatever the covers leave clear, without the air kept around: it fits any window. */
+  private centreOn(at: Point, maxZoom: number, ms: number) {
+    const { clientWidth: width, clientHeight: height } = this.box
+    const { top, bottom, left } = this.cover
+    // a cover wider (or taller) than the window itself would still not fit: then it is halved until it does
+    const fits = (covered: number, size: number) => (covered < size ? 1 : size / 2 / covered)
+    const across = fits(left, width)
+    const down = fits(top + bottom, height)
+    this.padding = { top: top * down, bottom: bottom * down, left: left * across, right: 0 }
+    this.ease({ center: lngLat(at), zoom: Math.min(maxZoom, Math.max(this.map.getZoom(), TOWN_ZOOM)) }, ms)
   }
 
   private flyTo(to: Point, zoom: number, ms: number) {

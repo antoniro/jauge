@@ -625,6 +625,35 @@ test.describe('the map', () => {
     await myPosition()
   })
 
+  test('"Ma position" shows the person beside an unfolded card, even in a narrow window', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'a window beside the list')
+    // 950 px wide: the list and the unfolded card leave a strip of about 100 px of map, too thin to frame the
+    // person and the station together
+    await page.setViewportSize({ width: 950, height: 860 })
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    for (let i = 0; i < 3; i++) {
+      await page.mouse.move(905, 780)
+      await page.mouse.down()
+      await page.mouse.move(905, 120, { steps: 8 })
+      await page.mouse.up()
+    }
+    await expect(here).toBeVisible()
+    await page.getByRole('button', { name: /Tu regardes autour de/ }).click()
+    await page
+      .getByRole('dialog', { name: 'Choisir un endroit' })
+      .getByRole('button', { name: /Ma position/ })
+      .click()
+    const card = (await frontCard(page).boundingBox())!
+    await expect
+      .poll(async () => (await page.locator('.position-dot').boundingBox())?.x ?? 0)
+      .toBeGreaterThan(card.x + card.width)
+  })
+
   test('from far away it shows one price per region', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
     await openWithPosition(page)
