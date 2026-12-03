@@ -2,6 +2,8 @@
 
 Real savings need something to be compared with. We compare with the station the person would have gone to anyway. Nobody tells us which one that is, so we assume the closest station that sells their fuel, and let the person replace it: tapping a station that is not among the ranked cards, or pressing "Ma référence" on any station, makes it the reference, and everything is recalculated against it. Tapping a station that already has a card only selects it, because people tap those to see what they would save there, and turning each into the reference would show "0,00 $" instead.
 
+Because the reference is where the person would have driven anyway, distance counts both ways: a station farther than the reference pays for the extra driving, and a station closer than a picked reference is credited with the driving it saves. Without that credit, picking a cheap station 24 km away made a station 9 km away, one cent dearer, look like a loss.
+
 An earlier version kept the closest station as the only reference and showed a picked station as a separate "your selection" card with a third row suggesting a better option. It mixed two comparisons in one card (savings against the closest, and a suggestion against the pick) and made cards change height. One reference at a time removed both problems.
 
 ## Considered options

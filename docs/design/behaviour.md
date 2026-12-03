@@ -27,10 +27,11 @@ detour cost  = extra distance × 2 × consumption × reference price
 real savings = price saving − detour cost
 ```
 
-- *Extra distance* is how much farther the station is than the reference, never less than zero. It is counted there and back.
+- *Extra distance* is how much farther the station is than the reference. It is counted there and back.
+- A station closer than the reference has a negative extra distance: the person would have driven to the reference anyway, so the driving they skip is money saved, and the detour cost is negative. This only happens with a position and a picked reference. The default reference is the closest station, and in a place the reference is where distances start, so nothing is closer than either.
 - Distance is the straight line multiplied by 1.3, and is always shown with "≈".
 - Defaults: 50 L, 8 L/100 km.
-- Real savings can be zero or negative. Amounts are written from what the person pays, compared with the reference: "−1,35 $ sur ton plein" when they pay less (green), "+12,06 $ sur ton plein" when they pay more (red), "0,00 $ sur ton plein" when it makes no difference. The words stay the same; the sign and colour give the direction. A plus never means a saving. The list shows the same signed amounts. The unfolded card's two lines add up to the amount: the price difference ("−2,00 $") and the detour ("+0,65 $").
+- Real savings can be zero or negative. Amounts are written from what the person pays, compared with the reference: "−1,35 $ sur ton plein" when they pay less (green), "+12,06 $ sur ton plein" when they pay more (red), "0,00 $ sur ton plein" when it makes no difference. The words stay the same; the sign and colour give the direction. A plus never means a saving. The list shows the same signed amounts. The unfolded card's two lines add up to the amount: the price difference ("−2,00 $") and the detour ("+0,65 $"). For a station closer than the reference, the second line is the driving saved instead: "Moins de route", "≈ 30,8 km de moins, aller-retour", "−3,67 $".
 - Stations within the **search radius** are ranked from the highest real savings down. The radius is 10 km, widened to 25 km when fewer than five stations are found, unless the person sets it.
 
 The best-ranked station is the **best fill-up**. It is the one orange thing on the screen.
@@ -108,7 +109,7 @@ The cards are the twelve best-ranked stations, best first, plus the reference if
 
 Unfolded, a card adds:
 
-1. **Why this amount**: the price difference and the detour, as two lines.
+1. **Why this amount**: the price difference and the detour (or the driving saved), as two lines.
 2. **The other two fuels** at that station.
 3. **The price chart**: 7 days by default, 30 on request. Every price change shows, including several in one day. Sliding along the chart reads the price at any moment.
 4. **"Ma référence"**: makes this station the reference, or releases it.

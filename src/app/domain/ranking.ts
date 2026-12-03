@@ -7,9 +7,10 @@ export interface Ranked {
   price: number
   /** distance from the starting point */
   km: number
-  /** how much farther than the reference station, there and back */
+  /** how much more driving than to the reference station, there and back; negative when this station is closer */
   extraKm: number
   priceSaving: number
+  /** what that driving costs; negative when this station is closer: the driving it saves */
   detourCost: number
   /** the price saving minus the detour cost; can be zero or negative */
   realSavings: number
@@ -78,7 +79,8 @@ export function rank(input: RankInput): Ranking | null {
   if (!inside.includes(ref)) inside.push(ref)
 
   const compare = (x: (typeof selling)[number]): Ranked => {
-    const extraKm = Math.max(0, x.km - ref.km) * 2
+    // the reference is where the person would have gone anyway, so a closer station saves the driving in between
+    const extraKm = (x.km - ref.km) * 2
     const detourCost = ((extraKm * consumption) / 100) * (ref.price / 100)
     const priceSaving = ((ref.price - x.price) / 100) * fillLitres
     return { ...x, extraKm, detourCost, priceSaving, realSavings: priceSaving - detourCost, isReference: x === ref }

@@ -1,6 +1,6 @@
 // What a station's card unfolds to show: why the savings are what they are, its other fuels, the price chart,
 // "Ma référence" and "Prix inexact ?".
-import { FUEL_LABEL, fmtKm, fmtMoney, fmtPrice, isNothing, signedMoney } from '../domain/format'
+import { FUEL_LABEL, fmtKm, fmtPrice, signedMoney } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import type { Fuel } from '../domain/station'
@@ -22,6 +22,8 @@ export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
   const { station, isReference } = ranked
   const { reference, referencePicked } = shown
   const { id } = station
+  // closer than the reference: the second line is driving saved, not a detour. Under 50 m it is written 0,0 km
+  const closer = ranked.extraKm <= -0.05
   return (
     <>
       {!isReference && (
@@ -37,10 +39,12 @@ export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
           </p>
           <p>
             <span>
-              Détour
-              <small>≈ {fmtKm(ranked.extraKm)} km de plus, aller-retour</small>
+              {closer ? 'Moins de route' : 'Détour'}
+              <small>
+                ≈ {fmtKm(Math.abs(ranked.extraKm))} km de {closer ? 'moins' : 'plus'}, aller-retour
+              </small>
             </span>
-            <em>{isNothing(ranked.detourCost) ? fmtMoney(0) : `+${fmtMoney(ranked.detourCost)}`} $</em>
+            <em>{signedMoney(ranked.detourCost)} $</em>
           </p>
         </div>
       )}

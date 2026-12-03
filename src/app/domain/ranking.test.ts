@@ -52,7 +52,7 @@ describe('ranking by real savings', () => {
     expect(reference.station.id).toBe('dear')
     const closer = list.find((r) => r.station.id === 'near')!
     expect(closer.priceSaving).toBeCloseTo(2.5, 5)
-    expect(closer.detourCost).toBe(0) // it is closer than the reference
+    expect(closer.detourCost).toBeLessThan(0) // it is closer than the reference: less driving
   })
 
   it('keeps a picked reference in the list even outside the radius', () => {
@@ -62,6 +62,51 @@ describe('ranking by real savings', () => {
 
   it('has nothing to rank when nobody sells the fuel', () => {
     expect(rank({ ...base, fuel: 'D', stations: [near] })).toBeNull()
+  })
+})
+
+describe('a station closer than the reference', () => {
+  // the person picked a cheap station far away; a slightly dearer one is on the way there
+  const costco = station('costco', 0.12, 148.9) // about 17 km
+  const onTheWay = station('onTheWay', 0.04, 149.9) // about 6 km
+  const stations = [onTheWay, costco]
+
+  it('is credited with the driving it saves, there and back', () => {
+    const { list } = ranked({ stations, referenceId: 'costco' })
+    const closer = list.find((r) => r.station.id === 'onTheWay')!
+    const fewerKm = (roadKm(HERE, costco) - roadKm(HERE, onTheWay)) * 2
+    expect(closer.extraKm).toBeCloseTo(-fewerKm, 5)
+    expect(closer.detourCost).toBeCloseTo(-((fewerKm * 8) / 100) * 1.489, 5) // litres not burned, at the reference's price
+    expect(closer.priceSaving).toBeCloseTo(-0.5, 5) // 1 cent more on 50 L
+    expect(closer.realSavings).toBeCloseTo(-0.5 - closer.detourCost, 5)
+  })
+
+  it('comes out cheaper overall, and the reference points to it', () => {
+    const ranking = ranked({ stations, referenceId: 'costco' })
+    expect(ranking.list.map((r) => r.station.id)).toEqual(['onTheWay', 'costco'])
+    expect(ranking.list[0].realSavings).toBeGreaterThan(2)
+    expect(betterOption(ranking)?.station.id).toBe('onTheWay')
+  })
+
+  it('never happens with the closest station as the reference', () => {
+    const { list, reference } = ranked({ stations: [...stations, station('dear', 0.05, 155)] })
+    expect(reference.station.id).toBe('onTheWay')
+    for (const r of list) {
+      expect(r.extraKm).toBeCloseTo((r.km - reference.km) * 2, 10)
+      expect(r.extraKm).toBeGreaterThanOrEqual(0)
+      expect(r.detourCost).toBeGreaterThanOrEqual(0)
+    }
+    expect(list.map((r) => r.station.id)).toEqual(['onTheWay', 'costco', 'dear'])
+  })
+
+  it('never happens from a starting point, which is the reference itself', () => {
+    const { list, reference } = ranked({ stations, from: costco, referenceId: 'costco' })
+    expect(reference.km).toBe(0)
+    const other = list.find((r) => r.station.id === 'onTheWay')!
+    expect(other.extraKm).toBeCloseTo(roadKm(costco, onTheWay) * 2, 10)
+    expect(other.detourCost).toBeGreaterThan(0)
+    expect(other.realSavings).toBeCloseTo(-0.5 - other.detourCost, 10)
+    expect(betterOption({ list, reference, radiusKm: 25 })).toBeNull()
   })
 })
 

@@ -289,6 +289,29 @@ test.describe('with a position', () => {
     await expect(frontCard(page)).toContainText('Le meilleur plein')
   })
 
+  test('a station closer than the reference shows the driving it saves', async ({ page }, info) => {
+    await openWithPosition(page)
+    const wide = info.project.name === 'wide'
+    await openList(page, wide)
+    // the last of the list becomes the reference: dear, and 6,8 km away
+    await page
+      .getByRole('button', { name: /^\d+\. / })
+      .last()
+      .click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    // the third is 3,7 km away: 3,1 km less each way
+    await openList(page, wide)
+    await page.getByRole('button', { name: /^3\. / }).click()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    const why = frontCard(page).getByLabel('D’où vient ce montant')
+    await expect(why.locator('p').first()).toHaveText('Prix135,9 contre 165,9−15,00 $')
+    await expect(why.locator('p').last()).toHaveText('Moins de route≈ 6,2 km de moins, aller-retour−0,83 $')
+    // the two lines add up to the card's amount
+    await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', '−15,83 $')
+  })
+
   test('the price report sheet names the station and its price', async ({ page }) => {
     await openWithPosition(page)
     const name = await frontCard(page).getByRole('heading').innerText()
