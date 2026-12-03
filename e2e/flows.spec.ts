@@ -593,6 +593,34 @@ test.describe('the map', () => {
     await expect(here).toBeVisible()
   })
 
+  test('stays where the person moved it when new prices bring another station in front', async ({ page }) => {
+    await openWithPosition(page, { timers: true })
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const best = await frontCard(page).getByRole('heading').innerText()
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    const { width } = page.viewportSize()!
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(width - 30, 200)
+      await page.mouse.down()
+      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
+      await page.mouse.up()
+    }
+    await expect(here).toBeVisible()
+    const dot = page.locator('.position-dot')
+    const before = await dot.boundingBox()
+    // five minutes later, the best fill-up's regular is 10 cents dearer: another station comes in front
+    const later = JSON.parse(stationsAsOf('2026-11-26T21:25:00Z'))
+    for (const s of later.stations) if (/Moise-Vincent/.test(s.a)) s.p.R += 10
+    await page.route(`${DATA}stations.json`, (r) => r.fulfill({ json: later }))
+    const asked = page.waitForRequest(`${DATA}stations.json`)
+    await page.clock.fastForward('05:01')
+    await asked
+    await expect(frontCard(page).getByRole('heading')).not.toHaveText(best)
+    await page.waitForTimeout(800)
+    await expect(here).toBeVisible()
+    expect(await dot.boundingBox()).toEqual(before)
+  })
+
   test('"Ma position" chosen again shows the person again, even after they drove on', async ({ page }) => {
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')

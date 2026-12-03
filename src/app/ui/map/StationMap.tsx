@@ -39,7 +39,7 @@ function ThemedMap(props: Props) {
   const { coverTop, coverBottom, coverLeft, onPick, onAway } = props
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<PriceMap>(null)
-  const seen = useRef({ position, recentred })
+  const seen = useRef({ position, recentred, stations })
 
   useEffect(() => {
     const created = new PriceMap(box.current!, dark)
@@ -56,14 +56,16 @@ function ThemedMap(props: Props) {
   useEffect(() => map.current!.showPosition(position), [position])
   useEffect(() => {
     const cover = { top: coverTop, bottom: coverBottom, left: coverLeft }
-    // the person drove on: the dot and the line follow them, but the map stays where they put it, until they
-    // select a station or ask for their position again
+    // The map moves only when the person asks: selecting a station, choosing a place or "Ma position". When they
+    // drove on, or new prices arrived (another station may come in front), the dot, the line and the signs follow,
+    // but the map stays where they put it.
     const before = seen.current
-    seen.current = { position, recentred }
+    seen.current = { position, recentred, stations }
     const drove = before.position != null && position != null && position !== before.position
-    const camera = recentred !== before.recentred ? 'again' : drove ? 'stay' : 'frame'
+    const refreshed = before.stations.length > 0 && stations !== before.stations
+    const camera = recentred !== before.recentred ? 'again' : drove || refreshed ? 'stay' : 'frame'
     map.current!.lookAt({ start, selected, bounds, cover }, camera)
-  }, [start, selected, bounds, coverTop, coverBottom, coverLeft, position, recentred])
+  }, [start, selected, bounds, coverTop, coverBottom, coverLeft, position, recentred, stations])
 
   return <div ref={box} className="station-map" />
 }

@@ -209,8 +209,8 @@ export class PriceMap {
   /**
    * Moves the camera. With a selected station: shows it and the starting point, with a dotted line between them.
    * Without: shows the bounds asked for, or failing that the St. Lawrence valley. `camera`: 'stay' when the
-   * person's position moved on (only the line is redrawn); 'again' when they asked for their position, which
-   * frames it even if nothing else changed.
+   * person's position moved on or new prices arrived (only the line is redrawn); 'again' when they asked for their
+   * position, which frames it even if nothing else changed.
    */
   lookAt({ start, selected, bounds, cover }: View, camera: 'frame' | 'stay' | 'again' = 'frame') {
     const keepCamera = camera === 'stay'
