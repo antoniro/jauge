@@ -38,8 +38,9 @@ export const PHONE = {
   railGap: 12,
   /** the width a card's content is set for: on a narrow phone the card keeps it as long as the screen allows */
   cardWidth: 326,
-  /** beside the card in front, on each side, where its neighbour peeks in; a roomier phone gets a wider card */
-  cardSide: 32,
+  /** the most there is beside the card in front, on each side, where its neighbour peeks in: a big phone shows a
+   * clear slice of both neighbours (about 40 px) before its card starts to widen */
+  cardSide: 50,
   /** the least there is beside the card in front, on a narrow phone */
   cardSideMin: 16,
   /** on a small tablet the card stops growing here, and more of its neighbours shows */
@@ -66,9 +67,9 @@ export const WIDE = {
 
 /**
  * How wide a card of the phone's row is. The card in front sits in the middle of the screen, with the same room on
- * each side for the edge of its neighbour. From 358 to 390 px of screen the card is 326 px and the room varies
- * (16 to 32 px); a wider screen keeps 32 px and widens the card (366 px on a 430 px phone); a narrower one keeps
- * 16 px and narrows it (288 px on a 320 px phone).
+ * each side for the edge of its neighbour. From 358 to 426 px of screen the card is 326 px and the room varies
+ * (16 to 50 px): the bigger the phone, the more of the neighbours shows. A wider screen keeps 50 px and widens the
+ * card (330 px on a 430 px phone); a narrower one keeps 16 px and narrows it (288 px on a 320 px phone).
  */
 export function phoneCardWidth(screenWidth: number) {
   const roomy = Math.max(PHONE.cardWidth, screenWidth - 2 * PHONE.cardSide)

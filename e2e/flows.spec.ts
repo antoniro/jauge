@@ -211,6 +211,8 @@ test.describe('with a position', () => {
       expect(before).toBeGreaterThan(4)
       expect(before).toBeLessThan(front.left)
       expect(before).toBeCloseTo(width - after, 1)
+      // a big phone has room to show a clear slice of each neighbour
+      if (width >= 430) expect(before).toBeGreaterThan(36)
       // unfolded, it stays in the middle
       await frontCard(page)
         .getByRole('button', { name: /Voir les détails/ })
