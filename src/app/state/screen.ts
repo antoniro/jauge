@@ -4,8 +4,9 @@
 import type { Looking, Shown } from '../domain/looking'
 import type { Place } from '../domain/places'
 import { townAround } from '../domain/places'
+import type { Around } from '../domain/ranking'
 import { straightKm, tooFarToDriveFor } from '../domain/ranking'
-import type { Point, Station } from '../domain/station'
+import type { Point } from '../domain/station'
 
 /** 'report' is the price report of the station whose card is in front. */
 export type Sheet = 'place' | 'settings' | 'report'
@@ -46,9 +47,9 @@ export const lookAt = (looking: Looking): Screen => firstScreen(looking, false)
 export const MOVED_ENOUGH_KM = 0.15
 
 /** Distances start from `position` now; a picked reference this puts too far to drive for is dropped for good. */
-function from(looking: Extract<Looking, { at: 'position' }>, position: Point, stations: Station[]): Looking {
-  const picked = looking.referenceId == null ? undefined : stations.find((s) => s.id === looking.referenceId)
-  const dropped = picked != null && tooFarToDriveFor(position, picked)
+function from(looking: Extract<Looking, { at: 'position' }>, position: Point, around: Around): Looking {
+  const picked = looking.referenceId == null ? undefined : around.stations.find((s) => s.id === looking.referenceId)
+  const dropped = picked != null && tooFarToDriveFor(position, picked, around)
   return { ...looking, position, referenceId: dropped ? null : looking.referenceId }
 }
 
@@ -58,20 +59,20 @@ function from(looking: Extract<Looking, { at: 'position' }>, position: Point, st
  * reference they have now driven too far from is dropped, the first time it is: driving back toward it does not
  * bring it back, and a reference near the limit cannot come and go with the wobble of the position.
  */
-export function move(screen: Screen, position: Point, stations: Station[]): Screen {
+export function move(screen: Screen, position: Point, around: Around): Screen {
   const { looking } = screen
   if (looking.at !== 'position' || straightKm(looking.position, position) < MOVED_ENOUGH_KM) return screen
-  return { ...screen, looking: from(looking, position, stations) }
+  return { ...screen, looking: from(looking, position, around) }
 }
 
 /**
  * The device answered "Ma position". Asked again while already looking around the position, only the position
  * changes (the picked reference stays, unless it is now too far); otherwise the person starts looking around it.
  */
-export function locate(screen: Screen, position: Point, stations: Station[]): Screen {
+export function locate(screen: Screen, position: Point, around: Around): Screen {
   const { looking } = screen
   if (looking.at !== 'position') return lookAt({ at: 'position', position, referenceId: null })
-  return { ...screen, looking: from(looking, position, stations), sheet: null }
+  return { ...screen, looking: from(looking, position, around), sheet: null }
 }
 
 /**
@@ -102,25 +103,26 @@ export const select = (screen: Screen, id: string | null): Screen => ({ ...scree
  * A station was tapped, on the map or in the list. One that has a card comes forward.
  * Any other becomes the reference (and in a place chosen by hand, the starting point).
  */
-export function pick(screen: Screen, shown: Shown, id: string, stations: Station[]): Screen {
+export function pick(screen: Screen, shown: Shown, id: string, around: Around): Screen {
   if (shown.kind === 'nothing') return screen
   const closed = { ...screen, listOpen: false }
   const hasCard = shown.kind === 'ranking' && shown.cards.some((ranked) => ranked.station.id === id)
-  return hasCard ? select(closed, id) : makeReference(closed, id, stations)
+  return hasCard ? select(closed, id) : makeReference(closed, id, around)
 }
 
 /**
  * In a place chosen by hand the reference is the starting point, so this moves both. With a position, only the
- * reference; but a station more than 50 km away is not where the person would go anyway: it becomes the starting
- * point in its town, as if they had chosen that town by hand (the next visit still asks for the position).
+ * reference; but a station too far to drive for (more than 50 km away, or in the countryside more than the closest
+ * station plus the search radius) is not where the person would go anyway: it becomes the starting point in its
+ * town, as if they had chosen that town by hand (the next visit still asks for the position).
  */
-export function makeReference(screen: Screen, id: string, stations: Station[]): Screen {
+export function makeReference(screen: Screen, id: string, around: Around): Screen {
   const { looking } = screen
   if (looking.at === 'nowhere') return screen
   if (looking.at === 'place') return { ...screen, looking: { ...looking, startId: id }, selectedId: null }
-  const station = stations.find((s) => s.id === id)
-  if (station && tooFarToDriveFor(looking.position, station)) {
-    const place = townAround(stations, station)
+  const station = around.stations.find((s) => s.id === id)
+  if (station && tooFarToDriveFor(looking.position, station, around)) {
+    const place = townAround(around.stations, station)
     return { ...screen, looking: { at: 'place', place, startId: id }, selectedId: null, away: null }
   }
   return { ...screen, looking: { ...looking, referenceId: id }, selectedId: null }

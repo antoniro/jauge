@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Looking } from '../domain/looking'
 import { show } from '../domain/looking'
 import type { Place } from '../domain/places'
+import type { Station } from '../domain/station'
 import { HERE, station } from '../testing/stations'
 import type { Screen } from './screen'
 import * as on from './screen'
@@ -18,6 +19,7 @@ const screenAt = (looking: Looking, more: Partial<Screen> = {}): Screen => ({
   ...more,
 })
 const shownOn = (screen: Screen) => show(stations, screen.looking, choices)
+const around = (these: Station[]) => ({ stations: these, ...choices })
 
 describe('the card in front', () => {
   const shown = show(stations, atPosition, choices)
@@ -36,35 +38,35 @@ describe('the card in front', () => {
 describe('tapping a station', () => {
   it('brings its card forward when it has one, and closes the list', () => {
     const screen = screenAt(atPosition, { listOpen: true })
-    const next = on.pick(screen, shownOn(screen), 's3', stations)
+    const next = on.pick(screen, shownOn(screen), 's3', around(stations))
     expect(next).toMatchObject({ selectedId: 's3', listOpen: false, looking: atPosition })
   })
 
   it('makes it the reference when it has no card', () => {
     const screen = screenAt(atPosition, { selectedId: 's3' })
-    const next = on.pick(screen, shownOn(screen), 's13', stations)
+    const next = on.pick(screen, shownOn(screen), 's13', around(stations))
     expect(next.looking).toEqual({ ...atPosition, referenceId: 's13' })
     expect(next.selectedId).toBeNull() // a picked reference is the first card
   })
 
   it('in an overview, makes it the starting point', () => {
     const screen = screenAt(atPlace)
-    expect(on.pick(screen, shownOn(screen), 's5', stations).looking).toEqual({ ...atPlace, startId: 's5' })
+    expect(on.pick(screen, shownOn(screen), 's5', around(stations)).looking).toEqual({ ...atPlace, startId: 's5' })
   })
 
   it('in a place, moves the starting point to a station that has no card', () => {
     const screen = screenAt({ ...atPlace, startId: 's0' })
-    expect(on.pick(screen, shownOn(screen), 's13', stations).looking).toEqual({ ...atPlace, startId: 's13' })
+    expect(on.pick(screen, shownOn(screen), 's13', around(stations)).looking).toEqual({ ...atPlace, startId: 's13' })
   })
 
   it('keeps an unfolded card unfolded on the next station', () => {
     const screen = screenAt(atPosition, { unfolded: true })
-    expect(on.pick(screen, shownOn(screen), 's3', stations).unfolded).toBe(true)
+    expect(on.pick(screen, shownOn(screen), 's3', around(stations)).unfolded).toBe(true)
   })
 
   it('does nothing when nothing is shown', () => {
     const screen = screenAt({ at: 'nowhere' })
-    expect(on.pick(screen, shownOn(screen), 's3', stations)).toBe(screen)
+    expect(on.pick(screen, shownOn(screen), 's3', around(stations))).toBe(screen)
   })
 })
 
@@ -79,7 +81,7 @@ describe('a station more than 50 km from the position', () => {
 
   it('tapped, becomes the starting point in its town, like a place chosen by hand', () => {
     const screen = screenAt(atPosition, { selectedId: 's3' })
-    const next = on.pick(screen, show(all, screen.looking, choices), 'québec', all)
+    const next = on.pick(screen, show(all, screen.looking, choices), 'québec', around(all))
     expect(next.looking).toMatchObject({ at: 'place', startId: 'québec', place: { name: 'Québec' } })
     expect(next.selectedId).toBeNull()
     const shown = show(all, next.looking, choices)
@@ -92,23 +94,39 @@ describe('a station more than 50 km from the position', () => {
   })
 
   it('made the reference with "Ma référence" does the same', () => {
-    const next = on.makeReference(screenAt(atPosition), 'québec', all)
+    const next = on.makeReference(screenAt(atPosition), 'québec', around(all))
     expect(next.looking).toMatchObject({ at: 'place', startId: 'québec' })
   })
 
   it('released, gives the overview of its town', () => {
-    const next = on.dropReference(on.makeReference(screenAt(atPosition), 'québec', all))
+    const next = on.dropReference(on.makeReference(screenAt(atPosition), 'québec', around(all)))
     expect(next.looking).toMatchObject({ at: 'place', startId: null, place: { name: 'Québec' } })
+  })
+})
+
+describe('a station in the countryside, where the closest one is already more than 50 km away', () => {
+  // like 47.26, -71.86: the closest station 51,1 km away by road, Saint-Raymond at 52,4 km
+  const at = (id: string, km: number, price: number) => station(id, km / 1.3 / 111.195, price)
+  const all = [at('closest', 51.1, 150), at('saintRaymond', 52.4, 149.9), at('beyond', 76.3, 130)]
+
+  it('becomes the reference like any other, as long as it is no farther than the closest one plus the radius', () => {
+    const next = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
+    expect(next.looking).toEqual({ ...atPosition, referenceId: 'saintRaymond' })
+    const shown = show(all, next.looking, choices)
+    expect(shown.kind === 'ranking' && shown.referencePicked).toBe(true)
+  })
+  it('farther, becomes the starting point', () => {
+    expect(on.makeReference(screenAt(atPosition), 'beyond', around(all)).looking.at).toBe('place')
   })
 })
 
 describe('"Ma référence"', () => {
   it('with a position, changes the reference only', () => {
-    const next = on.makeReference(screenAt(atPosition, { selectedId: 's3' }), 's3', stations)
+    const next = on.makeReference(screenAt(atPosition, { selectedId: 's3' }), 's3', around(stations))
     expect(next.looking).toEqual({ ...atPosition, referenceId: 's3' })
   })
   it('in a place, moves the starting point with it', () => {
-    const next = on.makeReference(screenAt({ ...atPlace, startId: 's0' }), 's3', stations)
+    const next = on.makeReference(screenAt({ ...atPlace, startId: 's0' }), 's3', around(stations))
     expect(next.looking).toEqual({ ...atPlace, startId: 's3' })
   })
 })
@@ -195,16 +213,16 @@ describe('the station being read', () => {
   it('changes with the position while nothing is open', () => {
     const screen = screenAt(southOfHere)
     expect(inFront(screen)).toBe('southern')
-    expect(inFront(on.move(screen, twoHundredMetresNorth, all))).toBe('northern')
+    expect(inFront(on.move(screen, twoHundredMetresNorth, around(all)))).toBe('northern')
   })
   it('stays in front once its details are open', () => {
     const screen = on.unfold(screenAt(southOfHere), 'southern')
-    expect(inFront(on.move(screen, twoHundredMetresNorth, all))).toBe('southern')
+    expect(inFront(on.move(screen, twoHundredMetresNorth, around(all)))).toBe('southern')
   })
   it('stays in front once its price report is open', () => {
     const screen = on.openSheet(screenAt(southOfHere), 'report', 'southern')
     expect(screen.sheet).toBe('report')
-    expect(inFront(on.move(screen, twoHundredMetresNorth, all))).toBe('southern')
+    expect(inFront(on.move(screen, twoHundredMetresNorth, around(all)))).toBe('southern')
   })
   it('is not chosen by opening another sheet', () => {
     expect(on.openSheet(screenAt(southOfHere), 'settings', 'southern').selectedId).toBeNull()
@@ -254,18 +272,18 @@ describe('the person moving', () => {
   const north = (km: number) => ({ lat: HERE.lat + km / 111.195, lon: HERE.lon })
 
   it('moves the starting point once they have gone far enough', () => {
-    const moved = on.move(screenAt(atPosition), north(2), stations)
+    const moved = on.move(screenAt(atPosition), north(2), around(stations))
     expect(moved.looking).toEqual({ ...atPosition, position: north(2) })
   })
 
   it('ignores the small wobble of a position under 150 m', () => {
     const screen = screenAt(atPosition)
-    expect(on.move(screen, north(0.1), stations)).toBe(screen)
+    expect(on.move(screen, north(0.1), around(stations))).toBe(screen)
   })
 
   it('never drops the reference they picked, nor the card in front or what is open', () => {
     const screen = screenAt({ ...atPosition, referenceId: 's5' }, { selectedId: 's3', unfolded: true, listOpen: true })
-    const moved = on.move(screen, north(2), stations)
+    const moved = on.move(screen, north(2), around(stations))
     expect(moved).toEqual({ ...screen, looking: { at: 'position', position: north(2), referenceId: 's5' } })
     const shown = shownOn(moved)
     expect(shown.kind === 'ranking' && shown.reference.station.id).toBe('s5')
@@ -277,7 +295,7 @@ describe('the person moving', () => {
     expect(shownBefore.kind === 'ranking' && shownBefore.referencePicked).toBe(true)
     // 60 km north, a new town with its own stations
     const there = [station('there', 60 / 111.195 + 0.001, 150), station('cheaper', 60 / 111.195 + 0.01, 147)]
-    const moved = on.move(screen, north(60), stations)
+    const moved = on.move(screen, north(60), around(stations))
     const shown = show([...stations, ...there], moved.looking, choices)
     if (shown.kind !== 'ranking') throw new Error('nothing ranked')
     expect(shown.referencePicked).toBe(false)
@@ -290,9 +308,9 @@ describe('the person moving', () => {
     const far = station('far', 49 / 1.3 / 111.195, 140)
     const all = [...stations, far]
     const picked = screenAt({ ...atPosition, referenceId: 'far' })
-    const away = on.move(picked, north(-1), all)
+    const away = on.move(picked, north(-1), around(all))
     expect(away.looking).toEqual({ ...atPosition, position: north(-1), referenceId: null })
-    const back = on.move(away, HERE, all)
+    const back = on.move(away, HERE, around(all))
     expect(back.looking).toEqual(atPosition)
     const shown = show(all, back.looking, choices)
     expect(shown.kind === 'ranking' && shown.reference.station.id).toBe('near')
@@ -302,17 +320,17 @@ describe('the person moving', () => {
     const far = station('far', 49 / 1.3 / 111.195, 140)
     const all = [...stations, far]
     const picked = screenAt({ ...atPosition, referenceId: 'far' }, { sheet: 'place' })
-    expect(on.locate(picked, north(0.5), all)).toEqual({
+    expect(on.locate(picked, north(0.5), around(all))).toEqual({
       ...picked,
       looking: { ...atPosition, position: north(0.5), referenceId: 'far' },
       sheet: null,
     })
-    expect(on.locate(picked, north(-1), all).looking).toMatchObject({ referenceId: null })
-    expect(on.locate(screenAt(atPlace), HERE, all)).toEqual(on.lookAt(atPosition))
+    expect(on.locate(picked, north(-1), around(all)).looking).toMatchObject({ referenceId: null })
+    expect(on.locate(screenAt(atPlace), HERE, around(all))).toEqual(on.lookAt(atPosition))
   })
 
   it('changes nothing in a place chosen by hand', () => {
     const screen = screenAt({ ...atPlace, startId: 's2' })
-    expect(on.move(screen, north(2), stations)).toBe(screen)
+    expect(on.move(screen, north(2), around(stations))).toBe(screen)
   })
 })

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { HERE, station } from '../testing/stations'
 import type { RankInput } from './ranking'
-import { betterOption, rank, roadKm, toCents } from './ranking'
+import type { Station } from './station'
+import { betterOption, rank, roadKm, toCents, tooFarToDriveFor } from './ranking'
 
 const base = { from: HERE, fuel: 'R' as const, fillLitres: 50, consumption: 8, radiusKm: null, referenceId: null }
 const ranked = (input: Partial<RankInput> & Pick<RankInput, 'stations'>) => rank({ ...base, ...input })!
@@ -201,6 +202,30 @@ describe('the stations compared with a picked or distant reference', () => {
     expect(ranking.reference.station.id).toBe('at50')
     expect(ranking.radiusKm).toBe(Math.ceil(ranking.reference.km + 10))
     expect(ranking.list.map((r) => r.station.id)).toContain('at58')
+  })
+
+  it('in the countryside, a reference can be picked as far as the closest station plus the search radius', () => {
+    // at 47.26, -71.86 the closest station is 51,1 km away: Saint-Raymond at 52,4 km is a reference like it
+    const closest = at('closest', 51.1, 150)
+    const saintRaymond = at('saintRaymond', 52.4, 149.9)
+    const beyond = at('beyond', 76.3, 130) // past 51,1 km and the 25 km around it
+    const stations = [closest, saintRaymond, beyond]
+    expect(ranked({ stations, referenceId: 'saintRaymond' }).reference.station.id).toBe('saintRaymond')
+    expect(ranked({ stations, referenceId: 'beyond' }).reference.station.id).toBe('closest')
+  })
+
+  it('a reference is ignored exactly where tapping it would make it the starting point instead', () => {
+    const around = (stations: Station[]) => ({ stations, fuel: 'R' as const, radiusKm: null })
+    for (const [closestKm, from, to] of [
+      [1, 49.9, 50.1],
+      [51.1, 75.9, 76.3],
+    ]) {
+      for (let km = from; km <= to; km += 0.01) {
+        const stations = [...(closestKm < 10 ? town : []), at('closest', closestKm, 150), at('picked', km, 140)]
+        const picked = ranked({ stations, referenceId: 'picked' }).reference.station.id === 'picked'
+        expect(picked).toBe(!tooFarToDriveFor(HERE, stations.at(-1)!, around(stations)))
+      }
+    }
   })
 
   it('stay as they were for the closest station, and from a starting point', () => {

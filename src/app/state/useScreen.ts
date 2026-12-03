@@ -37,11 +37,13 @@ export function useScreen(stations: Station[], choices: Choices) {
   const [notice, setNotice] = useState<string | null>(null)
   /** Counts what the person asked for. A position that arrives after they asked for something else is dropped. */
   const asked = useRef(0)
-  /** The stations as they are now, for a position the device reports later. */
-  const latest = useRef(stations)
+  /** What decides how far a reference can be (ranking.ts), as it is now: for a position the device reports later. */
+  const { fuel, radiusKm } = choices
+  const around = useMemo(() => ({ stations, fuel, radiusKm }), [stations, fuel, radiusKm])
+  const latest = useRef(around)
   useEffect(() => {
-    latest.current = stations
-  }, [stations])
+    latest.current = around
+  }, [around])
 
   const shown = useMemo(
     () => show(stations, screen.looking, choices, screen.selectedId),
@@ -146,12 +148,12 @@ export function useScreen(stations: Station[], choices: Choices) {
         if (screen.away) lookAtPlace(screen.away)
       },
       wander: (away: Place | null) => setScreen((s) => screens.wander(s, away)),
-      pick: (id: string) => setScreen((s) => screens.pick(s, shown, id, stations)),
+      pick: (id: string) => setScreen((s) => screens.pick(s, shown, id, around)),
       select: (id: string) => setScreen((s) => screens.select(s, id)),
       backToBest: () => {
         if (shown.kind === 'ranking') setScreen((s) => screens.select(s, shown.best.station.id))
       },
-      makeReference: (id: string) => setScreen((s) => screens.makeReference(s, id, stations)),
+      makeReference: (id: string) => setScreen((s) => screens.makeReference(s, id, around)),
       dropReference: () => setScreen(screens.dropReference),
       changeFuel: () => setScreen(screens.changeFuel),
       unfold: () => setScreen((s) => screens.unfold(s, frontId)),

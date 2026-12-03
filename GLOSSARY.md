@@ -57,7 +57,7 @@ How far around the Starting point the app looks for Stations to rank (and, in an
 _Avoid_: Range, zone, area
 
 **Reference station**:
-The Station every other one is compared against: the one the person would have gone to anyway. By default it is the closest Station that sells the chosen Fuel type; the person can pick another, up to 50 km from their Position (one farther becomes the Starting point instead). Shown as "Ta référence".
+The Station every other one is compared against: the one the person would have gone to anyway. By default it is the closest Station that sells the chosen Fuel type; the person can pick another, up to 50 km from their Position, or in the countryside as far as the closest Station plus the search radius (one farther becomes the Starting point instead). Shown as "Ta référence".
 _Avoid_: Baseline station, default station, nearest
 
 **Detour cost**:
@@ -95,7 +95,7 @@ What the person sees after choosing a Place and before picking a Starting point:
 _Avoid_: Browse mode, explore
 
 **Starting point**:
-Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). A Station tapped more than 50 km from the Position becomes the Starting point in its town, as if that town had been chosen by hand.
+Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). A Station tapped too far from the Position to be the Reference station becomes the Starting point in its town, as if that town had been chosen by hand.
 _Avoid_: Origin, anchor, home
 
 **Area price**:

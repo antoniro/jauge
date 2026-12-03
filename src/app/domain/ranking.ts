@@ -51,9 +51,10 @@ const RADIUS_KM = 10
 const WIDER_RADIUS_KM = 25
 const ENOUGH_STATIONS = 5
 /**
- * The farthest a reference can be from the person's position: the widest search radius the settings offer. Past
- * it the driving (12 $ there and back at 8 L/100 km) outweighs any price gap, so a station that far is not where
- * they would go anyway: it is somewhere else to start from (docs/adr/0003).
+ * The farthest a picked reference can be from the person's position: the widest search radius the settings offer.
+ * Past it the driving (12 $ there and back at 8 L/100 km) outweighs any price gap, so a station that far is not
+ * where they would go anyway: it is somewhere else to start from (docs/adr/0003). Where the closest station is
+ * itself almost that far, the limit is farther: see `reachKm`.
  */
 export const MAX_RADIUS_KM = 50
 
@@ -74,8 +75,33 @@ export function straightKm(a: Point, b: Point) {
 
 export const roadKm = (a: Point, b: Point) => straightKm(a, b) * ROAD_FACTOR
 
-/** A station this far from the position is not a reference: tapping it makes it the starting point instead. */
-export const tooFarToDriveFor = (position: Point, station: Point) => roadKm(position, station) > MAX_RADIUS_KM
+/** The search radius before it is stretched: the one set, or 10 km widened to 25 km when fewer than 5 stations are found. */
+function searchRadiusKm(kmsSorted: number[], radiusKm: number | null) {
+  if (radiusKm != null) return radiusKm
+  return kmsSorted.filter((km) => km <= RADIUS_KM).length < ENOUGH_STATIONS ? WIDER_RADIUS_KM : RADIUS_KM
+}
+
+/**
+ * How far a picked reference can be: 50 km, or, in the countryside, as far as the default reference already
+ * reaches (the closest station, plus the search radius around it). A pick is then never refused where the closest
+ * station would be accepted: 51 km from the closest one, a station at 52 km is a reference like any other.
+ */
+const reachKm = (kmsSorted: number[], searchKm: number) => Math.max(MAX_RADIUS_KM, (kmsSorted[0] ?? 0) + searchKm)
+
+/** What decides how far a reference can be from the position: the stations selling the fuel, and the radius set. */
+export type Around = Pick<RankInput, 'stations' | 'fuel' | 'radiusKm'>
+
+/**
+ * A station farther than `reachKm` from the position is not a reference: tapping it makes it the starting point
+ * instead, and a picked reference the person drives that far from is dropped. `rank` ignores one by the same rule.
+ */
+export function tooFarToDriveFor(position: Point, station: Point, { stations, fuel, radiusKm }: Around) {
+  const kms = stations
+    .filter((s) => s.prices[fuel] != null)
+    .map((s) => roadKm(position, s))
+    .sort((a, b) => a - b)
+  return roadKm(position, station) > reachKm(kms, searchRadiusKm(kms, radiusKm))
+}
 
 /**
  * Whole cents, half a cent rounded away from zero, so a gain and a loss of the same size are written the same.
@@ -94,18 +120,16 @@ export function rank(input: RankInput): Ranking | null {
     .sort((a, b) => a.km - b.km)
   if (!selling.length) return null
 
+  const kms = selling.map((x) => x.km)
+  let radiusKm = searchRadiusKm(kms, input.radiusKm)
   const asked = input.referenceId ? selling.find((x) => x.station.id === input.referenceId) : undefined
-  // a reference left more than 50 km behind (the person drove away from it) is no longer where they would go
-  const picked = asked && asked.km <= MAX_RADIUS_KM ? asked : undefined
+  // a reference too far to drive for (tooFarToDriveFor) is no longer where the person would go
+  const picked = asked && asked.km <= reachKm(kms, radiusKm) ? asked : undefined
   const ref = picked ?? selling[0]
-  let radiusKm = input.radiusKm ?? RADIUS_KM
-  if (input.radiusKm == null && selling.filter((x) => x.km <= radiusKm).length < ENOUGH_STATIONS) {
-    radiusKm = WIDER_RADIUS_KM
-  }
   // The person would drive to the reference anyway: every station on this side of it, and the ones around it,
   // can be the better fill-up. So for a picked reference, or one beyond the radius (in the countryside), the area
   // reaches past the reference by the search radius. Whole km, so "à moins de 37 km" is true both ways.
-  // A picked reference is never past 50 km, so this reaches at most 50 km past the radius.
+  // A picked reference is never past reachKm, so this reaches at most that far past the radius.
   if (picked || ref.km > radiusKm) radiusKm = Math.max(radiusKm, Math.ceil(ref.km + radiusKm))
   const inside = selling.filter((x) => x.km <= radiusKm)
 
