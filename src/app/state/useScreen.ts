@@ -37,6 +37,11 @@ export function useScreen(stations: Station[], choices: Choices) {
   const [notice, setNotice] = useState<string | null>(null)
   /** Counts what the person asked for. A position that arrives after they asked for something else is dropped. */
   const asked = useRef(0)
+  /** The stations as they are now, for a position the device reports later. */
+  const latest = useRef(stations)
+  useEffect(() => {
+    latest.current = stations
+  }, [stations])
 
   const shown = useMemo(
     () => show(stations, screen.looking, choices, screen.selectedId),
@@ -58,12 +63,7 @@ export function useScreen(stations: Station[], choices: Choices) {
         setLocating(false)
         setRecentred((n) => n + 1)
         keep(KEY, { at: 'position' } satisfies Remembered)
-        // asked again while already looking around the position: only the position changes, the picked reference stays
-        setScreen((s) =>
-          s.looking.at === 'position'
-            ? { ...s, looking: { ...s.looking, position }, sheet: null }
-            : screens.lookAt({ at: 'position', position, referenceId: null }),
-        )
+        setScreen((s) => screens.locate(s, position, latest.current))
       },
       (why: string) => {
         if (mine !== asked.current) return
@@ -92,7 +92,7 @@ export function useScreen(stations: Station[], choices: Choices) {
       stop = document.hidden
         ? null
         : followDevicePosition(
-            (position) => setScreen((s) => screens.move(s, position)),
+            (position) => setScreen((s) => screens.move(s, position, latest.current)),
             (why) => {
               asked.current++
               setLocating(false)

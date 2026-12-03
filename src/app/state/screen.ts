@@ -45,14 +45,33 @@ export const lookAt = (looking: Looking): Screen => firstScreen(looking, false)
  */
 export const MOVED_ENOUGH_KM = 0.15
 
+/** Distances start from `position` now; a picked reference this puts too far to drive for is dropped for good. */
+function from(looking: Extract<Looking, { at: 'position' }>, position: Point, stations: Station[]): Looking {
+  const picked = looking.referenceId == null ? undefined : stations.find((s) => s.id === looking.referenceId)
+  const dropped = picked != null && tooFarToDriveFor(position, picked)
+  return { ...looking, position, referenceId: dropped ? null : looking.referenceId }
+}
+
 /**
  * The device reports where the person is now. Once they have moved enough, distances and savings start from
- * there; the reference they picked, the card in front and whatever is open stay as they were.
+ * there; the reference they picked, the card in front and whatever is open stay as they were. Only a picked
+ * reference they have now driven too far from is dropped, the first time it is: driving back toward it does not
+ * bring it back, and a reference near the limit cannot come and go with the wobble of the position.
  */
-export function move(screen: Screen, position: Point): Screen {
+export function move(screen: Screen, position: Point, stations: Station[]): Screen {
   const { looking } = screen
   if (looking.at !== 'position' || straightKm(looking.position, position) < MOVED_ENOUGH_KM) return screen
-  return { ...screen, looking: { ...looking, position } }
+  return { ...screen, looking: from(looking, position, stations) }
+}
+
+/**
+ * The device answered "Ma position". Asked again while already looking around the position, only the position
+ * changes (the picked reference stays, unless it is now too far); otherwise the person starts looking around it.
+ */
+export function locate(screen: Screen, position: Point, stations: Station[]): Screen {
+  const { looking } = screen
+  if (looking.at !== 'position') return lookAt({ at: 'position', position, referenceId: null })
+  return { ...screen, looking: from(looking, position, stations), sheet: null }
 }
 
 /**
