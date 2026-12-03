@@ -1,6 +1,6 @@
 // What every test starts from: a fixed moment, fixed prices, fixed history, and a map with no tiles to wait for.
 import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 /** Thursday 26 November 2026, 16:30 in Quebec. */
 const NOW = new Date('2026-11-26T21:30:00Z')
@@ -141,4 +141,61 @@ export async function openWithPosition(page: Page, options: Parameters<typeof pr
     if (!localStorage.getItem('jauge.start')) localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' }))
   })
   await page.goto('/')
+}
+
+/**
+ * Waits until the map has loaded and stopped moving. The app shows its cards before the map has loaded, and puts the
+ * camera on what it shows only once it has: a drag made before that is undone by it. Stopped means its signs,
+ * bubbles and dots are there and have not moved for a few frames, each on whole pixels: MapLibre rounds where it
+ * puts them only once the map stops, so one still between two pixels means the map has not finished moving.
+ */
+export async function mapAtRest(page: Page) {
+  const atRest = () =>
+    page.locator('.station-map').evaluate(async (map) => {
+      const places = () => [...map.querySelectorAll('.maplibregl-marker')].map((m) => m.style.transform)
+      const before = places().join()
+      for (let i = 0; i < 3; i++)
+        await new Promise((done) => map.ownerDocument.defaultView!.requestAnimationFrame(done))
+      const now = places()
+      const whole = now.every((place) =>
+        [...place.matchAll(/translate\((-?[\d.e]+)px, (-?[\d.e]+)px\)/g)].every(
+          ([, x, y]) => Number.isInteger(Number(x)) && Number.isInteger(Number(y)),
+        ),
+      )
+      return now.length > 0 && now.join() === before && whole
+    })
+  // the map may take a while to load on a slow machine
+  await expect.poll(atRest, { message: 'the map is loaded and at rest', intervals: [50], timeout: 15_000 }).toBe(true)
+}
+
+/**
+ * Drags the map with the mouse from `from` to `to`, as a person would: once it is at rest, from a bare patch of
+ * map (moved a little up or down, the whole drag with it, when a sign or a bubble is there), and waits until it
+ * is at rest again. With a position, checks the map did follow the mouse: the person's dot moved just as far.
+ * `to` must be on the map: MapLibre ends a drag only when the mouse is let go over it.
+ */
+export async function dragMap(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await mapAtRest(page)
+  const shift = await page
+    .locator('.station-map')
+    .evaluate(
+      (map, { x, y }) =>
+        [0, 16, -16, 32, -32, 48, -48, 64, -64].find((dy) =>
+          map.ownerDocument.elementFromPoint(x, y + dy)?.classList.contains('maplibregl-canvas'),
+        ),
+      from,
+    )
+  expect(shift, `no bare patch of map around ${from.x}, ${from.y}`).toBeDefined()
+  const dot = page.locator('.position-dot')
+  const was = (await dot.count()) ? await dot.boundingBox() : null
+  await page.mouse.move(from.x, from.y + shift!)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y + shift!, { steps: 8 })
+  await page.mouse.up()
+  await mapAtRest(page)
+  if (!was) return
+  const now = (await dot.boundingBox())!
+  // the tests ask for reduced motion: the map does not coast on after the mouse lets go
+  expect(Math.abs(now.x - was.x - (to.x - from.x))).toBeLessThanOrEqual(1)
+  expect(Math.abs(now.y - was.y - (to.y - from.y))).toBeLessThanOrEqual(1)
 }

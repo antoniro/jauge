@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import {
   DATA,
+  dragMap,
   FEED,
   feedAsOf,
+  mapAtRest,
   openAtBrossard,
   openFromFurtherOut,
   openWithPosition,
@@ -15,6 +17,11 @@ const cards = (page: import('@playwright/test').Page) => page.locator('article')
 const frontCard = (page: import('@playwright/test').Page) => page.locator('article[data-on]')
 const openList = async (page: import('@playwright/test').Page, wide: boolean) => {
   if (!wide) await page.getByRole('button', { name: 'Liste', exact: true }).click()
+}
+/** Four long drags to the left: the map ends up far enough from the starting point for "Chercher ici". */
+const awayFromStart = async (page: import('@playwright/test').Page) => {
+  const { width } = page.viewportSize()!
+  for (let i = 0; i < 4; i++) await dragMap(page, { x: width - 30, y: 200 }, { x: width / 2 - 100, y: 215 })
 }
 
 test.describe('first open', () => {
@@ -574,13 +581,7 @@ test.describe('the map', () => {
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
     await expect(here).toHaveCount(0)
-    const { width } = page.viewportSize()!
-    for (let i = 0; i < 4; i++) {
-      await page.mouse.move(width - 30, 200)
-      await page.mouse.down()
-      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
-      await page.mouse.up()
-    }
+    await awayFromStart(page)
     await here.click()
     await expect(cards(page)).toHaveCount(0)
     await expect(page.getByText(/autour de/).first()).toBeVisible()
@@ -590,13 +591,7 @@ test.describe('the map', () => {
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
-    const { width } = page.viewportSize()!
-    for (let i = 0; i < 4; i++) {
-      await page.mouse.move(width - 30, 200)
-      await page.mouse.down()
-      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
-      await page.mouse.up()
-    }
+    await awayFromStart(page)
     await expect(here).toBeVisible()
     const go = frontCard(page).locator('.go-button small')
     const before = await go.innerText()
@@ -617,13 +612,7 @@ test.describe('the map', () => {
     const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
     await page.context().setGeolocation({ latitude: 45.4844, longitude: -73.4645 })
     await expect(frontCard(page).locator('.go-button small')).not.toHaveText(/≈ 0,/)
-    const { width } = page.viewportSize()!
-    for (let i = 0; i < 4; i++) {
-      await page.mouse.move(width - 30, 200)
-      await page.mouse.down()
-      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
-      await page.mouse.up()
-    }
+    await awayFromStart(page)
     await expect(here).toBeVisible()
     // five minutes later, prices from a later moment
     await page.route(`${DATA}stations.json`, (r) =>
@@ -641,13 +630,7 @@ test.describe('the map', () => {
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const best = await frontCard(page).getByRole('heading').innerText()
     const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
-    const { width } = page.viewportSize()!
-    for (let i = 0; i < 4; i++) {
-      await page.mouse.move(width - 30, 200)
-      await page.mouse.down()
-      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
-      await page.mouse.up()
-    }
+    await awayFromStart(page)
     await expect(here).toBeVisible()
     const dot = page.locator('.position-dot')
     const before = await dot.boundingBox()
@@ -671,13 +654,7 @@ test.describe('the map', () => {
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const best = await frontCard(page).getByRole('heading').innerText()
     const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
-    const { width } = page.viewportSize()!
-    for (let i = 0; i < 4; i++) {
-      await page.mouse.move(width - 30, 200)
-      await page.mouse.down()
-      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
-      await page.mouse.up()
-    }
+    await awayFromStart(page)
     await expect(here).toBeVisible()
     const dot = page.locator('.position-dot')
     const before = await dot.boundingBox()
@@ -712,17 +689,11 @@ test.describe('the map', () => {
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const best = await frontCard(page).getByRole('heading').innerText()
     const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
-    const awayFromStart = async () => {
-      const { width } = page.viewportSize()!
-      for (let i = 0; i < 4; i++) {
-        await page.mouse.move(width - 30, 200)
-        await page.mouse.down()
-        await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
-        await page.mouse.up()
-      }
+    const awayFromHere = async () => {
+      await awayFromStart(page)
       await expect(here).toBeVisible()
     }
-    await awayFromStart()
+    await awayFromHere()
     // five minutes later, the best fill-up's regular is 10 cents dearer: another station comes in front, the map stays
     const later = JSON.parse(stationsAsOf('2026-11-26T21:25:00Z'))
     for (const s of later.stations) if (/Moise-Vincent/.test(s.a)) s.p.R += 10
@@ -741,7 +712,7 @@ test.describe('the map', () => {
     await expect(page.locator('.price-sign.best')).toBeInViewport()
     expect(await frontCard(page).innerText()).toBe(front)
     // its card, already in front: the same
-    await awayFromStart()
+    await awayFromHere()
     await frontCard(page).locator('.card-figures').click()
     await expect(here).toHaveCount(0)
     await expect(page.locator('.position-dot')).toBeInViewport()
@@ -762,11 +733,7 @@ test.describe('the map', () => {
     await page.keyboard.press('Escape')
     await expect.poll(leftOfDot).toBe(framed)
     // moved by hand, the map is left alone
-    await page.mouse.move(1300, 300)
-    await page.mouse.down()
-    await page.mouse.move(1240, 320, { steps: 6 })
-    await page.mouse.up()
-    await page.waitForTimeout(500)
+    await dragMap(page, { x: 1300, y: 300 }, { x: 1240, y: 320 })
     const moved = await leftOfDot()
     await page.getByRole('button', { name: 'Réglages' }).click()
     await expect(settings).toBeVisible()
@@ -806,13 +773,13 @@ test.describe('the map', () => {
       .click()
     await expect(frontCard(page)).toContainText('Ta référence')
     // the map is on the starting point: its sign points at the middle of what the map shows
-    await page.waitForTimeout(600)
+    await mapAtRest(page)
     const start = (await page.locator('.price-sign.ref').boundingBox())!
     const middle = { x: start.x + start.width / 2, y: start.y + start.height }
     // closer in, twice, around a spot away from that middle
     for (let i = 0; i < 2; i++) {
       await page.mouse.dblclick(width - 70, 240)
-      await page.waitForTimeout(600)
+      await mapAtRest(page)
     }
     await rememberSigns(page)
     await page.getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
@@ -843,11 +810,7 @@ test.describe('the map', () => {
       .last()
       .click()
     await expect(frontCard(page)).toContainText('Ta référence')
-    await page.mouse.move(width - 30, 200)
-    await page.mouse.down()
-    await page.mouse.move(width - 130, 230, { steps: 8 })
-    await page.mouse.up()
-    await page.waitForTimeout(600)
+    await dragMap(page, { x: width - 30, y: 200 }, { x: width - 130, y: 230 })
     await rememberSigns(page)
     await page.getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
     await expect(frontCard(page)).not.toContainText('Ta référence')
@@ -861,14 +824,8 @@ test.describe('the map', () => {
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
-    const awayFromStart = async () => {
-      const { width } = page.viewportSize()!
-      for (let i = 0; i < 4; i++) {
-        await page.mouse.move(width - 30, 200)
-        await page.mouse.down()
-        await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
-        await page.mouse.up()
-      }
+    const awayFromHere = async () => {
+      await awayFromStart(page)
       await expect(here).toBeVisible()
     }
     const myPosition = async () => {
@@ -880,12 +837,12 @@ test.describe('the map', () => {
       await expect(here).toHaveCount(0)
     }
     // standing still
-    await awayFromStart()
+    await awayFromHere()
     await myPosition()
     // after driving on, which leaves the map where it was
     await page.context().setGeolocation({ latitude: 45.4844, longitude: -73.4645 })
     await page.waitForTimeout(500)
-    await awayFromStart()
+    await awayFromHere()
     await myPosition()
   })
 
@@ -900,13 +857,7 @@ test.describe('the map', () => {
     await expect(frontCard(page)).not.toContainText('Le meilleur plein')
     const card = await frontCard(page).innerText()
     await expect(recentre).toHaveAttribute('data-centred')
-    const { width } = page.viewportSize()!
-    for (let i = 0; i < 4; i++) {
-      await page.mouse.move(width - 30, 200)
-      await page.mouse.down()
-      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
-      await page.mouse.up()
-    }
+    await awayFromStart(page)
     await expect(here).toBeVisible()
     await expect(recentre).not.toHaveAttribute('data-centred')
     await recentre.click()
@@ -934,12 +885,7 @@ test.describe('the map', () => {
       .getByRole('button', { name: /Voir les détails/ })
       .click()
     const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
-    for (let i = 0; i < 3; i++) {
-      await page.mouse.move(905, 780)
-      await page.mouse.down()
-      await page.mouse.move(905, 120, { steps: 8 })
-      await page.mouse.up()
-    }
+    for (let i = 0; i < 3; i++) await dragMap(page, { x: 905, y: 780 }, { x: 905, y: 120 })
     await expect(here).toBeVisible()
     await page.getByRole('button', { name: /Tu regardes autour de/ }).click()
     await page
@@ -1076,6 +1022,7 @@ test.describe('the map', () => {
     await openFromFurtherOut(page)
     const bubbles = page.locator('.area-bubble.town')
     await expect(page.locator('.area-bubble.town:not(.mini)').first()).toBeVisible()
+    await mapAtRest(page)
     const { width } = page.viewportSize()!
     // every bubble on the map is marked, with where it is
     const before = await bubbles.evaluateAll((all) =>
@@ -1210,6 +1157,7 @@ test.describe('the map', () => {
     await expect(page.locator('.maplibregl-ctrl-attrib')).toBeVisible()
     const shown = page.locator('.area-bubble.town:not(.mini)')
     await expect(shown.first()).toBeVisible()
+    await mapAtRest(page)
     const middles = (selector: string) =>
       page.locator(selector).evaluateAll((all) =>
         all.map((el) => {
