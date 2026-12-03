@@ -109,6 +109,46 @@
 .price-sign.ref span::after {
   box-shadow: inset -2px -2px 0 var(--ink);
 }
+/* The reference sign stays readable: when the place above its station is taken, it hangs under the station or
+   sits beside it, and further away (--push) when those are taken too: data-side and --push, set by PriceMap.
+   Its pointer still points to the station. It glides there. */
+.price-sign[data-side]::before {
+  content: none;
+}
+.price-sign[data-side='above'] span {
+  transform: translateY(calc(-1 * var(--push, 0px)));
+}
+.price-sign[data-side='below'] span {
+  transform: translateY(calc(100% + 12px + var(--push, 0px)));
+}
+.price-sign[data-side='below'] span::after {
+  top: -4px;
+  bottom: auto;
+  box-shadow: inset 2px 2px 0 var(--ink);
+}
+.price-sign[data-side='right'] span {
+  transform: translate(calc(50% + 6px + var(--push, 0px)), calc(50% + 6px));
+}
+.price-sign[data-side='left'] span {
+  transform: translate(calc(-50% - 6px - var(--push, 0px)), calc(50% + 6px));
+}
+.price-sign[data-side='right'] span::after,
+.price-sign[data-side='left'] span::after {
+  top: 50%;
+  bottom: auto;
+  margin-top: -4.5px;
+}
+.price-sign[data-side='right'] span::after {
+  left: -4px;
+  margin-left: 0;
+  box-shadow: inset 2px -2px 0 var(--ink);
+}
+.price-sign[data-side='left'] span::after {
+  left: auto;
+  right: -4px;
+  margin-left: 0;
+  box-shadow: inset -2px 2px 0 var(--ink);
+}
 /* a sign that would cover a more important one shrinks to a dot (a quiet tag just fades out instead) */
 .price-sign.mini:not(.on)::before {
   inset: -16px;

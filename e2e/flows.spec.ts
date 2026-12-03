@@ -1185,15 +1185,16 @@ test.describe('the map', () => {
       expect(dots.length + (await page.locator('.price-sign.gone').count())).toBeGreaterThan(2)
       const whole = await rects('.price-sign:not(.quiet):not(.mini) span, .area-bubble.town:not(.mini) > span')
       expect(whole.length).toBeGreaterThan(2)
-      const inside = (dot: Rect, box: Rect) => {
-        const [x, y] = [(dot.left + dot.right) / 2, (dot.top + dot.bottom) / 2]
-        return x > box.left && x < box.right && y > box.top && y < box.bottom
-      }
-      const touch = (a: Rect, b: Rect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+      // two things overlap when more than a hair of one is over the other (a sign lands half a pixel off)
+      const touch = (a: Rect, b: Rect, hair = 1) =>
+        a.left < b.right - hair && a.right > b.left + hair && a.top < b.bottom - hair && a.bottom > b.top + hair
+      const own = await rects('.position-dot')
       for (const dot of dots) {
-        // no dot in the middle of a sign or a bubble, and no two dots on each other
-        expect(whole.some((box) => inside(dot, box))).toBe(false)
-        expect(dots.filter((other) => touch(dot, other))).toHaveLength(1)
+        // a dot is drawn whole or not at all: none reaches under a sign or a bubble
+        expect(whole.filter((box) => touch(dot, box))).toEqual([])
+        // and no two dots are on each other, the person's own included
+        expect(dots.filter((other) => touch(dot, other, 0))).toHaveLength(1)
+        expect(own.filter((position) => touch(dot, position))).toEqual([])
       }
       // and where a dot reaches the edge of a sign, the sign is the one on top
       const layers = (selector: string) =>
@@ -1259,8 +1260,17 @@ test.describe('the map', () => {
     await expect(page.locator('.station-map')).toHaveAttribute('data-band', 'area')
     await expect(plain.first()).toHaveClass(/gone/)
     await expect(plain.and(page.locator(':not(.gone)'))).toHaveCount(0)
-    // the best one, which is in front, keeps its sign (the reference is on the same spot from here: a dot at most)
-    await expect(page.locator('.price-sign.best')).not.toHaveClass(/gone|mini/)
+    // the best one, which is in front, keeps its sign
+    const best = page.locator('.price-sign.best')
+    await expect(best).not.toHaveClass(/gone|mini/)
+    // and so does the reference, although it is on the same spot from here: it has moved clear of the best one's
+    const reference = page.locator('.price-sign.ref')
+    await expect(reference).not.toHaveClass(/gone|mini/)
+    await page.waitForTimeout(400)
+    const box = (sign: typeof best) => sign.locator('span').evaluate((el) => el.getBoundingClientRect().toJSON())
+    const [a, b] = [await box(best), await box(reference)]
+    const apart = a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1
+    expect(apart).toBe(true)
   })
 })
 

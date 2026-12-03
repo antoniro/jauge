@@ -18,7 +18,20 @@ import { roadKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import { TOWN_PARTS } from '../../domain/townParts'
 import type { Box } from './declutter'
-import { QUIET_LIFT, bubbleBox, claim, dotBox, dotCore, free, quietBox, signBox, sureBubbleBox } from './declutter'
+import {
+  QUIET_LIFT,
+  REFERENCE_PLACES,
+  bubbleBox,
+  claim,
+  clearDots,
+  dotBody,
+  dotBox,
+  free,
+  positionBox,
+  quietBox,
+  signBox,
+  sureBubbleBox,
+} from './declutter'
 import type { LabelLayer } from './labels'
 import { labelsOnScreen, nearestLabel, placeLabelLayers } from './labels'
 import type { Tag } from './markers'
@@ -86,6 +99,26 @@ const OVERVIEW_ZOOM = 13.2
 
 /** While the map moves, what it shows (which bubbles, which tags) is worked out again this often, in ms. */
 const REDRAW_MS = 100
+
+/** How big the small dot of a station without a sign is, in px from its middle, at a few zooms: in between, in proportion. */
+const DOT_RADIUS: [zoom: number, radius: number][] = [
+  [6, 1.5],
+  [12, 4.5],
+  [15, 7],
+]
+/** The outline that keeps those dots apart from the map, in px. Two of them are never closer than that. */
+const DOT_OUTLINE = 1.5
+function dotRadiusAt(zoom: number) {
+  const next = DOT_RADIUS.findIndex(([at]) => at > zoom)
+  if (next === 0) return DOT_RADIUS[0][1]
+  if (next < 0) return DOT_RADIUS.at(-1)![1]
+  const [[from, small], [to, big]] = [DOT_RADIUS[next - 1], DOT_RADIUS[next]]
+  return small + ((zoom - from) / (to - from)) * (big - small)
+}
+/** A small dot that is left out fades away in this time, in ms, and comes back as fast. */
+const DOT_FADE_MS = 160
+/** Small dots are sorted out this far past the edges of the screen, in px: none changes as it comes in. */
+const DOT_MARGIN = 24
 
 /** Air kept between the button for the map's credits and the nearest bubble or tag, in px. */
 const CREDITS_AIR = 4
@@ -164,6 +197,11 @@ export class PriceMap {
 
   private stations: Station[] = []
   private fuel: Fuel = 'R'
+  /** the stations with a small dot (they sell the fuel and have no solid sign), the cheapest first */
+  private dotted: Station[] = []
+  /** how much of each small dot is drawn, from 0 to 1, and what it is going to; those not listed are drawn whole */
+  private readonly dotFades = new Map<string, { now: number; to: number }>()
+  private fadingSince: number | null = null
   /** the stations with a solid sign, most important first */
   private signed: string[] = []
   private marks: Marks = {}
@@ -211,6 +249,8 @@ export class PriceMap {
   }
 
   destroy() {
+    // any dot still fading stops there
+    this.dotFades.clear()
     this.map.remove()
   }
 
@@ -257,6 +297,8 @@ export class PriceMap {
       this.positionDot = this.pin(el, position, 'center')
       // they drove on while the map stayed: once out of what it shows, it is no longer centred on them
       if (this.centred && !this.map.isMoving() && !this.inClearPart(position)) this.setCentred(false)
+      // no other dot touches theirs
+      this.declutter()
     })
   }
 
@@ -368,22 +410,26 @@ export class PriceMap {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': cssColour('--accent'), 'line-width': 4, 'line-dasharray': [0.1, 1.9] },
     })
-    map.addSource('stations', { type: 'geojson', data: NO_FEATURES })
+    map.addSource('stations', { type: 'geojson', data: NO_FEATURES, promoteId: 'id' })
     map.addLayer({
       id: 'station-dots',
       type: 'circle',
       source: 'stations',
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 12, 4.5, 15, 7],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], ...DOT_RADIUS.flat()],
         'circle-color': cssColour('--ink'),
-        'circle-opacity': dark ? 0.5 : 0.42,
-        'circle-stroke-width': 1.5,
+        // a dot that is left out (`sortOutDots`) fades away
+        'circle-opacity': ['*', dark ? 0.5 : 0.42, ['coalesce', ['feature-state', 'drawn'], 1]],
+        'circle-stroke-width': DOT_OUTLINE,
         'circle-stroke-color': cssColour('--map-land'),
+        'circle-stroke-opacity': ['coalesce', ['feature-state', 'drawn'], 1],
       },
     })
 
     map.on('click', 'station-dots', (e) => {
-      const id = e.features?.[0]?.properties?.id
+      // where two stations are one dot, the one whose dot is drawn
+      const ids: string[] = (e.features ?? []).map((feature) => feature.properties.id)
+      const id = ids.find((one) => this.dotFades.get(one)?.to !== 0) ?? ids[0]
       if (id) this.onPick(id)
     })
     map.on('movestart', (e) => {
@@ -581,16 +627,66 @@ export class PriceMap {
   private drawDots() {
     const { fuel } = this
     const signed = new Set(this.signed)
+    this.dotted = this.stations
+      .filter((s) => s.prices[fuel] != null && !signed.has(s.id))
+      .sort((a, b) => a.prices[fuel]! - b.prices[fuel]! || (a.id < b.id ? -1 : 1))
+    // other dots: what was left out of the last ones no longer counts
+    this.dotFades.clear()
+    this.map.removeFeatureState({ source: 'stations' })
     this.map.getSource<maplibregl.GeoJSONSource>('stations')!.setData({
       type: 'FeatureCollection',
-      features: this.stations
-        .filter((s) => s.prices[fuel] != null && !signed.has(s.id))
-        .map((s) => ({
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: lngLat(s) },
-          properties: { id: s.id },
-        })),
+      features: this.dotted.map((s) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: lngLat(s) },
+        properties: { id: s.id },
+      })),
     })
+  }
+
+  /**
+   * Leaves out the small dots that would not be drawn whole and alone: one that reaches under a sign, a bubble or
+   * a bigger dot (`covers`), or that would touch the dot of a cheaper station. Two stations side by side are one
+   * dot until the map is close enough to tell them apart, not a dark smudge.
+   */
+  private sortOutDots(covers: Box[]) {
+    const inView = this.inView(DOT_MARGIN)
+    const near = this.dotted.filter(inView)
+    const radius = dotRadiusAt(this.map.getZoom()) + DOT_OUTLINE / 2
+    const drawn = clearDots(
+      near.map((s) => this.map.project(lngLat(s))),
+      radius,
+      covers,
+    )
+    const leftOut = new Set(near.filter((_s, i) => !drawn[i]).map((s) => s.id))
+    for (const id of leftOut) this.fadeDot(id, 0)
+    for (const [id, { to }] of this.dotFades) if (to === 0 && !leftOut.has(id)) this.fadeDot(id, 1)
+  }
+
+  /** Sends a small dot towards drawn (1) or left out (0). */
+  private fadeDot(id: string, to: number) {
+    const fade = this.dotFades.get(id) ?? { now: 1, to: 1 }
+    if (fade.to === to) return
+    fade.to = to
+    this.dotFades.set(id, fade)
+    if (this.fadingSince == null) {
+      this.fadingSince = performance.now()
+      requestAnimationFrame(this.stepDotFades)
+    }
+  }
+
+  private readonly stepDotFades = (time: number) => {
+    const step = reducedMotion() ? 1 : Math.max(0, time - this.fadingSince!) / DOT_FADE_MS
+    this.fadingSince = time
+    let moving = false
+    for (const [id, fade] of this.dotFades) {
+      if (fade.now === fade.to) continue
+      fade.now = fade.to > fade.now ? Math.min(fade.to, fade.now + step) : Math.max(fade.to, fade.now - step)
+      this.map.setFeatureState({ source: 'stations', id }, { drawn: fade.now })
+      if (fade.now === 1) this.dotFades.delete(id)
+      else if (fade.now !== fade.to) moving = true
+    }
+    if (moving) requestAnimationFrame(this.stepDotFades)
+    else this.fadingSince = null
   }
 
   /** Near: a light price tag on the stations in view (and just past its edges) that have no solid sign, the cheapest first. */
@@ -710,7 +806,19 @@ export class PriceMap {
       const tag = this.signs.get(id)!
       const rank = importance(id)
       const { x, y } = this.map.project(tag.marker.getLngLat())
-      const whole = !(far && rank === 3) && claim(taken, signBox(x, y, id === selectedId, id === referenceId))
+      // the reference sign may go under or beside its station to stay readable; the others only stand on theirs
+      const places = id === referenceId && id !== selectedId ? REFERENCE_PLACES : REFERENCE_PLACES.slice(0, 1)
+      const place =
+        far && rank === 3
+          ? undefined
+          : places.find(({ side, push }) =>
+              claim(taken, signBox(x, y, id === selectedId, id === referenceId, side, push)),
+            )
+      const whole = place != null
+      if (place && (place.side !== 'above' || place.push)) {
+        tag.el.dataset.side = place.side
+        tag.el.style.setProperty('--push', `${place.push}px`)
+      } else delete tag.el.dataset.side
       tag.el.classList.toggle('mini', !whole)
       // a whole sign is above every dot and every bubble, the most important one above the others
       tag.el.style.zIndex = whole ? String(6 - rank) : '1'
@@ -724,10 +832,10 @@ export class PriceMap {
 
   /**
    * Whatever would sit on top of something more important steps back: a sign shrinks to a dot ("mini"), a tag or
-   * a bubble hides. A dot is never drawn over a sign or a bubble: it goes under their edge, and once its middle
-   * would be covered, or it would touch another dot, it is taken off the map ("gone"): the sign beside it stands
-   * for both stations. Several stations on one spot are then one sign and a dot or two, not a black heap.
-   * Bubbles and tags also keep clear of the button for the map's credits, which is drawn over them.
+   * a bubble hides. A dot is drawn whole and alone, or not at all: one that would reach under a sign or a bubble,
+   * or touch another dot (the person's own included), is taken off the map ("gone" for a sign's dot, faded away
+   * for a small one). The sign beside it stands for both stations: several on one spot are one sign and a dot or
+   * two, not a black heap. Bubbles and tags also keep clear of the button for the map's credits, drawn over them.
    */
   private declutter() {
     const taken: Box[] = []
@@ -756,6 +864,7 @@ export class PriceMap {
         [...this.regionBubbles.values()].sort((a, b) => far(a) - far(b)),
         bubble,
       )
+      this.sortOutDots(taken)
       return
     }
 
@@ -767,11 +876,17 @@ export class PriceMap {
       [...this.areaBubbles.values()].sort((a, b) => weightiestFirst(areaOf(a), areaOf(b))),
       bubble,
     )
-    // then the dots: under the edge of a sign or a bubble at most, and clear of each other
+    // then the dots, each drawn whole or not at all: the person's own first, then those of the signs that had no
+    // room, clear of every sign and bubble and of each other, then the small ones of the other stations
     const dotted: Box[] = []
-    for (const { tag, x, y } of dots) {
-      tag.el.classList.toggle('gone', !(free(taken, dotCore(x, y)) && claim(dotted, dotBox(x, y))))
+    if (this.position) {
+      const { x, y } = this.map.project(lngLat(this.position))
+      dotted.push(positionBox(x, y))
     }
+    for (const { tag, x, y } of dots) {
+      tag.el.classList.toggle('gone', !(free(taken, dotBody(x, y)) && claim(dotted, dotBox(x, y))))
+    }
+    this.sortOutDots([...taken, ...dotted])
     // and the light tags, the cheapest first, around all of that
     taken.push(...dotted)
     settle(byPrice(this.quietTags), (_tag, x, y) => quietBox(x, y))

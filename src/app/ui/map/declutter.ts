@@ -27,6 +27,7 @@ const SIGN = {
 }
 const RING = 2
 const DOT = 12 + 2 * RING
+const POSITION_DOT = 18
 const QUIET_TAG = { width: 56, height: 30 }
 /** A quiet tag sits this far above its station, clear of the dot. */
 export const QUIET_LIFT = 8
@@ -34,21 +35,88 @@ const BUBBLE_GAP = 3
 /** What the styles give a town bubble: a name no wider than 88 px, 9 px beside it, and 42 px in all with a name on one line. */
 const BUBBLE = { widest: 88, beside: 9, narrowest: 34, height: 42, secondLine: 13 }
 
-/** A solid sign stands on its station at (x, y). The selected one is wider, the reference one taller. */
-export function signBox(x: number, y: number, selected: boolean, reference: boolean): Box {
+/** Where a sign is, seen from its station: it stands on it, unless told otherwise. */
+export type Side = 'above' | 'below' | 'right' | 'left'
+/** A sign beside or under its station is this far from it: the room its pointer takes. */
+const POINTER = 6
+
+/**
+ * A solid sign for the station at (x, y), on one side of it, `push` px further from it than it would normally
+ * be. The selected one is wider, the reference one taller.
+ */
+export function signBox(
+  x: number,
+  y: number,
+  selected: boolean,
+  reference: boolean,
+  side: Side = 'above',
+  push = 0,
+): Box {
   const { width } = selected ? SIGN.selected : reference ? SIGN.reference : SIGN.plain
   const { height } = reference ? SIGN.reference : selected ? SIGN.selected : SIGN.plain
-  return { x: x - width / 2, y: y - height, width, height }
+  if (side === 'above') return { x: x - width / 2, y: y - height - push, width, height }
+  if (side === 'below') return { x: x - width / 2, y: y + push, width, height }
+  const beside = POINTER + push
+  return { x: side === 'right' ? x + beside : x - beside - width, y: y - height / 2, width, height }
 }
+
+/**
+ * The places the reference sign tries, in order, until one is free. It must stay readable: when the place above
+ * its station is taken (the best station's sign, often, from far out) it hangs under the station or sits beside
+ * it, and when those are taken too (the two stations are on one spot at that zoom) it moves away a step at a
+ * time, until it clears the other sign: right under it, usually.
+ */
+export const REFERENCE_PLACES: { side: Side; push: number }[] = [0, 12, 24, 36, 48].flatMap((push) =>
+  (['above', 'below', 'right', 'left'] as const).map((side) => ({ side, push })),
+)
 
 /** A sign with no room shrinks to a dot that stands on its station at (x, y): 12 px, and the 2 px ring around it. */
 export function dotBox(x: number, y: number): Box {
   return { x: x - DOT / 2, y: y - DOT + RING, width: DOT, height: DOT }
 }
 
-/** The middle of that dot: once this much of it is under something, the dot no longer says anything. */
-export function dotCore(x: number, y: number): Box {
-  return { x: x - DOT / 4, y: y - DOT + RING + DOT / 4, width: DOT / 2, height: DOT / 2 }
+/** That dot without its ring: drawn whole or not at all, so none of this may be under a sign or a bubble. */
+export function dotBody(x: number, y: number): Box {
+  return { x: x - DOT / 2 + RING, y: y - DOT + 2 * RING, width: DOT - 2 * RING, height: DOT - 2 * RING }
+}
+
+/** The person's own dot is centred on (x, y): 18 px. No other dot touches it. */
+export function positionBox(x: number, y: number): Box {
+  return { x: x - POSITION_DOT / 2, y: y - POSITION_DOT / 2, width: POSITION_DOT, height: POSITION_DOT }
+}
+
+/** A round dot centred on (x, y). */
+export interface Dot {
+  x: number
+  y: number
+}
+
+/**
+ * Which of the small round dots of the stations are drawn: `dots` are all `radius` px wide and come the most
+ * important first. One that would touch a dot already kept, or reach under anything in `covers` (a sign, a
+ * bubble, a bigger dot), is left out: a dot is drawn whole and alone, or not at all.
+ */
+export function clearDots(dots: Dot[], radius: number, covers: Box[]): boolean[] {
+  // kept dots are found by the square they are in: one dot can only touch those of the squares around its own
+  const side = 2 * radius
+  const squares = new Map<string, Dot[]>()
+  return dots.map((dot) => {
+    const box = { x: dot.x - radius, y: dot.y - radius, width: side, height: side }
+    if (!free(covers, box)) return false
+    const column = Math.floor(dot.x / side)
+    const row = Math.floor(dot.y / side)
+    for (let c = column - 1; c <= column + 1; c++) {
+      for (let r = row - 1; r <= row + 1; r++) {
+        for (const other of squares.get(`${c}:${r}`) ?? []) {
+          if ((other.x - dot.x) ** 2 + (other.y - dot.y) ** 2 < side ** 2) return false
+        }
+      }
+    }
+    const square = squares.get(`${column}:${row}`)
+    if (square) square.push(dot)
+    else squares.set(`${column}:${row}`, [dot])
+    return true
+  })
 }
 
 export function quietBox(x: number, y: number): Box {
