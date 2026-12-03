@@ -9,9 +9,12 @@ export interface Box {
 const overlap = (a: Box, b: Box) =>
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 
+/** Is the space for `box` still free? */
+export const free = (taken: Box[], box: Box) => !taken.some((other) => overlap(other, box))
+
 /** Takes the space for `box` and says so, unless something already has it. Call it for the most important things first. */
 export function claim(taken: Box[], box: Box): boolean {
-  if (taken.some((other) => overlap(other, box))) return false
+  if (!free(taken, box)) return false
   taken.push(box)
   return true
 }
@@ -22,6 +25,8 @@ const SIGN = {
   reference: { width: 74, height: 52 },
   plain: { width: 62, height: 34 },
 }
+const RING = 2
+const DOT = 12 + 2 * RING
 const QUIET_TAG = { width: 56, height: 30 }
 /** A quiet tag sits this far above its station, clear of the dot. */
 export const QUIET_LIFT = 8
@@ -33,6 +38,16 @@ export function signBox(x: number, y: number, selected: boolean, reference: bool
   const { width } = selected ? SIGN.selected : reference ? SIGN.reference : SIGN.plain
   const { height } = reference ? SIGN.reference : selected ? SIGN.selected : SIGN.plain
   return { x: x - width / 2, y: y - height, width, height }
+}
+
+/** A sign with no room shrinks to a dot that stands on its station at (x, y): 12 px, and the 2 px ring around it. */
+export function dotBox(x: number, y: number): Box {
+  return { x: x - DOT / 2, y: y - DOT + RING, width: DOT, height: DOT }
+}
+
+/** The middle of that dot: once this much of it is under something, the dot no longer says anything. */
+export function dotCore(x: number, y: number): Box {
+  return { x: x - DOT / 4, y: y - DOT + RING + DOT / 4, width: DOT / 2, height: DOT / 2 }
 }
 
 export function quietBox(x: number, y: number): Box {

@@ -17,7 +17,7 @@ import type { Bounds, Place } from '../../domain/places'
 import { roadKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import type { Box } from './declutter'
-import { QUIET_LIFT, bubbleBox, claim, quietBox, signBox, sureBubbleBox } from './declutter'
+import { QUIET_LIFT, bubbleBox, claim, dotBox, dotCore, free, quietBox, signBox, sureBubbleBox } from './declutter'
 import type { LabelLayer } from './labels'
 import { labelsOnScreen, nearestLabel, placeLabelLayers, namesPartOfTown } from './labels'
 import type { Tag } from './markers'
@@ -234,7 +234,6 @@ export class PriceMap {
         el.classList.toggle('best', id === marks.bestId)
         el.classList.toggle('on', id === marks.selectedId)
         el.classList.toggle('ref', id === marks.referenceId)
-        el.style.zIndex = id === marks.selectedId ? '6' : id === marks.bestId ? '5' : ''
       }
       this.declutter()
     })
@@ -670,7 +669,12 @@ export class PriceMap {
     )
   }
 
-  /** Whatever would sit on top of something more important steps back (the "mini" style: a sign shrinks to a dot, a tag or a bubble hides). */
+  /**
+   * Whatever would sit on top of something more important steps back: a sign shrinks to a dot ("mini"), a tag or
+   * a bubble hides. A dot is never drawn over a sign or a bubble: it goes under their edge, and once its middle
+   * would be covered, or it would touch another dot, it is taken off the map ("gone"): the sign beside it stands
+   * for both stations. Several stations on one spot are then one sign and a dot or two, not a black heap.
+   */
   private declutter() {
     const taken: Box[] = []
     const settle = (tags: Iterable<Tag>, boxAt: (tag: Tag, x: number, y: number) => Box) => {
@@ -704,16 +708,29 @@ export class PriceMap {
     // from far out the person's stations are all on one spot: only the ones that stand out keep their sign
     const far = this.map.getZoom() < LOCAL_FROM_ZOOM
     const signs = this.signed.filter((id) => this.signs.has(id)).sort((a, b) => importance(a) - importance(b))
-    const shown: Tag[] = []
+    // the signs first, the most important first; one with no room is left with a dot to place
+    const dots: { tag: Tag; x: number; y: number }[] = []
     for (const id of signs) {
       const tag = this.signs.get(id)!
-      const gone = far && importance(id) === 3
-      tag.el.classList.toggle('gone', gone)
-      if (!gone) shown.push(tag)
+      const rank = importance(id)
+      const { x, y } = this.map.project(tag.marker.getLngLat())
+      const whole = !(far && rank === 3) && claim(taken, signBox(x, y, id === selectedId, id === referenceId))
+      tag.el.classList.toggle('mini', !whole)
+      // a whole sign is above every dot and every bubble, the most important one above the others
+      tag.el.style.zIndex = whole ? String(6 - rank) : '1'
+      if (whole) tag.el.classList.remove('gone')
+      else if (far && rank === 3) tag.el.classList.add('gone')
+      else dots.push({ tag, x, y })
     }
-    settle(shown, ({ key }, x, y) => signBox(x, y, key === selectedId, key === referenceId))
-    settle(byPrice(this.quietTags), (_tag, x, y) => quietBox(x, y))
-    // area bubbles give way to the signs, then the cheapest area keeps its bubble
+    // then the town bubbles, the cheapest first: they give way to the signs
     settle(byPrice(this.areaBubbles), bubble)
+    // then the dots: under the edge of a sign or a bubble at most, and clear of each other
+    const dotted: Box[] = []
+    for (const { tag, x, y } of dots) {
+      tag.el.classList.toggle('gone', !(free(taken, dotCore(x, y)) && claim(dotted, dotBox(x, y))))
+    }
+    // and the light tags, the cheapest first, around all of that
+    taken.push(...dotted)
+    settle(byPrice(this.quietTags), (_tag, x, y) => quietBox(x, y))
   }
 }

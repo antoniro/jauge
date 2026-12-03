@@ -141,6 +141,9 @@
 }
 
 /* stations without a card: a quiet light tag that floats over their dot */
+.station-map .price-sign.quiet {
+  z-index: 2;
+}
 .price-sign.quiet::before {
   inset: -9px -4px -12px;
 }
@@ -213,7 +216,9 @@
 
 /* ---------- area bubbles: the lowest price of a region (the whole province) or of a town (in between) ----------
    MapLibre moves the button itself, so the look lives on the inner span. */
+/* above the dots a crowded sign shrinks to (1), under the whole signs (3 and up): PriceMap sets those */
 .station-map .area-bubble {
+  z-index: 2;
   padding: 0;
   cursor: pointer;
 }

@@ -292,7 +292,7 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **Without a card** (`price-tag-quiet`): Papier tag with Asphalte numbers at the same size as a sign, with a fine outline, over the station's grey dot. It differs from a sign by its colour, not by being hard to read. Shown when zoomed in, or as soon as the screen holds few enough stations to read them all.
 - **Town and region bubbles**: Papier with a hairline and the Map shadow, like the light tags: they are part of the map, not controls. A place name in Caption over its lowest price. Shown when zoomed out: towns in between, regions for the whole province.
 - Bubbles and light tags never pop in or out. One that comes onto the map grows into place with the spring (bubbles from 80% in 0.36 s, tags rising 4 px in 0.3 s, both fading in over 0.2 s); one that leaves, or gives its place to something more important, shrinks back and fades in 0.16 s, quicker than it came. A bubble that is still wanted is the same bubble: it slides with the map and is never drawn again, and when its lowest price changes only the number does.
-- When two signs would overlap, the less important one shrinks to a dot. Importance: selected, best, reference, rank, then cheapest.
+- When two signs would overlap, the less important one shrinks to a dot. Importance: selected, best, reference, rank, then cheapest. A dot is never drawn over a sign or a bubble: it goes under their edge, and a dot whose middle would be covered, or that would touch another dot, is not drawn at all. Several stations on one spot read as one sign and a dot or two, never as a black heap.
 - Signs drop in once when the map first appears, nearest first. After that they only move with the map.
 
 ### Station card

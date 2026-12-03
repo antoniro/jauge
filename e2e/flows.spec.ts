@@ -1161,12 +1161,54 @@ test.describe('the map', () => {
     await expect(map).not.toHaveAttribute('data-saw-entering')
   })
 
+  for (const [where, open] of [
+    ['around a position, every price shown', openWithPosition],
+    ['in a town seen from further out, with its bubbles', openAtBrossard],
+  ] as const) {
+    test(`stations on one spot never pile up over a sign or a bubble: ${where}`, async ({ page }, info) => {
+      test.skip(info.project.name === 'wide', 'stations are closest together on a phone')
+      await open(page)
+      await expect(page.locator('.price-sign.best')).toBeVisible()
+      await page.waitForTimeout(600)
+      type Rect = { left: number; right: number; top: number; bottom: number }
+      const rects = (selector: string) =>
+        page.locator(selector).evaluateAll((all) =>
+          all.map((el) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect()
+            return { left, right, top, bottom }
+          }),
+        )
+      // the signs that could not all be shown whole: some are dots, some were taken off the map
+      const dots = await rects('.price-sign.mini:not(.quiet):not(.gone) span')
+      expect(dots.length + (await page.locator('.price-sign.gone').count())).toBeGreaterThan(2)
+      const whole = await rects('.price-sign:not(.quiet):not(.mini) span, .area-bubble.town:not(.mini) > span')
+      expect(whole.length).toBeGreaterThan(2)
+      const inside = (dot: Rect, box: Rect) => {
+        const [x, y] = [(dot.left + dot.right) / 2, (dot.top + dot.bottom) / 2]
+        return x > box.left && x < box.right && y > box.top && y < box.bottom
+      }
+      const touch = (a: Rect, b: Rect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+      for (const dot of dots) {
+        // no dot in the middle of a sign or a bubble, and no two dots on each other
+        expect(whole.some((box) => inside(dot, box))).toBe(false)
+        expect(dots.filter((other) => touch(dot, other))).toHaveLength(1)
+      }
+      // and where a dot reaches the edge of a sign, the sign is the one on top
+      const layers = (selector: string) =>
+        page.locator(selector).evaluateAll((all) => all.map((el) => Number(el.style.zIndex)))
+      const above = await layers('.price-sign:not(.quiet):not(.mini)')
+      const below = await layers('.price-sign.mini:not(.quiet)')
+      expect(Math.min(...above)).toBeGreaterThan(Math.max(...below))
+    })
+  }
+
   test('from further out than a town, only the signs that stand out are left', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const plain = page.locator('.price-sign:not(.quiet):not(.best):not(.ref):not(.on)')
-    await expect(plain.first()).not.toHaveClass(/gone/)
+    // up close, the ones that have room show their price
+    await expect(plain.and(page.locator(':not(.mini)')).first()).toBeVisible()
     await page.mouse.move(900, 300)
     // the whole south shore and the island: the person's stations are all on one spot
     for (let i = 0; i < 9; i++) {
@@ -1175,9 +1217,9 @@ test.describe('the map', () => {
     }
     await expect(page.locator('.station-map')).toHaveAttribute('data-band', 'area')
     await expect(plain.first()).toHaveClass(/gone/)
-    await expect(page.locator('.price-sign.gone')).toHaveCount(await plain.count())
-    await expect(page.locator('.price-sign.best')).not.toHaveClass(/gone/)
-    await expect(page.locator('.price-sign.ref')).not.toHaveClass(/gone/)
+    await expect(plain.and(page.locator(':not(.gone)'))).toHaveCount(0)
+    // the best one, which is in front, keeps its sign (the reference is on the same spot from here: a dot at most)
+    await expect(page.locator('.price-sign.best')).not.toHaveClass(/gone|mini/)
   })
 })
 
