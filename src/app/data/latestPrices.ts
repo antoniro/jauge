@@ -5,17 +5,28 @@ import type { SavedStations } from './source'
 import { loadFeed, loadSavedStations, toStation } from './source'
 
 /** The collector saves prices at least every half hour. Older than this, they are out of date. */
-const OUT_OF_DATE_AFTER_MS = 60 * 60 * 1000
+export const OUT_OF_DATE_AFTER_MS = 60 * 60 * 1000
 /** Coming back to the app asks for prices again: the Régie is not asked each time. Just under the app's own rhythm. */
 const FEED_AT_MOST_EVERY_MS = 4 * 60 * 1000
 
 export interface LatestPrices {
   stations: Station[]
-  /** When the prices date from (milliseconds), if they are out of date. Null when they are fresh. */
+  /** When the prices date from (milliseconds) */
+  pricesAt: number
+  /** When the prices date from, if they are out of date. Null when they are fresh. */
   outOfDateSince: number | null
 }
 
 const isOutOfDate = (prices: SavedStations) => Date.now() - Date.parse(prices.generatedAt) > OUT_OF_DATE_AFTER_MS
+
+/**
+ * The same prices, an instant later: they turn out of date an hour after they date from, whether or not an answer
+ * has come in since. Returns the prices themselves while nothing changes.
+ */
+export function aged(latest: LatestPrices, now = Date.now()): LatestPrices {
+  const outOfDateSince = now - latest.pricesAt > OUT_OF_DATE_AFTER_MS ? latest.pricesAt : null
+  return outOfDateSince === latest.outOfDateSince ? latest : { ...latest, outOfDateSince }
+}
 
 /** Gives a function that answers with the latest prices each time it is called, or null while there are none at all. */
 export function followPrices(readSaved = loadSavedStations, readFeed = loadFeed): () => Promise<LatestPrices | null> {
@@ -45,6 +56,8 @@ export function followPrices(readSaved = loadSavedStations, readFeed = loadFeed)
       feedAskedAt = Date.now()
       await askFeed().catch(() => {}) // then what we have stays
     }
-    return held && { stations, outOfDateSince: isOutOfDate(held) ? Date.parse(held.generatedAt) : null }
+    if (!held) return null
+    const pricesAt = Date.parse(held.generatedAt)
+    return { stations, pricesAt, outOfDateSince: isOutOfDate(held) ? pricesAt : null }
   }
 }

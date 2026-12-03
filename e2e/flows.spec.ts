@@ -564,6 +564,17 @@ test.describe('prices we could not collect lately', () => {
     await expect(page.getByText(/pas à jour/)).toHaveCount(0)
   })
 
+  test('say so as soon as they turn an hour old, even while the next request stalls', async ({ page }) => {
+    // 59 minutes old when the app opens
+    await openAtBrossard(page, { timers: true, pricesAsOf: '2026-11-26T20:31:00Z' })
+    await expect(page.getByText(/autour de Brossard/).first()).toBeVisible()
+    await expect(page.getByText(/pas à jour/)).toHaveCount(0)
+    // from now on GitHub never answers
+    await page.route(`${DATA}stations.json`, () => {})
+    await page.clock.fastForward('02:00')
+    await expect(page.getByText(/pas à jour depuis le 26 nov\. à 15 h/).first()).toBeVisible()
+  })
+
   test('say since when they are out of date, when the Régie cannot be reached either', async ({ page }) => {
     await openWithPosition(page)
     await expect(page.getByText(/Prix déclarés par les stations à la Régie/).first()).toBeVisible()

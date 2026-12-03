@@ -47,10 +47,15 @@ export function feedAsOf(iso: string) {
 export const FEED = 'https://regieessencequebec.ca/stations.geojson.gz'
 export const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data/'
 
-export async function prepare(page: Page) {
-  await page.clock.setFixedTime(NOW)
+/**
+ * With `timers`, the page's clock and timers can be moved forward by the test (page.clock.fastForward).
+ * `pricesAsOf` is when our prices date from: ten minutes before the test's moment by default.
+ */
+export async function prepare(page: Page, { timers = false, pricesAsOf = '2026-11-26T21:20:00Z' } = {}) {
+  if (timers) await page.clock.install({ time: NOW })
+  else await page.clock.setFixedTime(NOW)
   await page.route(`${DATA}stations.json`, (r) =>
-    r.fulfill({ contentType: 'application/json', body: stationsAsOf('2026-11-26T21:20:00Z') }),
+    r.fulfill({ contentType: 'application/json', body: stationsAsOf(pricesAsOf) }),
   )
   await page.route(`${DATA}meta.json`, (r) =>
     r.fulfill({ json: { generatedAt: '2026-11-26T20:25:00Z', since: '2026-11-24T14:00:00Z', stations: 344 } }),
@@ -87,8 +92,8 @@ function bounds(group: Saved[]) {
 }
 
 /** Opens the app as someone who already chose to look at Brossard. */
-export async function openAtBrossard(page: Page) {
-  await prepare(page)
+export async function openAtBrossard(page: Page, options: Parameters<typeof prepare>[1] = {}) {
+  await prepare(page, options)
   await page.addInitScript((place) => {
     if (!localStorage.getItem('jauge.start'))
       localStorage.setItem('jauge.start', JSON.stringify({ at: 'place', place }))

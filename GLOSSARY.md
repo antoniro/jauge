@@ -31,7 +31,7 @@ A Posted price that has not changed for 3 days or more, which usually means the 
 _Avoid_: Old price, outdated price, frozen price
 
 **Out-of-date prices**:
-Posted prices the app could not refresh for more than an hour. The app then says since when, instead of showing them as current. Not the same as a Stale price, which is about one Station.
+Posted prices the app could not refresh for more than an hour. From the moment they turn an hour old, the app says since when, instead of showing them as current. Not the same as a Stale price, which is about one Station.
 _Avoid_: Stale data, old prices
 
 **Price change**:

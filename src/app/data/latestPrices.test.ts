@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SavedStation } from '../../../scripts/collect/lib.mjs'
 import { toStations } from '../../../scripts/collect/lib.mjs'
-import { followPrices } from './latestPrices'
+import { aged, followPrices } from './latestPrices'
 import { toStation } from './source'
 
 const NOW = Date.parse('2026-12-02T15:00:00Z')
@@ -54,7 +54,7 @@ describe('the latest prices', () => {
   it('are ours while they are fresh, and the Régie is left alone', async () => {
     const readFeed = vi.fn(() => feed('170.9¢'))
     const latest = await followPrices(async () => ours(59), readFeed)()
-    expect(latest).toEqual({ stations: [toStation(saved)], outOfDateSince: null })
+    expect(latest).toEqual({ stations: [toStation(saved)], pricesAt: NOW - 59 * MINUTE, outOfDateSince: null })
     expect(readFeed).not.toHaveBeenCalled()
   })
 
@@ -65,6 +65,7 @@ describe('the latest prices', () => {
     )()
     const { changedAt, ...station } = toStation(saved)
     expect(latest).toEqual({
+      pricesAt: NOW - 2 * MINUTE,
       outOfDateSince: null,
       stations: [
         {
@@ -84,7 +85,7 @@ describe('the latest prices', () => {
   })
 
   it('stay ours, and say since when, if the feed is unreachable, broken or older', async () => {
-    const asOurs = { stations: [toStation(saved)], outOfDateSince: NOW - 90 * MINUTE }
+    const asOurs = { stations: [toStation(saved)], pricesAt: NOW - 90 * MINUTE, outOfDateSince: NOW - 90 * MINUTE }
     const readSaved = async () => ours(90)
     const empty = () => toStations({ metadata: { generated_at: ago(2) }, features: [] })
     const undated = async () => ({ ...(await feed('170.9¢')), generatedAt: null })
@@ -115,5 +116,13 @@ describe('the latest prices', () => {
     minutesOld = 1
     expect((await latestPrices())?.stations).toEqual([toStation(saved)])
     expect(readFeed).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('prices on screen', () => {
+  it('turn out of date an hour after they date from, without waiting for an answer', () => {
+    const shown = { stations: [toStation(saved)], pricesAt: NOW - 59 * MINUTE, outOfDateSince: null }
+    expect(aged(shown, NOW)).toBe(shown)
+    expect(aged(shown, NOW + 2 * MINUTE)).toEqual({ ...shown, outOfDateSince: NOW - 59 * MINUTE })
   })
 })

@@ -12,6 +12,11 @@ const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data'
 
 /** How long the Régie may take to answer. Until then there may be nothing on screen, and our own prices can be shown. */
 const FEED_TIMEOUT_MS = 8000
+/**
+ * How long GitHub may take to answer for our own files. A request that stalls would otherwise hold the screen on
+ * old prices and keep the Régie's feed, the backup, from being asked.
+ */
+export const SAVED_TIMEOUT_MS = 8000
 
 /** The prices as the collector saves them. */
 export interface SavedStations {
@@ -32,18 +37,18 @@ export const toStation = (s: SavedStation): Station => ({
   changedAt: Object.fromEntries(Object.entries(s.t ?? {}).map(([fuel, seconds]) => [fuel, seconds * 1000])),
 })
 
-async function get(path: string): Promise<Response | null> {
+async function get(path: string, timeoutMs = SAVED_TIMEOUT_MS): Promise<Response | null> {
   try {
-    const res = await fetch(`${DATA}/${path}`)
+    const res = await fetch(`${DATA}/${path}`, { signal: AbortSignal.timeout(timeoutMs) })
     return res.ok ? res : null
   } catch {
     return null
   }
 }
 
-/** The prices we collected. When GitHub cannot be reached, the snapshot shipped with the site. */
-export async function loadSavedStations(): Promise<SavedStations> {
-  const res = (await get('stations.json')) ?? (await fetch(`${import.meta.env.BASE_URL}data/stations.json`))
+/** The prices we collected. When GitHub cannot be reached or does not answer in time, the snapshot shipped with the site. */
+export async function loadSavedStations(timeoutMs = SAVED_TIMEOUT_MS): Promise<SavedStations> {
+  const res = (await get('stations.json', timeoutMs)) ?? (await fetch(`${import.meta.env.BASE_URL}data/stations.json`))
   return res.json()
 }
 

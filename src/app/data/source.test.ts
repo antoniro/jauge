@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { station } from '../testing/stations'
 import type { ReadMonth } from './source'
-import { loadHistory } from './source'
+import { loadHistory, loadSavedStations } from './source'
 
 const at = (iso: string) => Date.parse(iso)
 const since = Promise.resolve(at('2026-11-26T20:25:00Z'))
@@ -65,5 +65,20 @@ describe("loading a station's price history", () => {
     expect(await loadHistory(esso, 'D', at('2027-03-10T00:00:00Z'), at('2027-04-10T00:00:00Z'), read, since)).toEqual(
       [],
     )
+  })
+})
+
+describe('loading the prices we collected', () => {
+  afterEach(() => void vi.unstubAllGlobals())
+
+  it('gives up on GitHub when it stalls, and takes the copy shipped with the site', async () => {
+    const shipped = { generatedAt: '2026-11-26T20:00:00Z', stations: [] }
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.startsWith('https://raw.githubusercontent.com/')
+        ? // never answers: only the time limit ends it
+          new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)))
+        : Promise.resolve(new Response(JSON.stringify(shipped))),
+    )
+    expect(await loadSavedStations(20)).toEqual(shipped)
   })
 })
