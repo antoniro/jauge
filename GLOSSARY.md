@@ -99,5 +99,9 @@ Where distances and Detour costs are measured from: the person's Position, or, a
 _Avoid_: Origin, anchor, home
 
 **Area price**:
-The lowest Posted price among the Stations of one town (of one neighbourhood inside a big town, of a few towns close together from further out), shown on the map when it is zoomed out. With the whole province on screen, of one administrative region.
+The lowest Posted price among the Stations of one town (of one Town part inside a big town, of a few towns close together from further out), shown on the map when it is zoomed out under the name of the place most of those Stations are in. With the whole province on screen, of one administrative region.
 _Avoid_: Average price, cluster
+
+**Town part**:
+A named part of a town that is wider than one map bubble: a borough, a sector, a town merged into a city (Rosemont in Montréal, Sainte-Foy in Québec). Its name and where it is written come from the base map; the list ships with the app.
+_Avoid_: Neighbourhood (smaller than what is meant), district

@@ -1234,8 +1234,7 @@ test.describe('the map', () => {
     await page.mouse.up()
     await page.waitForTimeout(300)
     // that bubble has stepped back, and whatever is shown is clear of the button
-    const moved = page.locator('.area-bubble.town', { hasText: nearest.text! })
-    await expect(moved.first()).toHaveClass(/mini/)
+    await expect(page.locator('.area-bubble.town:not(.mini)', { hasText: nearest.text! })).toHaveCount(0)
     for (const bubble of await middles('.area-bubble.town:not(.mini)')) {
       const apart =
         Math.abs(bubble.x - credits.x) >= (bubble.width + credits.width) / 2 ||

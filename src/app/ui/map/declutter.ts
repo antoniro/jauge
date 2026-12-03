@@ -30,8 +30,9 @@ const DOT = 12 + 2 * RING
 const QUIET_TAG = { width: 56, height: 30 }
 /** A quiet tag sits this far above its station, clear of the dot. */
 export const QUIET_LIFT = 8
-const BUBBLE_HEIGHT = 48
 const BUBBLE_GAP = 3
+/** What the styles give a town bubble: a name no wider than 88 px, 9 px beside it, and 42 px in all with a name on one line. */
+const BUBBLE = { widest: 88, beside: 9, narrowest: 34, height: 42, secondLine: 13 }
 
 /** A solid sign stands on its station at (x, y). The selected one is wider, the reference one taller. */
 export function signBox(x: number, y: number, selected: boolean, reference: boolean): Box {
@@ -54,19 +55,38 @@ export function quietBox(x: number, y: number): Box {
   return { x: x - QUIET_TAG.width / 2, y: y - QUIET_TAG.height - QUIET_LIFT / 2, ...QUIET_TAG }
 }
 
+/** A letter of a bubble's name is about this wide, in px, when the text cannot be measured. */
+const aboutAsWide = (text: string) => text.length * 6.4
+
 /**
- * The room a town bubble is sure to take before it is drawn and measured: a little less than it will. Two bubbles
- * whose sure rooms overlap can never both be shown, so the dearer one is not put on the map at all.
+ * How a bubble's name is laid out: on one line when it fits, otherwise on two of about the same length, cut after
+ * a hyphen, a dash or a space ("Saint-Jean-" over "sur-Richelieu"). `widthOf` measures a piece of text, in px.
  */
-export function sureBubbleBox(x: number, y: number, name: string): Box {
-  // the styles cut a name at 104 px; a letter is about 6.4 px wide, and the price under it about 40 px
-  const width = Math.min(Math.max(name.length * 6.4, 40), 104)
-  const height = BUBBLE_HEIGHT - 12
-  return { x: x - width / 2, y: y - height / 2, width, height }
+export function nameLines(name: string, widthOf: (text: string) => number = aboutAsWide) {
+  const whole = widthOf(name)
+  if (whole <= BUBBLE.widest) return { lines: 1, width: whole }
+  let width = BUBBLE.widest
+  for (const { index } of name.matchAll(/[-–\s]/g)) {
+    const cut = index + 1
+    width = Math.min(width, Math.max(widthOf(name.slice(0, cut).trimEnd()), widthOf(name.slice(cut))))
+  }
+  return { lines: 2, width }
 }
 
-/** A bubble is centred on (x, y) and as wide as its text (`ownWidth`). */
-export function bubbleBox(x: number, y: number, ownWidth: number): Box {
-  const width = ownWidth + 2 * BUBBLE_GAP
-  return { x: x - width / 2, y: y - BUBBLE_HEIGHT / 2, width, height: BUBBLE_HEIGHT }
+/**
+ * The room a town bubble will take, worked out before it is drawn: its text and the air kept around it. Two
+ * bubbles whose rooms overlap could not both be shown, so the less important one is not put on the map at all.
+ */
+export function sureBubbleBox(x: number, y: number, name: string, widthOf?: (text: string) => number): Box {
+  const text = nameLines(name, widthOf)
+  const width = Math.max(text.width, BUBBLE.narrowest) + 2 * BUBBLE.beside
+  const height = BUBBLE.height + (text.lines - 1) * BUBBLE.secondLine
+  return bubbleBox(x, y, { width, height })
+}
+
+/** A bubble is centred on (x, y), as wide and as tall as its text (`own`), with a little air around it. */
+export function bubbleBox(x: number, y: number, own: { width: number; height: number }): Box {
+  const width = own.width + 2 * BUBBLE_GAP
+  const height = own.height + 2 * BUBBLE_GAP
+  return { x: x - width / 2, y: y - height / 2, width, height }
 }

@@ -15,7 +15,8 @@
     "e2e:accept": "playwright test --update-snapshots",
     "collect": "node scripts/collect/run.mjs",
     "snapshot": "curl -fsS https://raw.githubusercontent.com/antoniro/jauge/data/stations.json -o public/data/stations.json",
-    "relief": "node scripts/relief/make.mjs"
+    "relief": "node scripts/relief/make.mjs",
+    "parts": "node scripts/parts/make.mjs && prettier --write src/app/domain/townParts.ts"
   },
   "dependencies": {
     "@fontsource-variable/big-shoulders": "^5.3.0",

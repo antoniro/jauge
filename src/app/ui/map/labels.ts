@@ -1,5 +1,4 @@
-// The names of towns and neighbourhoods the base map writes. "Chercher ici" is named after the nearest one, and
-// inside a big town the price bubbles take the names of its neighbourhoods.
+// The names of towns and neighbourhoods the base map writes: "Chercher ici" is named after the nearest one.
 import type * as maplibregl from 'maplibre-gl'
 import type { PlaceLabel } from '../../domain/areas'
 
@@ -22,9 +21,6 @@ export function placeLabelLayers(map: maplibregl.Map): LabelLayer[] {
       opacity: (map.getPaintProperty(id, 'text-opacity') as LabelLayer['opacity'] | undefined) ?? 1,
     }))
 }
-
-/** Does this kind of place name a part of a town, and not a town? */
-export const namesPartOfTown = (kind: string) => kind === 'suburb' || kind === 'quarter' || kind === 'neighbourhood'
 
 /** A place name and where it is on screen, in px. */
 interface ScreenLabel extends PlaceLabel {

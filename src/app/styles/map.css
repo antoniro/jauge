@@ -262,10 +262,17 @@
   padding: 5px 9px 6px;
   border-radius: 11px;
 }
+/* a long name takes two lines of about the same length, cut where it has a hyphen or a space; never more */
 .area-bubble.town small {
-  max-width: 104px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 88px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.1;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
 }
 .area-bubble.town b {
   font: 750 16px/1 var(--font-num);

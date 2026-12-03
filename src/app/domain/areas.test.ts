@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import fixture from '../../../e2e/fixtures/stations.json'
 import { station } from '../testing/stations'
-import type { PlaceLabel } from './areas'
-import { reachKmAt, regionPrices, townPrices } from './areas'
+import type { AreaPrice, PlaceLabel } from './areas'
+import { oneOfEachName, reachKmAt, regionPrices, townPrices, weightiestFirst } from './areas'
 import { straightKm } from './ranking'
 import type { Station } from './station'
+import { townOf } from './station'
+import { TOWN_PARTS } from './townParts'
 
 describe('one price per administrative region', () => {
   const estrie = [150, 148, 152, 149, 151].map((price, i) => station(`e${i}`, i * 0.1, price, { region: 'Estrie' }))
@@ -52,45 +55,115 @@ describe('one price per town', () => {
     expect(townPrices([...chambly, diesel], 'R', 5)).toMatchObject([{ price: 147 }])
   })
 
-  it('from further out, towns close together share a bubble, named after the town of the cheapest station', () => {
+  it('from further out, towns close together share a bubble, named after the town with the most stations', () => {
     const [together, alone] = townPrices(stations, 'R', 5).sort((a, b) => a.price - b.price)
-    // the name, the bubble and the price are at the same place: Carignan, not the bigger town beside it
-    expect(together).toMatchObject({ name: 'Carignan', price: 144, lat: carignan.lat, lon: carignan.lon })
-    expect(alone).toMatchObject({ name: 'Marieville', price: 153 })
+    // the cheapest station is in Carignan, but the bubble is Chambly's: the bigger town, in the middle of its stations
+    expect(together).toMatchObject({ name: 'Chambly', price: 144, lowest: carignan, lat: 45.45, stations: 4 })
+    expect(alone).toMatchObject({ name: 'Marieville', price: 153, stations: 2 })
   })
 
   it('from even further out, a whole countryside shares one', () => {
-    expect(townPrices(stations, 'R', 20)).toMatchObject([{ name: 'Carignan', price: 144 }])
+    expect(townPrices(stations, 'R', 20)).toMatchObject([{ name: 'Chambly', price: 144, stations: 6 }])
   })
 
-  it('up close, a town wider than a bubble reaches gets one for each part, but only the cheapest for a good way around', () => {
-    // one long street: a station every 2 km, cheaper going north, then dearer again
-    const street = Array.from({ length: 16 }, (_, i) =>
-      at(`s${i}`, 45.4 + i * 0.018, -73.5, 150 + Math.abs(i - 3), 'Longueuil'),
-    )
-    const prices = townPrices(street, 'R', 3)
-    expect(prices).toHaveLength(2)
-    expect(prices[0].price).toBe(150)
-    expect(prices[1].price).toBeGreaterThan(150)
-    expect(prices.every((p) => p.name === 'Longueuil')).toBe(true)
-    // the same name twice, but never side by side
-    expect(straightKm(prices[0], prices[1])).toBeGreaterThan(4 * 3)
+  it('of two towns with as many stations in it, the bigger one names the bubble', () => {
+    // two stations of each together, and Chambly has a third one out of reach
+    const carignanToo = at('k2', 45.456, -73.331, 149, 'Carignan')
+    const far = at('c4', 45.6, -73.29, 150, 'Chambly')
+    const prices = townPrices([...chambly, carignan, carignanToo, far], 'R', 5)
+    // and it speaks for that one too: the town's name is not written again for it
+    expect(prices).toMatchObject([{ name: 'Chambly', lowest: carignan, stations: 5 }])
   })
 
-  describe('inside a big town', () => {
-    const street = Array.from({ length: 9 }, (_, i) => at(`s${i}`, 45.4 + i * 0.018, -73.5, 160 - i, 'Montréal'))
-    const rosemont: PlaceLabel = { key: 'r', name: 'Rosemont', lat: street[8].lat + 0.005, lon: -73.5 }
+  it('a town that only has a few stations at the far end of a bubble does not name it', () => {
+    // one station of Chambly, far from the rest of the town, beside Carignan's only one
+    const far = [at('c4', 45.6, -73.29, 150, 'Chambly'), at('c5', 45.61, -73.29, 150, 'Chambly')]
+    const prices = townPrices([chambly[0], carignan, ...far], 'R', 5)
+    expect(prices.find((p) => p.lowest === carignan)).toMatchObject({ name: 'Carignan' })
+  })
 
-    it('a bubble takes the name of the neighbourhood the map writes beside its cheapest station, and sits on it', () => {
-      const prices = townPrices(street, 'R', 3, [rosemont])
-      expect(prices.find((p) => p.lowest === street[8])).toMatchObject({ name: 'Rosemont', lat: rosemont.lat })
-      // one name, one bubble: the others keep the town's
-      expect(prices.filter((p) => p.name === 'Rosemont')).toHaveLength(1)
-      expect(prices.some((p) => p.name === 'Montréal')).toBe(true)
+  it('is one town however its stations spell it', () => {
+    const shouted = at('c9', 45.451, -73.291, 140, 'CHAMBLY')
+    expect(townPrices([...chambly, shouted], 'R', 5)).toMatchObject([{ name: 'Chambly', price: 140, stations: 3 }])
+  })
+
+  describe('a town wider than a bubble reaches', () => {
+    // one long street: a station every 2 km, the cheapest ones at the south end
+    const street = (length: number, town = 'Longueuil') =>
+      Array.from({ length }, (_, i) => at(`s${i}`, 45.4 + i * 0.018, -73.5, 150 + i, town))
+
+    it('has its name in the middle of its stations, and not again beside it at a higher price', () => {
+      const stations = street(9).map((s, i) => ({ ...s, prices: { R: 150 + Math.abs(i - 4) } }))
+      const prices = townPrices(stations, 'R', 3)
+      expect(prices).toMatchObject([{ name: 'Longueuil', price: 150, lat: stations[4].lat }])
     })
-    it('a neighbourhood too far from the cheapest station does not name it', () => {
-      const far: PlaceLabel = { ...rosemont, lat: street[8].lat + 0.05 }
-      expect(townPrices(street, 'R', 3, [far]).every((p) => p.name === 'Montréal')).toBe(true)
+
+    it('has it again where a far end is cheaper, or too far for the first bubble to say anything of it', () => {
+      const prices = townPrices(street(41), 'R', 3)
+      const [middle, ...ends] = prices.sort((a, b) => Math.abs(a.lat - 45.76) - Math.abs(b.lat - 45.76))
+      expect(middle).toMatchObject({ name: 'Longueuil', lat: 45.4 + 20 * 0.018 })
+      expect(prices.every((p) => p.name === 'Longueuil')).toBe(true)
+      // the cheap south end has its own bubble
+      expect(ends.some((p) => p.price === 150)).toBe(true)
+      // going north it gets dearer: the name is only written again a long way from a cheaper one
+      for (const end of ends.filter((p) => p.lat > middle.lat)) {
+        const cheaper = prices.filter((p) => p.price < end.price)
+        expect(Math.min(...cheaper.map((p) => straightKm(p, end)))).toBeGreaterThan(8 * 3)
+      }
+    })
+
+    describe('with named parts', () => {
+      const montreal = street(9, 'Montréal')
+      const rosemont: PlaceLabel = { key: 'r', name: 'Rosemont', lat: montreal[7].lat + 0.004, lon: -73.5 }
+      const verdun: PlaceLabel = { key: 'v', name: 'Verdun', lat: montreal[1].lat, lon: -73.51 }
+      const prices = townPrices(montreal, 'R', 3, [rosemont, verdun])
+      const named = (name: string) => prices.filter((p) => p.name === name)
+
+      it('keeps the name of the town for the middle of it', () => {
+        expect(named('Montréal')).toMatchObject([{ lat: montreal[4].lat }])
+      })
+      it('gives its other parts their own name, where the map writes it', () => {
+        expect(named('Verdun')).toMatchObject([{ price: 150, lowest: montreal[0], lat: verdun.lat, lon: verdun.lon }])
+        expect(named('Rosemont')).toMatchObject([{ lat: rosemont.lat }])
+      })
+      it('writes each name once: the cheapest stations around it name it, and the bubble speaks for the others too', () => {
+        // up close the street breaks into more groups than there are names
+        const close = townPrices(montreal, 'R', 1.5, [rosemont, verdun])
+        const all = (name: string) => close.filter((p) => p.name === name)
+        expect(all('Verdun')).toHaveLength(1)
+        expect(all('Rosemont')).toHaveLength(1)
+        expect(all('Verdun')[0]).toMatchObject({ price: 150, lowest: montreal[0] })
+        expect(all('Verdun')[0].stations).toBeGreaterThan(1)
+        // what it frames when tapped holds all of them
+        expect(all('Verdun')[0].bounds[3]).toBeGreaterThan(montreal[1].lat)
+      })
+      it('leaves a part too far away out of it', () => {
+        const far: PlaceLabel = { ...rosemont, lat: montreal[8].lat + 0.08 }
+        const names = townPrices(montreal, 'R', 3, [far]).map((p) => p.name)
+        expect(names).not.toContain('Rosemont')
+        expect(names).toContain('Montréal')
+      })
+      it('does not take the name of a part of the town next door', () => {
+        // Laval is across the river: its stations are nearest to the name, so the name is Laval's
+        const laval = [
+          at('l1', rosemont.lat, -73.498, 170, 'Laval'),
+          at('l2', rosemont.lat + 0.001, -73.497, 171, 'Laval'),
+        ]
+        const withLaval = townPrices([...montreal.slice(0, 6), ...laval], 'R', 3, [rosemont])
+        expect(withLaval.some((p) => p.name === 'Rosemont')).toBe(false)
+      })
+      it('names a group after a part only when most of the group is in that town', () => {
+        // two stations of Montréal among five of Mont-Royal, whose middle is there: the bubble is Mont-Royal's
+        const montRoyal = [0, 1, 2, 3, 4].map((i) =>
+          at(`r${i}`, montreal[8].lat + i * 0.001, -73.49, 160, 'Mont-Royal'),
+        )
+        const mixed = townPrices([...montreal, ...montRoyal], 'R', 3, [rosemont, verdun])
+        expect(
+          mixed.find((p) => p.lowest === montreal[7] || p.lowest === montreal[8] || p.lowest === montRoyal[0]),
+        ).toMatchObject({
+          name: 'Mont-Royal',
+        })
+      })
     })
   })
 
@@ -105,6 +178,38 @@ describe('one price per town', () => {
     const after = townPrices(cheaper, 'R', 5)
     const marievilleKey = (prices: typeof before) => prices.find((p) => p.name === 'Marieville')!.key
     expect(marievilleKey(after)).toBe(marievilleKey(before))
+  })
+})
+
+describe('which bubbles are shown', () => {
+  const bubble = (name: string, price: number, stations: number, lat = 45): AreaPrice => {
+    const lowest = at(name + price, lat, -73, price, name)
+    return { key: `${name}@${lat}`, name, lat, lon: -73, lowest, price, stations, bounds: [-73, lat, -73, lat] }
+  }
+
+  it('one name at a time: the cheapest of those that share it', () => {
+    const [middle, farEnd, other] = [
+      bubble('Terrebonne', 147, 12),
+      bubble('Terrebonne', 145, 3, 45.1),
+      bubble('Mascouche', 150, 8),
+    ]
+    expect(oneOfEachName([middle, farEnd, other])).toMatchObject([{ key: farEnd.key }, { key: other.key }])
+  })
+
+  it('where two would overlap, a city keeps the space before a town, and a town before a village', () => {
+    const [village, town, city] = [
+      bubble('Lacolle', 134, 2),
+      bubble('Napierville', 150, 6),
+      bubble('Saint-Jean', 160, 29),
+    ]
+    const sorted = [village, town, city].sort(weightiestFirst)
+    expect(sorted.map((b) => b.name)).toEqual(['Saint-Jean', 'Napierville', 'Lacolle'])
+  })
+
+  it('of two places of about the same size, the cheaper keeps it; at the same price, the one with more stations', () => {
+    const [a, b, c] = [bubble('Anjou', 147, 9), bubble('Rosemont', 152, 14), bubble('Villeray', 152, 8)]
+    const sorted = [c, b, a].sort(weightiestFirst)
+    expect(sorted.map((x) => x.name)).toEqual(['Anjou', 'Rosemont', 'Villeray'])
   })
 })
 
@@ -139,16 +244,25 @@ describe('a town bubble only advertises a price found around it', () => {
       const prices = townPrices(stations, 'R', reach)
       for (const area of prices) {
         expect(straightKm(area, area.lowest)).toBeLessThanOrEqual(reach)
-        // and it is the town of that station that names it
-        expect(area.name).toBe(`Ville ${area.lowest.id.slice(1).split('-')[0]}`)
+        // and it is named after a town that has stations there
+        const [west, south, east, north] = area.bounds
+        const inside = stations.filter((s) => s.lon >= west && s.lon <= east && s.lat >= south && s.lat <= north)
+        expect(inside.map(townOf)).toContain(area.name)
       }
-      // every station counts for exactly one bubble, and no bubble's stations are spread wider than twice its reach
-      const [west, south, east, north] = [0, 1, 2, 3].map((i) => prices.map((p) => p.bounds[i]))
-      prices.forEach((_, i) => {
-        const corner = (lat: number, lon: number) => ({ lat, lon })
-        expect(straightKm(corner(south[i], west[i]), corner(south[i], east[i]))).toBeLessThanOrEqual(2 * reach)
-        expect(straightKm(corner(south[i], west[i]), corner(north[i], west[i]))).toBeLessThanOrEqual(2 * reach)
-      })
+      // a town's name is written again close by only for a cheaper end of it: of the bubbles of one town, only
+      // the one in its middle can have a cheaper one beside it
+      const withCheaperBeside = prices.filter((area) =>
+        prices.some(
+          (p) => p !== area && p.name === area.name && p.price <= area.price && straightKm(p, area) <= 6 * reach,
+        ),
+      )
+      expect(new Set(withCheaperBeside.map((area) => area.name)).size).toBe(withCheaperBeside.length)
+      // no station counts for two bubbles, and what a bubble frames when tapped holds its cheapest station
+      expect(prices.reduce((sum, p) => sum + p.stations, 0)).toBeLessThanOrEqual(stations.length)
+      for (const { bounds, lowest } of prices) {
+        const [west, south, east, north] = bounds
+        expect(lowest.lon >= west && lowest.lon <= east && lowest.lat >= south && lowest.lat <= north).toBe(true)
+      }
       const lowestEverywhere = Math.min(...stations.map((s) => s.prices.R!))
       expect(Math.min(...prices.map((p) => p.price))).toBe(lowestEverywhere)
       expect(prices.every((p) => byId.get(p.lowest.id) === p.lowest)).toBe(true)
@@ -159,5 +273,60 @@ describe('a town bubble only advertises a price found around it', () => {
     expect(reachKmAt(7)).toBeGreaterThan(19)
     expect(reachKmAt(7)).toBeLessThan(21)
     expect(reachKmAt(8)).toBeCloseTo(reachKmAt(7) / 2, 5)
+  })
+})
+
+describe('over a big city: Montréal and around, as the Régie lists it', () => {
+  const stations = fixture.stations.map((s): Station => ({
+    id: s.id,
+    name: s.n,
+    brand: s.b,
+    address: s.a,
+    region: s.r,
+    lat: s.lat,
+    lon: s.lon,
+    prices: s.p,
+    changedAt: {},
+  }))
+  const parts = new Set(TOWN_PARTS.map((part) => part.name))
+  /** the middle of the island, between the mountain and the Métropolitaine */
+  const midIsland = (p: { lat: number; lon: number }) =>
+    p.lat > 45.48 && p.lat < 45.58 && p.lon > -73.7 && p.lon < -73.55
+  const onTheIsland = stations.filter((s) => townOf(s) === 'Montréal')
+
+  it('has stations to speak of', () => {
+    expect(onTheIsland.length).toBeGreaterThan(100)
+  })
+
+  for (const zoom of [7.5, 8, 8.5, 9]) {
+    it(`at zoom ${zoom}, a bubble named Montréal sits in the middle of the island`, () => {
+      const montreal = townPrices(stations, 'R', reachKmAt(zoom), TOWN_PARTS).filter((p) => p.name === 'Montréal')
+      expect(montreal).toHaveLength(1)
+      expect(midIsland(montreal[0])).toBe(true)
+    })
+  }
+
+  for (const [zoom, atLeast] of [
+    [8.5, 3],
+    [9.5, 8],
+    [10, 10],
+    [11, 10],
+  ]) {
+    it(`at zoom ${zoom}, at least ${atLeast} other parts of the city have a bubble of their own, each under its own name`, () => {
+      const prices = townPrices(stations, 'R', reachKmAt(zoom), TOWN_PARTS)
+      const ofTheCity = prices.filter((p) => parts.has(p.name) && townOf(p.lowest) === 'Montréal')
+      expect(ofTheCity.length).toBeGreaterThanOrEqual(atLeast)
+      expect(new Set(ofTheCity.map((p) => p.name)).size).toBe(ofTheCity.length)
+      // and most of the city's stations are spoken for by a bubble
+      const spokenFor = prices.filter((p) => townOf(p.lowest) === 'Montréal').reduce((sum, p) => sum + p.stations, 0)
+      expect(spokenFor).toBeGreaterThan(0.8 * onTheIsland.length)
+    })
+  }
+
+  it('never writes a name twice on one screen', () => {
+    for (const zoom of [7, 8, 9, 10, 11, 12]) {
+      const shown = oneOfEachName(townPrices(stations, 'R', reachKmAt(zoom), TOWN_PARTS))
+      expect(new Set(shown.map((p) => p.name)).size).toBe(shown.length)
+    }
   })
 })

@@ -54,8 +54,8 @@ export interface Tag {
   marker: maplibregl.Marker
   el: HTMLElement
   price: number
-  /** a bubble's width, once measured */
-  width?: number
+  /** a bubble's size, once measured */
+  size?: { width: number; height: number }
 }
 
 /** Writes another price on a bubble that stays where it is. */
@@ -99,7 +99,7 @@ export function sync<T extends { price: number }>(
     if (item && reprice) {
       reprice(tag.el, item)
       tag.price = item.price
-      tag.width = undefined
+      tag.size = undefined
       continue
     }
     tags.delete(key)
@@ -134,7 +134,7 @@ export function sync<T extends { price: number }>(
       if (back.tag.price !== item.price) {
         reprice!(back.tag.el, item)
         back.tag.price = item.price
-        back.tag.width = undefined
+        back.tag.size = undefined
       }
       back.tag.el.classList.remove('leaving')
       tags.set(key, back.tag)

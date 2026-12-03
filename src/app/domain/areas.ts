@@ -3,7 +3,7 @@ import type { Bounds } from './places'
 import { middle } from './places'
 import { straightKm } from './ranking'
 import type { Fuel, Point, Station } from './station'
-import { townOf } from './station'
+import { townKey, townName } from './station'
 
 export interface AreaPrice extends Point {
   /** tells one bubble from another: the same for as long as it sits at the same spot under the same name */
@@ -12,6 +12,8 @@ export interface AreaPrice extends Point {
   /** the station with the lowest posted price in the area */
   lowest: Station
   price: number
+  /** how many stations it speaks for */
+  stations: number
   /** the box around the area's stations */
   bounds: Bounds
 }
@@ -24,7 +26,7 @@ const middleOf = (group: Station[]): Point => ({
   lat: middle(group.map((s) => s.lat)),
   lon: middle(group.map((s) => s.lon)),
 })
-const boundsOf = (group: Station[]): Bounds => {
+const boundsOf = (group: Point[]): Bounds => {
   let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const { lat, lon } of group) {
     west = Math.min(west, lon)
@@ -58,11 +60,19 @@ export function regionPrices(stations: Station[], fuel: Fuel): AreaPrice[] {
     .filter(([, group]) => group.length >= REGION_MIN_STATIONS)
     .map(([name, group]) => {
       const lowest = lowestOf(group, fuel)
-      return { key: name, name, lowest, price: lowest.prices[fuel]!, ...middleOf(group), bounds: boundsOf(group) }
+      return {
+        key: name,
+        name,
+        lowest,
+        price: lowest.prices[fuel]!,
+        stations: group.length,
+        ...middleOf(group),
+        bounds: boundsOf(group),
+      }
     })
 }
 
-/** A neighbourhood name, as the map labels it. */
+/** The name of a part of a town (a borough, a sector), and where the map writes it. */
 export interface PlaceLabel extends Point {
   key: string
   name: string
@@ -70,8 +80,12 @@ export interface PlaceLabel extends Point {
 
 /** A bubble's stations are about this close to each other on screen, in px, whatever the zoom. */
 const REACH_PX = 48
-/** Two bubbles with the name of the same town are at least this many reaches apart: about 200 px on screen. */
-const SAME_NAME_APART = 4
+/** Two bubbles with the name of the same town are at least this many reaches apart: about a phone's width on screen. */
+const SAME_NAME_APART = 8
+/** A part of a town names the stations this close to where the map writes it, in km: the far side of a big borough. */
+const PART_NEAR_KM = 6
+/** A name on the map is a part of the town whose station is nearest to it, and no farther than this, in km. */
+const PART_OF_KM = 2
 /** The length of one screen px at zoom 0, in km, at the latitude most stations are at (46.5°). */
 const KM_PER_PX = (40075 * Math.cos((46.5 * Math.PI) / 180)) / 512
 
@@ -123,37 +137,71 @@ class Nearby<T extends Point> {
 }
 
 /**
- * One price per town, or per part of a big town: the stations selling the fuel, in groups no wider than
- * `reachKm` around one spot, each with its lowest price.
- *
- * A group is named after the town of its cheapest station (the last part of its address) and sits in the middle
- * of that town's stations, so the name, the bubble and the price are all at the same place. Inside a big town
- * that several groups share, a neighbourhood name the map writes close to the cheapest station (`neighbourhoods`)
- * says it better than the town: the bubble then takes that name and sits on it.
- *
- * Not every part of a big town gets a bubble under the town's name: only the cheapest one for a good way around
- * (`SAME_NAME_APART`), so the name is not written all over the town with a higher price each time.
- *
- * Whatever names it, the cheapest station is never farther than `reachKm` from the bubble.
+ * Which of two bubbles keeps the space where they would overlap: the one that speaks for more stations (a village
+ * gives way to a town, a town to a city: four times as many or so), and of two alike the cheaper. Always in the
+ * same order: two bubbles at the same price never swap places.
  */
-export function townPrices(
-  stations: Station[],
-  fuel: Fuel,
-  reachKm: number,
-  neighbourhoods: PlaceLabel[] = [],
-): AreaPrice[] {
+export function weightiestFirst(a: AreaPrice, b: AreaPrice) {
+  const weight = (area: AreaPrice) => Math.floor(Math.log2(area.stations) / 2)
+  return weight(b) - weight(a) || a.price - b.price || b.stations - a.stations || (a.key < b.key ? -1 : 1)
+}
+
+/** One name at a time: of the bubbles that share a name, only the cheapest is kept. */
+export function oneOfEachName(areas: AreaPrice[]): AreaPrice[] {
+  const cheapest = new Map<string, AreaPrice>()
+  for (const area of areas) {
+    const other = cheapest.get(area.name)
+    if (!other || area.price < other.price || (area.price === other.price && area.key < other.key)) {
+      cheapest.set(area.name, area)
+    }
+  }
+  return areas.filter((area) => cheapest.get(area.name) === area)
+}
+
+/**
+ * One price per town, per part of a big town, or for several towns together: the stations selling the fuel, in
+ * groups no wider than `reachKm` around one spot, each with its lowest price.
+ *
+ * A group is named after the place most of its stations are in, not after its cheapest station:
+ *   - the town with the most stations in it, when the group holds the middle of that town. The bubble then sits
+ *     in the middle of that town's stations, so the name is where people expect it and is written only once;
+ *   - holding only a far part of that town, the part itself, when the map names one close by (`parts`: a borough,
+ *     a sector) and most of the group is in that town. Of the groups around one such name, the cheapest takes it,
+ *     and its bubble speaks for the others too;
+ *   - failing that, the next town in the group, the same way;
+ *   - and when nothing else names it (the other end of a town stretched along a road), the town again, unless
+ *     a bubble with that name and no higher price is nearby (`SAME_NAME_APART`): that one says enough, and
+ *     speaks for these stations too.
+ *
+ * The cheapest station is never farther than `reachKm` from a bubble named after a town; a named part of a town
+ * speaks for the whole part, from where its name is written.
+ */
+export function townPrices(stations: Station[], fuel: Fuel, reachKm: number, parts: PlaceLabel[] = []): AreaPrice[] {
   const selling = stations.filter((s) => s.prices[fuel] != null)
   const closestTo = (at: Point, group: Station[]) =>
     group.reduce((a, b) => (straightKm(at, b) < straightKm(at, a) ? b : a))
+  const cheapestFirst = <T extends { lowest: Station; spot: string }>(a: T, b: T) =>
+    a.lowest.prices[fuel]! - b.lowest.prices[fuel]! || (a.spot < b.spot ? -1 : 1)
 
   // towns: the middle of each one's stations, and the station closest to it (its heart)
-  const townKey = (s: Station) => `${townOf(s)}|${s.region}`
   const towns = new Map(
     sortedByKey(grouped(selling, townKey)).map(([key, group]) => {
       const at = middleOf(group)
-      return [key, { at, heart: closestTo(at, group), size: group.length }]
+      return [key, { name: townName(group), at, heart: closestTo(at, group), size: group.length }]
     }),
   )
+
+  // the parts of each town: a name on the map belongs to the town of the station nearest to it
+  const close = new Nearby<Station>(PART_OF_KM)
+  for (const station of selling) close.add(station)
+  const partsOf = new Map<string, PlaceLabel[]>()
+  for (const part of parts) {
+    const nearest = close.nearest(part, PART_OF_KM)
+    if (!nearest) continue
+    const others = partsOf.get(townKey(nearest))
+    if (others) others.push(part)
+    else partsOf.set(townKey(nearest), [part])
+  }
 
   // The spots the groups form around are at least `reachKm` apart. The hearts of the towns come first, biggest
   // town first, so a town is cut in two only when it is wider than a bubble reaches; what is left over (the far
@@ -162,54 +210,107 @@ export function townPrices(
   const hearts = [...towns.values()].sort((a, b) => b.size - a.size).map((town) => town.heart)
   const byPrice = selling.toSorted((a, b) => a.prices[fuel]! - b.prices[fuel]! || (a.id < b.id ? -1 : 1))
   for (const station of [...hearts, ...byPrice]) if (!spots.nearest(station, reachKm)) spots.add(station)
-  const groups = [...grouped(selling, (s) => spots.nearest(s, reachKm)!.id)].map(([spot, group]) => {
-    return { spot, group, lowest: lowestOf(group, fuel) }
-  })
-  // the cheapest group has the first pick of a neighbourhood name
-  groups.sort((a, b) => a.lowest.prices[fuel]! - b.lowest.prices[fuel]! || (a.spot < b.spot ? -1 : 1))
 
-  const names = new Nearby<PlaceLabel>(reachKm)
-  for (const label of neighbourhoods) names.add(label)
-  const named = new Set<string>()
+  /** A name a group could take, and where its bubble would then sit. */
+  interface Naming {
+    name: string
+    /** the first of these that the cheapest station is close to */
+    spots: Point[]
+    /** the part of a town that gives the name: one bubble only */
+    part?: PlaceLabel
+    /** a far end of the town: only when its name is not written nearby */
+    farEnd?: boolean
+  }
+  const groups = [...grouped(selling, (s) => spots.nearest(s, reachKm)!.id)]
+    .map(([spot, group]) => {
+      const lowest = lowestOf(group, fuel)
+      // the towns the group has stations in, the one with the most first
+      const inside = [...grouped(group, townKey)].sort(
+        ([a, ofA], [b, ofB]) => ofB.length - ofA.length || towns.get(b)!.size - towns.get(a)!.size || (a < b ? -1 : 1),
+      )
+      const namings = inside.map(([key, ofTown]): Naming => {
+        const town = towns.get(key)!
+        const name = town.name || lowest.name
+        if (ofTown.includes(town.heart)) return { name, spots: [town.at, town.heart] }
+        const middle = middleOf(ofTown)
+        // a part of a town names a group that is mostly in that town, not one with a few of its stations
+        const mostly = 2 * ofTown.length >= group.length
+        const part = mostly && closestWithin(partsOf.get(key) ?? [], middle, Math.max(reachKm, PART_NEAR_KM))
+        return part ? { name: part.name, spots: [part], part } : { name, spots: [middle], farEnd: true }
+      })
+      return { spot, group, lowest, namings }
+    })
+    .sort(cheapestFirst)
 
-  /** the bubbles kept so far for each town, cheapest first */
-  const kept = new Map<string, AreaPrice[]>()
   const areas: AreaPrice[] = []
-  for (const { group, lowest } of groups) {
-    const key = townKey(lowest)
-    const town = towns.get(key)!
-    const area = (name: string, at: Point): AreaPrice => ({
+  /** the bubble of each named part, and the groups that got none */
+  const ofPart = new Map<string, AreaPrice>()
+  const quiet: typeof groups = []
+  const keep = ({ group, lowest }: (typeof groups)[number], { name, spots, part }: Naming) => {
+    // a named part is where the map writes its name; a town, on the first of its spots the cheapest station is close to
+    const at = part ?? spots.find((point) => straightKm(point, lowest) <= reachKm) ?? lowest
+    const area: AreaPrice = {
       key: `${name}@${at.lat.toFixed(4)},${at.lon.toFixed(4)}`,
       name,
       lat: at.lat,
       lon: at.lon,
       lowest,
       price: lowest.prices[fuel]!,
+      stations: group.length,
       bounds: boundsOf(group),
-    })
-    const keep = (bubble: AreaPrice) => {
-      areas.push(bubble)
-      const others = kept.get(key)
-      if (others) others.push(bubble)
-      else kept.set(key, [bubble])
     }
-    const ofTown = group.filter((s) => townKey(s) === key)
-    // only part of a big town: the neighbourhood, when the map names one close by that no cheaper group took
-    if (ofTown.length < town.size) {
-      const label = names.nearest(lowest, reachKm)
-      if (label && !named.has(label.key)) {
-        named.add(label.key)
-        keep(area(label.name, label))
-        continue
-      }
+    areas.push(area)
+    if (part) ofPart.set(part.key, area)
+  }
+  // the middle of a town, or a named part of one: the cheapest group has the first pick of a part
+  for (const group of groups) {
+    const naming = group.namings.find(({ part, farEnd }) => !farEnd && !(part && ofPart.has(part.key)))
+    if (naming) keep(group, naming)
+    else quiet.push(group)
+  }
+  for (const group of quiet) {
+    const price = group.lowest.prices[fuel]!
+    /** the bubble that already says enough for a far end: the town's name, close by, at no higher price */
+    const saysEnough = ({ name, spots: [middle] }: Naming) =>
+      closestWithin(
+        areas.filter((other) => other.name === name && other.price <= price),
+        middle,
+        SAME_NAME_APART * reachKm,
+      )
+    // the far end of a town with no named part here: its name again, unless a bubble nearby says enough
+    const naming = group.namings.find((naming) => naming.farEnd && !saysEnough(naming))
+    if (naming) {
+      keep(group, naming)
+      continue
     }
-    // the middle of the town, or of what the group holds of it; when even that is too far from the cheapest
-    // station (a town stretched along a road), the station itself
-    const middleOfTown = group.includes(town.heart) ? town.at : middleOf(ofTown)
-    const at = straightKm(middleOfTown, lowest) <= reachKm ? middleOfTown : lowest
-    // a town's name is not repeated all over it: a part with no name of its own keeps quiet next to a cheaper one
-    if (kept.get(key)?.some((cheaper) => straightKm(cheaper, at) <= SAME_NAME_APART * reachKm)) continue
-    keep(area(townOf(lowest) || lowest.name, at))
+    // otherwise the bubble that has the name (of the part, or of the town) speaks for these stations too
+    const speaker = group.namings
+      .map((naming) => (naming.part ? ofPart.get(naming.part.key) : saysEnough(naming)))
+      .find((area) => area != null)
+    if (speaker) {
+      speaker.stations += group.group.length
+      speaker.bounds = boundsOf([...group.group, ...cornersOf(speaker.bounds)])
+    }
   }
   return areas
+}
+
+/** Two opposite corners of a box: enough to make another box that holds it. */
+const cornersOf = ([west, south, east, north]: Bounds): Point[] => [
+  { lat: south, lon: west },
+  { lat: north, lon: east },
+]
+
+/** The closest of `points` to `at` that is within `km` of it. */
+function closestWithin<T extends Point>(points: T[], at: Point, km: number): T | null {
+  let closest: T | null = null
+  let best = km
+  for (const point of points) {
+    const d = straightKm(at, point)
+    if (d <= best) {
+      best = d
+      closest = point
+    }
+  }
+  return closest
 }
