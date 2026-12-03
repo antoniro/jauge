@@ -1,7 +1,7 @@
 // The one screen of the app: the map, the best stations as cards, the full list, and the sheets around them.
 // Rules: docs/design/behaviour.md. Look: DESIGN.md.
 import { AnimatePresence } from 'motion/react'
-import { Suspense, lazy, useMemo } from 'react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import { placeName, signsOf } from './domain/looking'
 import { townsWithStations } from './domain/places'
 import type { Fuel, Station } from './domain/station'
@@ -20,6 +20,7 @@ import type { LayoutProps } from './ui/layout'
 import { mapCover } from './ui/layout'
 import { PhoneLayout } from './ui/PhoneLayout'
 import { PlaceSearch } from './ui/PlaceSearch'
+import { Recentre } from './ui/Recentre'
 import { ReportPrice } from './ui/ReportPrice'
 import { SearchHere } from './ui/SearchHere'
 import { Settings } from './ui/Settings'
@@ -58,6 +59,8 @@ export default function MainScreen({
 }: Props) {
   const { screen, shown, front, report, locating, notice, recentred, actions } = useScreen(stations, settings)
   const { looking, sheet } = screen
+  /** the map shows the person where it last put them (it says so itself) */
+  const [centred, setCentred] = useState(false)
   const { fuel } = settings
   const towns = useMemo(() => townsWithStations(stations), [stations])
   const signs = useMemo(() => signsOf(shown), [shown])
@@ -127,10 +130,17 @@ export default function MainScreen({
           coverLeft={cover.left}
           onPick={actions.pick}
           onAway={actions.wander}
+          onCentred={setCentred}
         />
       </Suspense>
       <Toast text={notice} />
       {wide ? <WideLayout {...layout} /> : <PhoneLayout {...layout} />}
+      <Recentre
+        shown={looking.at === 'position' && (wide || !screen.listOpen)}
+        centred={centred}
+        lift={wide ? 0 : cover.bottom}
+        onRecentre={actions.recentre}
+      />
       <SearchHere place={ranking && !screen.listOpen ? screen.away : null} onSearch={actions.searchHere} />
 
       <AnimatePresence>

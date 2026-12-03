@@ -15,7 +15,7 @@ interface Props {
   selected: Station | null
   /** the person's own position: the "you are here" dot */
   position: Point | null
-  /** goes up each time the person asks for their position: the map shows them again */
+  /** goes up each time the person asks for their position, or to see it again: the map shows them again */
   recentred: number
   /** the starting point: the dotted line to the selected station starts here */
   start: Point | null
@@ -27,6 +27,8 @@ interface Props {
   coverLeft: number
   onPick: (id: string) => void
   onAway: (place: Place | null) => void
+  /** the map shows the person where it last put them, or no longer does */
+  onCentred: (centred: boolean) => void
 }
 
 export default function StationMap(props: Props) {
@@ -36,7 +38,7 @@ export default function StationMap(props: Props) {
 
 function ThemedMap(props: Props) {
   const { dark, stations, fuel, signs, bestId, referenceId, selected, position, recentred, start, bounds } = props
-  const { coverTop, coverBottom, coverLeft, onPick, onAway } = props
+  const { coverTop, coverBottom, coverLeft, onPick, onAway, onCentred } = props
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<PriceMap>(null)
   const seen = useRef({ position, recentred, stations })
@@ -49,7 +51,8 @@ function ThemedMap(props: Props) {
   useEffect(() => {
     map.current!.onPick = onPick
     map.current!.onAway = onAway
-  }, [onPick, onAway])
+    map.current!.onCentred = onCentred
+  }, [onPick, onAway, onCentred])
   useEffect(() => {
     map.current!.show(stations, fuel, signs, { bestId, referenceId, selectedId: selected?.id })
   }, [stations, fuel, signs, bestId, referenceId, selected])

@@ -96,6 +96,7 @@ What the map shows depends on how far out it is zoomed:
 - Tapping a bubble flies to the cheapest station in that area.
 - The person's own best stations keep their signs and win the space; a bubble that would cover them is hidden.
 - When the selection changes, the map moves to show both the starting point and the selected station, with a dotted line between them, clear of the cards and controls. When only the person's position moves, the dot and the line follow but the map does not.
+- With a position, a round button on the map brings it back to the person: the map shows them again, with the selected station, exactly as choosing "Ma position" again does. Nothing else changes: not the reference, not the card in front, not what is open, and the device is not asked again. Its icon says where the map is: the target is filled in while the map is where it last put the person, and only outlined once they moved the map (a drag, a zoom, a tap on a bubble) or drove out of the part of the map left clear. In a place chosen by hand there is no position, so no button.
 - The map is never rotated or tilted.
 
 ## Cards

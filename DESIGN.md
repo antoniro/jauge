@@ -241,9 +241,11 @@ The working scale is 12, 14, 16, 20, 28 px. Sizes between two steps exist only f
 2. Bottom: a row of station cards. The card in front sits in the middle of the screen, and the edges of the card before it and of the card after it peek in on each side by the same amount (the first card has nothing on its left, the last nothing on its right). Unfolded, it stays in the middle. A card is 326 px wide on screens from 358 to 390 px, which leaves 16 to 32 px on each side. A wider screen keeps the 32 px and widens the card (366 px on a 430 px phone, 400 px at most); a narrower one keeps 16 px and narrows it (288 px on a 320 px phone). The cards touch in the row: the ones that are not in front are drawn a little smaller, which leaves about 10 px beside the card in front. Page dots under the row, in the middle.
 3. Under the cards: an 80 px strip with the station count, the source line and the "Liste" button. Dragging it up, or pressing the button, opens the full list over the map, leaving the top controls visible.
 
+With a position, one round button sits on the map itself, at its right edge, 24 px above the cards (14 px from the edge): back to my position. It belongs to the map, so the list and the dimming of an unfolded card pass over it.
+
 The map keeps the selected station and the starting point clear of these layers.
 
-**Wide screens.** A 420 px panel on the left holds the name, the same controls, and the full list, with the source line pinned at its bottom. The map takes the rest. The selected station's card is docked at the bottom left of the map, 400 px wide, with its answer set larger (see Typography). Place search and settings open as a second panel beside the list. Nothing dims the map.
+**Wide screens.** A 420 px panel on the left holds the name, the same controls, and the full list, with the source line pinned at its bottom. The map takes the rest. The selected station's card is docked at the bottom left of the map, 400 px wide, with its answer set larger (see Typography). Place search and settings open as a second panel beside the list. Nothing dims the map. The button back to my position sits in the bottom right corner of the map, level with the docked card.
 
 ![Wide screen](docs/design/img/wide.webp)
 
@@ -320,7 +322,8 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **Main** (`button-go`): Cône pill, 44 px in cards, 52 to 56 px in sheets and on the welcome screen. Pressed: scales to 95%.
 - **Quiet main** (`button-go-quiet`): same shape in Enseigne.
 - **Outline** (`button-outline`): 1.5 px Asphalte outline. Selected: filled Enseigne. Used for "Ma référence" and "Prix inexact ?".
-- **Round**: 44 px Papier circle with one icon (settings, close).
+- **Round**: 44 px Papier circle with one icon (settings, close, back to my position).
+- **Back to my position**: the round button on the map, with a target icon and no word. Its icon is its state, as in any maps app: the target with its centre filled in while the map is on the person, the bare outline of the target once the map was moved away. The centre pops in with the spring when the map comes back.
 - **Focus**: 2 px Cône outline, 2 px offset, on every control.
 
 ### Chips and switches

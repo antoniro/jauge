@@ -55,7 +55,7 @@ export function useScreen(stations: Station[], choices: Choices) {
   if (settled !== screen) setScreen(settled)
   const front = screens.frontCard(shown, screen.selectedId)
   const frontId = shown.kind === 'ranking' ? (shown.cards[front]?.station.id ?? null) : null
-  /** Goes up each time the person asks for their position: the map then shows where they are again. */
+  /** Goes up each time the person asks for their position, or to see it again: the map then shows where they are. */
   const [recentred, setRecentred] = useState(0)
 
   const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, frontId))
@@ -151,6 +151,8 @@ export function useScreen(stations: Station[], choices: Choices) {
     recentred,
     actions: {
       locate,
+      /** Back to my position on the map: nothing else changes, and the device is not asked again. */
+      recentre: () => setRecentred((n) => n + 1),
       lookAtPlace,
       /** "Chercher ici" */
       searchHere: () => {

@@ -42,6 +42,8 @@ export const IconCheck = icon(Check, 18)
 export const IconFlag = icon(Flag, 16)
 export const IconBack = icon(Undo2, 14)
 export const IconDown = icon(ChevronDown, 12)
+/** On the round map button that brings the map back to the person; its styles fill it in once the map is on them. */
+export const IconRecentre = icon(LocateFixed, 18)
 
 export const IconPump = icon(Fuel, 16)
 export const IconPin = icon(MapPin, 16)

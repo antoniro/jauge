@@ -113,6 +113,11 @@ export class PriceMap {
    * null once the starting point is back in view.
    */
   onAway: (place: Place | null) => void = () => {}
+  /**
+   * Is the person where the map last put them? True once it has framed them; false as soon as they move the map,
+   * or drive out of the part of it left clear.
+   */
+  onCentred: (centred: boolean) => void = () => {}
 
   private readonly map: maplibregl.Map
   private readonly box: HTMLElement
@@ -134,7 +139,9 @@ export class PriceMap {
   private readonly quietTags = new Map<string, Tag>()
   private readonly areaBubbles = new Map<string, Tag>()
   private readonly regionBubbles = new Map<string, Tag>()
+  private position: Point | null = null
   private positionDot: maplibregl.Marker | null = null
+  private centred = false
 
   private movedByHand = false
   private movedByUsAt = 0
@@ -199,10 +206,13 @@ export class PriceMap {
     this.whenReady(() => {
       this.positionDot?.remove()
       this.positionDot = null
-      if (!position) return
+      this.position = position
+      if (!position) return this.setCentred(false)
       const el = document.createElement('div')
       el.className = 'position-dot'
       this.positionDot = this.pin(el, position, 'center')
+      // they drove on while the map stayed: once out of what it shows, it is no longer centred on them
+      if (this.centred && !this.map.isMoving() && !this.inClearPart(position)) this.setCentred(false)
     })
   }
 
@@ -231,7 +241,10 @@ export class PriceMap {
       const route = this.map.getSource<maplibregl.GeoJSONSource>('route')!
       if (!start || !selected) {
         route.setData(NO_FEATURES)
-        if (!keepCamera) this.fit(bounds ?? QUEBEC, 13.2, 900)
+        if (!keepCamera) {
+          this.fit(bounds ?? QUEBEC, 13.2, 900)
+          this.setCentred(false)
+        }
         return
       }
       route.setData({
@@ -246,6 +259,8 @@ export class PriceMap {
       } else {
         this.fit(new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected)), 14.2, 850, start)
       }
+      // with a position, the starting point is the person
+      this.setCentred(this.position != null)
     })
   }
 
@@ -287,8 +302,10 @@ export class PriceMap {
       const id = e.features?.[0]?.properties?.id
       if (id) this.onPick(id)
     })
-    map.on('movestart', () => {
+    map.on('movestart', (e) => {
       this.movedByHand = performance.now() - this.movedByUsAt > OUR_MOVE_MS
+      // a move the person made themselves (a window that changes size also "moves" the map, and is not one)
+      if ('originalEvent' in e && e.originalEvent) this.setCentred(false)
     })
     map.on('move', () => this.declutter())
     map.on('zoom', () => this.updateBand())
@@ -351,7 +368,22 @@ export class PriceMap {
   }
 
   private flyTo(to: Point, zoom: number, ms: number) {
+    this.setCentred(false)
     this.map.flyTo({ center: lngLat(to), zoom, duration: reducedMotion() ? 0 : ms, essential: true })
+  }
+
+  private setCentred(centred: boolean) {
+    if (centred === this.centred) return
+    this.centred = centred
+    this.onCentred(centred)
+  }
+
+  /** Is `at` in the part of the map the controls, the cards and the list leave clear? */
+  private inClearPart(at: Point) {
+    const { clientWidth: width, clientHeight: height } = this.box
+    const { top, bottom, left } = this.cover
+    const { x, y } = this.map.project(lngLat(at))
+    return x > Math.min(left, width / 2) && x < width && y > top && y < Math.max(height - bottom, top)
   }
 
   /** Has the person moved the map away from their starting point? Then name what they are looking at. */

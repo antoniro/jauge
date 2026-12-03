@@ -693,6 +693,40 @@ test.describe('the map', () => {
     await myPosition()
   })
 
+  test('a round button brings the map back to the person, and changes nothing else', async ({ page }, info) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const recentre = page.getByRole('button', { name: 'Recentrer la carte sur ma position' })
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    // another station in front: it must stay there
+    await openList(page, info.project.name === 'wide')
+    await page.locator('.station-list .list-row:not([data-on])').nth(1).click()
+    await expect(frontCard(page)).not.toContainText('Le meilleur plein')
+    const card = await frontCard(page).innerText()
+    await expect(recentre).toHaveAttribute('data-centred')
+    const { width } = page.viewportSize()!
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(width - 30, 200)
+      await page.mouse.down()
+      await page.mouse.move(width / 2 - 100, 215, { steps: 8 })
+      await page.mouse.up()
+    }
+    await expect(here).toBeVisible()
+    await expect(recentre).not.toHaveAttribute('data-centred')
+    await recentre.click()
+    await expect(recentre).toHaveAttribute('data-centred')
+    await expect(here).toHaveCount(0)
+    await expect(page.locator('.position-dot')).toBeInViewport()
+    expect(await frontCard(page).innerText()).toBe(card)
+    await expect(page.getByRole('button', { name: /Tu regardes autour de : Ma position/ })).toBeVisible()
+  })
+
+  test('the button back to the person is only there when the map has a position', async ({ page }) => {
+    await openAtBrossard(page)
+    await expect(page.getByText(/autour de/).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Recentrer la carte sur ma position' })).toHaveCount(0)
+  })
+
   test('"Ma position" shows the person beside an unfolded card, even in a narrow window', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'a window beside the list')
     // 950 px wide: the list and the unfolded card leave a strip of about 100 px of map, too thin to frame the

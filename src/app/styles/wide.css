@@ -117,6 +117,16 @@
 .card-dock .compare-row.better > strong {
   font-size: 28px;
 }
+/* level with the docked card, at the far edge of the map; in a window so narrow that an unfolded card nearly
+   reaches that edge, it sits in the middle of what is left */
+.wide .recentre {
+  right: clamp(
+    6px,
+    (100% - var(--panel-width) - var(--panel-gap) - var(--docked-card-width) - 44px) / 2,
+    var(--panel-gap)
+  );
+  bottom: var(--dock-bottom);
+}
 .wide .search-here {
   top: 20px;
   left: calc(var(--panel-width) + (100% - var(--panel-width)) / 2);
