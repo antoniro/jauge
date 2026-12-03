@@ -195,20 +195,47 @@ describe('the stations compared with a picked or distant reference', () => {
     expect(ranking.list.map((r) => r.station.id)).not.toContain('across')
   })
 
-  it('a reference picked up to 50 km away is one, and the stations around it are compared', () => {
-    const at50 = at('at50', 49.9, 150)
-    const at58 = at('at58', 58, 140)
-    const ranking = ranked({ stations: [...town, at58, at50], referenceId: 'at50' })
-    expect(ranking.reference.station.id).toBe('at50')
-    expect(ranking.radiusKm).toBe(Math.ceil(ranking.reference.km + 10))
-    expect(ranking.list.map((r) => r.station.id)).toContain('at58')
+  it('a reference picked up to 50 km away is one, and the stations around it are compared up to 50 km', () => {
+    const at45 = at('at45', 45, 150)
+    const at48 = at('at48', 48, 140)
+    const at52 = at('at52', 52, 130)
+    const ranking = ranked({ stations: [...town, at48, at52, at45], referenceId: 'at45' })
+    expect(ranking.reference.station.id).toBe('at45')
+    expect(ranking.list.map((r) => r.station.id)).toContain('at48')
+    // past 50 km a station is too far to drive for: it is not compared, so it gets no card to pick it from
+    expect(ranking.list.map((r) => r.station.id)).not.toContain('at52')
+    expect(ranking.radiusKm).toBe(50)
+  })
+
+  it('in the countryside, every station the closest one compares can be the reference', () => {
+    // at 47.26, -71.86: the closest station 51,13 km away, an Eko at 76,31 km in its list (which reaches 77 km)
+    const closest = at('closest', 51.13, 150)
+    const eko = at('eko', 76.31, 140)
+    const stations = [closest, eko]
+    const ranking = ranked({ stations })
+    expect(ranking.radiusKm).toBe(77)
+    expect(ranking.list.map((r) => r.station.id)).toContain('eko')
+    expect(tooFarToDriveFor(HERE, eko, { stations, fuel: 'R', radiusKm: null })).toBe(false)
+  })
+
+  it('a far picked reference compares no station past the limit', () => {
+    // at 47.26, -71.86, picking a station 75,22 km away compared a Costco at 84,14 km, itself too far to pick
+    const closest = at('closest', 51.13, 150)
+    const picked = at('picked', 75.22, 150)
+    const costco = at('costco', 84.14, 130)
+    const stations = [closest, picked, costco]
+    const ranking = ranked({ stations, referenceId: 'picked' })
+    expect(ranking.reference.station.id).toBe('picked')
+    expect(ranking.radiusKm).toBe(77)
+    expect(ranking.list.map((r) => r.station.id)).not.toContain('costco')
+    expect(ranked({ stations, referenceId: 'picked', keepId: 'costco' }).kept).toBeUndefined()
   })
 
   it('in the countryside, a reference can be picked as far as the closest station plus the search radius', () => {
     // at 47.26, -71.86 the closest station is 51,1 km away: Saint-Raymond at 52,4 km is a reference like it
     const closest = at('closest', 51.1, 150)
     const saintRaymond = at('saintRaymond', 52.4, 149.9)
-    const beyond = at('beyond', 76.3, 130) // past 51,1 km and the 25 km around it
+    const beyond = at('beyond', 77.3, 130) // past 51,1 km and the 25 km around it, in whole km
     const stations = [closest, saintRaymond, beyond]
     expect(ranked({ stations, referenceId: 'saintRaymond' }).reference.station.id).toBe('saintRaymond')
     expect(ranked({ stations, referenceId: 'beyond' }).reference.station.id).toBe('closest')
@@ -218,7 +245,7 @@ describe('the stations compared with a picked or distant reference', () => {
     const around = (stations: Station[]) => ({ stations, fuel: 'R' as const, radiusKm: null })
     for (const [closestKm, from, to] of [
       [1, 49.9, 50.1],
-      [51.1, 75.9, 76.3],
+      [51.1, 76.9, 77.1],
     ]) {
       for (let km = from; km <= to; km += 0.01) {
         const stations = [...(closestKm < 10 ? town : []), at('closest', closestKm, 150), at('picked', km, 140)]

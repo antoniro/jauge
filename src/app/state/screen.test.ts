@@ -107,7 +107,7 @@ describe('a station more than 50 km from the position', () => {
 describe('a station in the countryside, where the closest one is already more than 50 km away', () => {
   // like 47.26, -71.86: the closest station 51,1 km away by road, Saint-Raymond at 52,4 km
   const at = (id: string, km: number, price: number) => station(id, km / 1.3 / 111.195, price)
-  const all = [at('closest', 51.1, 150), at('saintRaymond', 52.4, 149.9), at('beyond', 76.3, 130)]
+  const all = [at('closest', 51.1, 150), at('saintRaymond', 52.4, 149.9), at('beyond', 77.3, 130)]
 
   it('becomes the reference like any other, as long as it is no farther than the closest one plus the radius', () => {
     const next = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))

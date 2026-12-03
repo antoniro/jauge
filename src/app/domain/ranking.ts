@@ -27,7 +27,7 @@ export interface Ranking {
    * reference or one out of reach. Every station selling the fuel this close is in the list, the reference among them.
    */
   radiusKm: number
-  /** the station asked to be kept, compared like the others, when it is not in the list (beyond the area) */
+  /** the station asked to be kept, compared like the others, when it is not in the list (beyond the area, not past the limit of a reference) */
   kept?: Ranked
 }
 
@@ -83,10 +83,12 @@ function searchRadiusKm(kmsSorted: number[], radiusKm: number | null) {
 
 /**
  * How far a picked reference can be: 50 km, or, in the countryside, as far as the default reference already
- * reaches (the closest station, plus the search radius around it). A pick is then never refused where the closest
- * station would be accepted: 51 km from the closest one, a station at 52 km is a reference like any other.
+ * reaches (the closest station, plus the search radius around it, in whole km like the area compared). A pick is
+ * then never refused where the closest station would be accepted: 51 km from the closest one, a station at 52 km is
+ * a reference like any other, and so is every station the closest one's list compares.
  */
-const reachKm = (kmsSorted: number[], searchKm: number) => Math.max(MAX_RADIUS_KM, (kmsSorted[0] ?? 0) + searchKm)
+const reachKm = (kmsSorted: number[], searchKm: number) =>
+  Math.max(MAX_RADIUS_KM, Math.ceil((kmsSorted[0] ?? 0) + searchKm))
 
 /** What decides how far a reference can be from the position: the stations selling the fuel, and the radius set. */
 export type Around = Pick<RankInput, 'stations' | 'fuel' | 'radiusKm'>
@@ -122,15 +124,17 @@ export function rank(input: RankInput): Ranking | null {
 
   const kms = selling.map((x) => x.km)
   let radiusKm = searchRadiusKm(kms, input.radiusKm)
+  const limitKm = reachKm(kms, radiusKm)
   const asked = input.referenceId ? selling.find((x) => x.station.id === input.referenceId) : undefined
   // a reference too far to drive for (tooFarToDriveFor) is no longer where the person would go
-  const picked = asked && asked.km <= reachKm(kms, radiusKm) ? asked : undefined
+  const picked = asked && asked.km <= limitKm ? asked : undefined
   const ref = picked ?? selling[0]
   // The person would drive to the reference anyway: every station on this side of it, and the ones around it,
   // can be the better fill-up. So for a picked reference, or one beyond the radius (in the countryside), the area
   // reaches past the reference by the search radius. Whole km, so "à moins de 37 km" is true both ways.
-  // A picked reference is never past reachKm, so this reaches at most that far past the radius.
-  if (picked || ref.km > radiusKm) radiusKm = Math.max(radiusKm, Math.ceil(ref.km + radiusKm))
+  // It stops at the limit of a reference: a station past it is too far to drive for, so it gets no card, and
+  // tapping it or "Ma référence" on it do the same thing (it becomes the starting point).
+  if (picked || ref.km > radiusKm) radiusKm = Math.max(radiusKm, Math.min(limitKm, Math.ceil(ref.km + radiusKm)))
   const inside = selling.filter((x) => x.km <= radiusKm)
 
   const compare = (x: (typeof selling)[number]): Ranked => {
@@ -146,7 +150,7 @@ export function rank(input: RankInput): Ranking | null {
   // on equal cents the reference comes first: a station that saves nothing is not a better fill-up than it
   list.sort((a, b) => b.realCents - a.realCents || +b.isReference - +a.isReference || a.km - b.km)
   const keep = input.keepId && !list.some((r) => r.station.id === input.keepId)
-  const kept = keep ? selling.find((x) => x.station.id === input.keepId) : undefined
+  const kept = keep ? selling.find((x) => x.station.id === input.keepId && x.km <= limitKm) : undefined
   return kept ? { list, reference, radiusKm, kept: compare(kept) } : { list, reference, radiusKm }
 }
 

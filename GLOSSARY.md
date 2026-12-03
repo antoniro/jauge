@@ -53,11 +53,11 @@ How much fuel the person's vehicle uses, in litres per 100 km. It defaults to 8 
 _Avoid_: Mileage, efficiency, MPG
 
 **Search radius**:
-How far around the Starting point the app looks for Stations to rank (and, in an Overview, how far around the middle of the Place it lists them). It defaults to 10 km, widens to 25 km when fewer than 5 Stations are found, and the person can change it. When the Reference station is picked or lies beyond it, the Stations compared reach past the Reference station by the same distance.
+How far around the Starting point the app looks for Stations to rank (and, in an Overview, how far around the middle of the Place it lists them). It defaults to 10 km, widens to 25 km when fewer than 5 Stations are found, and the person can change it. When the Reference station is picked or lies beyond it, the Stations compared reach past the Reference station by the same distance, but never past the farthest a Reference station can be.
 _Avoid_: Range, zone, area
 
 **Reference station**:
-The Station every other one is compared against: the one the person would have gone to anyway. By default it is the closest Station that sells the chosen Fuel type; the person can pick another, up to 50 km from their Position, or in the countryside as far as the closest Station plus the search radius (one farther becomes the Starting point instead). Shown as "Ta référence".
+The Station every other one is compared against: the one the person would have gone to anyway. By default it is the closest Station that sells the chosen Fuel type; the person can pick another, up to 50 km from their Position, or in the countryside as far as the closest Station plus the search radius, in whole km (one farther becomes the Starting point instead). Shown as "Ta référence".
 _Avoid_: Baseline station, default station, nearest
 
 **Detour cost**:
