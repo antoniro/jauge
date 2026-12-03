@@ -4,6 +4,7 @@ import {
   FEED,
   feedAsOf,
   openAtBrossard,
+  openFromFurtherOut,
   openWithPosition,
   prepare,
   stationsAsOf,
@@ -975,6 +976,96 @@ test.describe('the map', () => {
     await expect(page.locator('.area-bubble.region:not(.mini)').first()).toBeVisible()
     await expect(towns).toHaveCount(0)
     await expect(page.locator('.price-sign span').first()).toHaveCSS('opacity', '0') // station signs step back
+  })
+
+  /** How the map moved since `rememberSigns`: how much closer it is, and where a spot of the screen went. */
+  const mapMove = async (page: import('@playwright/test').Page) => {
+    const signs = (await signMoves(page)).sort((a, b) => a.from.x - b.from.x)
+    const [a, b] = [signs[0], signs[signs.length - 1]]
+    const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
+    const scale = apart(a.to, b.to) / apart(a.from, b.from)
+    return {
+      scale,
+      now: (spot: { x: number; y: number }) => ({
+        x: a.to.x + scale * (spot.x - a.from.x),
+        y: a.to.y + scale * (spot.y - a.from.y),
+      }),
+    }
+  }
+  /** A bubble nothing covers: its name, its price, and its middle on screen. */
+  const bubbleInTheClear = (page: import('@playwright/test').Page, kind: 'town' | 'region') =>
+    page.locator(`.area-bubble.${kind}:not(.mini)`).evaluateAll((bubbles) => {
+      for (const bubble of bubbles) {
+        const box = bubble.getBoundingClientRect()
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2]
+        const corners = [
+          [box.left + 2, box.top + 2],
+          [box.right - 2, box.bottom - 2],
+        ]
+        if (corners.every(([cx, cy]) => bubble.contains(bubble.ownerDocument.elementFromPoint(cx, cy)))) {
+          return {
+            name: bubble.querySelector('small')!.textContent,
+            price: bubble.querySelector('b')!.textContent,
+            x,
+            y,
+          }
+        }
+      }
+      throw new Error('every bubble is covered')
+    })
+
+  test('tapping a town bubble steps in around it, and does not travel across the map', async ({ page }) => {
+    await openFromFurtherOut(page)
+    const map = page.locator('.station-map')
+    await expect(map).toHaveAttribute('data-band', 'area')
+    await expect(page.locator('.area-bubble.town:not(.mini)').first()).toBeVisible()
+    const { width, height } = page.viewportSize()!
+    const bubble = await bubbleInTheClear(page, 'town')
+    await rememberSigns(page)
+    await page.mouse.click(bubble.x, bubble.y)
+    await page.waitForTimeout(600)
+    const move = await mapMove(page)
+    // clearly closer: the town's stations are no longer one bubble
+    expect(move.scale).toBeGreaterThan(2)
+    // the place that was tapped is still on screen
+    const spot = move.now(bubble)
+    expect(spot.x).toBeGreaterThan(0)
+    expect(spot.x).toBeLessThan(width)
+    expect(spot.y).toBeGreaterThan(0)
+    expect(spot.y).toBeLessThan(height)
+    // and so is the price it advertised: on a sign, a tag or a smaller bubble
+    const prices = page.locator('.price-sign:not(.mini):not(.gone) span, .area-bubble.town:not(.mini) b')
+    await expect(prices.filter({ hasText: bubble.price! }).first()).toBeInViewport()
+  })
+
+  test('tapping a region bubble steps in where the bubble was, close enough to show prices there', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === 'phone', 'zooming with a wheel is a desktop gesture')
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const map = page.locator('.station-map')
+    await page.mouse.move(900, 300)
+    for (let i = 0; i < 30 && (await map.getAttribute('data-band')) !== 'region'; i++) {
+      await page.mouse.wheel(0, 400)
+      await page.waitForTimeout(150)
+    }
+    await expect(page.locator('.area-bubble.region:not(.mini)').first()).toBeVisible()
+    await page.waitForTimeout(400)
+    const { width, height } = page.viewportSize()!
+    const bubble = await bubbleInTheClear(page, 'region')
+    await rememberSigns(page)
+    await page.mouse.click(bubble.x, bubble.y)
+    // towns, or every price when the region is as small as a town
+    await expect(map).not.toHaveAttribute('data-band', 'region')
+    const prices = page.locator('.price-sign.quiet:not(.mini), .area-bubble.town:not(.mini)')
+    await expect(prices.first()).toBeInViewport()
+    const spot = (await mapMove(page)).now(bubble)
+    // the list covers the left of the map
+    expect(spot.x).toBeGreaterThan(420)
+    expect(spot.x).toBeLessThan(width)
+    expect(spot.y).toBeGreaterThan(0)
+    expect(spot.y).toBeLessThan(height)
   })
 
   test('from further out than a town, only the signs that stand out are left', async ({ page }, info) => {

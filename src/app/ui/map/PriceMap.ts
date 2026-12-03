@@ -78,6 +78,11 @@ const TOWN_ZOOM = 11
 /** A place is never shown closer than this, however small it is. */
 const OVERVIEW_ZOOM = 13.2
 
+/** A tap on a bubble steps in at least this many zoom levels: its group breaks apart into smaller ones. */
+const STEP_IN = 1.25
+/** It does not step in closer than this by itself: here every station shows its price. */
+const STEP_IN_UP_TO = 13
+
 /** Air kept between what the map frames and what covers it, in px: a sign rises above its station and is wider than it. */
 const ROOM = { above: 20, below: 24, beside: 64 }
 
@@ -428,9 +433,29 @@ export class PriceMap {
     this.ease({ center: lngLat(at), zoom: Math.min(maxZoom, Math.max(this.map.getZoom(), TOWN_ZOOM)) }, ms)
   }
 
-  private flyTo(to: Point, zoom: number, ms: number) {
+  /**
+   * A bubble was tapped: the map steps in around it, and never travels across to somewhere else. It frames the
+   * bubble's stations when that is a clear step closer (`atLeast` zoom levels more, or up to `fromZoom`); when
+   * they are too spread for that, the bubble and its cheapest station; and when even those are too far apart
+   * (a region), it steps in on the bubble itself.
+   */
+  private stepInto(area: AreaPrice, fromZoom = 0) {
+    // the person took the map somewhere: it is theirs, as after a drag
     this.letGo()
-    this.map.flyTo({ center: lngLat(to), zoom, duration: reducedMotion() ? 0 : ms, essential: true })
+    const closer = Math.max(this.map.getZoom() + STEP_IN, fromZoom)
+    const [west, south, east, north] = area.bounds
+    const spot = lngLat(area)
+    const stations = new maplibregl.LngLatBounds([west, south], [east, north]).extend(spot)
+    const cheapest = new maplibregl.LngLatBounds(spot, spot).extend(lngLat(area.lowest))
+    const camera = [stations, cheapest]
+      .map((bounds) => this.cameraFor(bounds, Math.max(STEP_IN_UP_TO, closer)))
+      .find((found) => found?.zoom != null && found.zoom >= closer)
+    this.map.easeTo({
+      ...(camera ?? { center: spot, zoom: closer }),
+      padding: this.padding,
+      duration: reducedMotion() ? 0 : 900,
+      essential: true,
+    })
   }
 
   /** The person took the map somewhere themselves: it is theirs until they ask for something again. */
@@ -554,7 +579,7 @@ export class PriceMap {
       wanted = new Map(around.map((area) => [area.key, area]))
     }
     const changed = sync(this.areaBubbles, wanted, (area) => {
-      const zoomIn = () => this.flyTo(area.lowest, Math.max(13, this.map.getZoom() + 1.5), 1100)
+      const zoomIn = () => this.stepInto(area)
       return this.pin(areaBubble('town', area.name, area.name, area.price, zoomIn), area, 'center')
     })
     if (changed) this.declutter()
@@ -594,7 +619,8 @@ export class PriceMap {
     const wanted = new Map(regionPrices(this.stations, this.fuel).map((region) => [region.key, region]))
     sync(this.regionBubbles, wanted, (region) => {
       const name = SHORT_REGION[region.name] ?? region.name
-      const zoomIn = () => this.flyTo(region.lowest, 13, 1400)
+      // close enough for the towns of the region to show
+      const zoomIn = () => this.stepInto(region, REGIONS_BELOW_ZOOM + 0.6)
       return this.pin(areaBubble('region', name, region.name, region.price, zoomIn), region, 'center')
     })
   }

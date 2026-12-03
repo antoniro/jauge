@@ -91,6 +91,24 @@ function bounds(group: Saved[]) {
   return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]
 }
 
+/** Everything the tests know of: Montréal, Laval and the south shore, about 40 km across. */
+const everywhere = {
+  name: 'Montréal',
+  lat: 45.5,
+  lon: -73.55,
+  bounds: bounds(JSON.parse(stations).stations as Saved[]),
+}
+
+/** Opens the app as someone looking at the whole of Montréal and its surroundings: too many stations to show every price. */
+export async function openFromFurtherOut(page: Page, options: Parameters<typeof prepare>[1] = {}) {
+  await prepare(page, options)
+  await page.addInitScript((place) => {
+    if (!localStorage.getItem('jauge.start'))
+      localStorage.setItem('jauge.start', JSON.stringify({ at: 'place', place }))
+  }, everywhere)
+  await page.goto('/')
+}
+
 /** Opens the app as someone who already chose to look at Brossard. */
 export async function openAtBrossard(page: Page, options: Parameters<typeof prepare>[1] = {}) {
   await prepare(page, options)
