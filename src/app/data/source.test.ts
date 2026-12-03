@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { station } from '../testing/stations'
 import type { ReadMonth } from './source'
-import { loadHistory, loadSavedStations } from './source'
+import { loadFeed, loadHistory, loadSavedStations } from './source'
 
 const at = (iso: string) => Date.parse(iso)
 const since = Promise.resolve(at('2026-11-26T20:25:00Z'))
@@ -80,5 +80,51 @@ describe('loading the prices we collected', () => {
         : Promise.resolve(new Response(JSON.stringify(shipped))),
     )
     expect(await loadSavedStations(20)).toEqual(shipped)
+  })
+
+  /** An answer that starts, then sends nothing more: only the time limit ends it. */
+  const stalled = () => ({
+    ok: true,
+    status: 200,
+    json: () => new Promise(() => {}),
+    text: () => new Promise(() => {}),
+  })
+  const shipped = { generatedAt: '2026-11-26T20:00:00Z', stations: [] }
+
+  it('gives up on GitHub when its answer stalls after it began, and takes the copy shipped with the site', async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.startsWith('https://raw.githubusercontent.com/') ? stalled() : new Response(JSON.stringify(shipped)),
+    )
+    expect(await loadSavedStations(20)).toEqual(shipped)
+  })
+
+  it('takes the copy shipped with the site when GitHub answers an error', async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.startsWith('https://raw.githubusercontent.com/')
+        ? new Response('', { status: 503 })
+        : new Response(JSON.stringify(shipped)),
+    )
+    expect(await loadSavedStations(20)).toEqual(shipped)
+  })
+
+  it('fails in time when the copy shipped with the site stalls too, so the Régie can be asked', async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.startsWith('https://raw.githubusercontent.com/') ? new Response('', { status: 503 }) : stalled(),
+    )
+    await expect(loadSavedStations(20)).rejects.toThrow()
+  })
+})
+
+describe("loading the Régie's feed", () => {
+  afterEach(() => void vi.unstubAllGlobals())
+
+  it('gives up when its answer stalls after it began', async () => {
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) }))
+    await expect(loadFeed(20)).rejects.toThrow()
+  })
+
+  it('gives up when it answers an error', async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { status: 502 }))
+    await expect(loadFeed(20)).rejects.toThrow()
   })
 })

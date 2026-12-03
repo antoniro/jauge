@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LatestPrices } from '../data/latestPrices'
-import { OUT_OF_DATE_AFTER_MS, aged, followPrices } from '../data/latestPrices'
+import { aged, followPrices, whenOutOfDate } from '../data/latestPrices'
 
 /** How often the prices are asked for again while the app stays open. */
 const REFRESH_EVERY_MS = 5 * 60 * 1000
@@ -37,11 +37,7 @@ export function useStations(): LatestPrices {
   // once, even while a request is still waiting for an answer.
   useEffect(() => {
     if (!loaded.stations.length || loaded.outOfDateSince != null) return
-    const timer = setTimeout(
-      () => setLoaded((shown) => aged(shown)),
-      loaded.pricesAt + OUT_OF_DATE_AFTER_MS - Date.now() + 1,
-    )
-    return () => clearTimeout(timer)
+    return whenOutOfDate(loaded, () => setLoaded((shown) => aged(shown)))
   }, [loaded])
   return loaded
 }

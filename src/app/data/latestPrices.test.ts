@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SavedStation } from '../../../scripts/collect/lib.mjs'
 import { toStations } from '../../../scripts/collect/lib.mjs'
-import { aged, followPrices } from './latestPrices'
+import { OUT_OF_DATE_AFTER_MS, aged, followPrices, whenOutOfDate } from './latestPrices'
 import { toStation } from './source'
 
 const NOW = Date.parse('2026-12-02T15:00:00Z')
@@ -124,5 +124,43 @@ describe('prices on screen', () => {
     const shown = { stations: [toStation(saved)], pricesAt: NOW - 59 * MINUTE, outOfDateSince: null }
     expect(aged(shown, NOW)).toBe(shown)
     expect(aged(shown, NOW + 2 * MINUTE)).toEqual({ ...shown, outOfDateSince: NOW - 59 * MINUTE })
+  })
+
+  describe('are said to be out of date by a timer', () => {
+    afterEach(() => void vi.useRealTimers())
+    const shown = { stations: [toStation(saved)], pricesAt: NOW, outOfDateSince: null }
+
+    it('the moment they turn an hour old', () => {
+      vi.useFakeTimers({ now: NOW })
+      const then = vi.fn()
+      whenOutOfDate(shown, then)
+      vi.advanceTimersByTime(OUT_OF_DATE_AFTER_MS)
+      expect(then).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(then).toHaveBeenCalledOnce()
+      expect(aged(shown)).not.toBe(shown)
+    })
+
+    it('that waits for the rest when it fires a hair before the clock says so', () => {
+      vi.useFakeTimers({ now: NOW })
+      const then = vi.fn()
+      whenOutOfDate(shown, then)
+      // the clock falls 3 ms behind the timers: when the timer fires, the prices are not quite an hour old
+      const timers = Date.now
+      vi.spyOn(Date, 'now').mockImplementation(() => timers() - 3)
+      vi.advanceTimersByTime(OUT_OF_DATE_AFTER_MS + 1)
+      expect(then).not.toHaveBeenCalled()
+      expect(aged(shown)).toBe(shown)
+      vi.advanceTimersByTime(3)
+      expect(then).toHaveBeenCalledOnce()
+    })
+
+    it('that can be cancelled', () => {
+      vi.useFakeTimers({ now: NOW })
+      const then = vi.fn()
+      whenOutOfDate(shown, then)()
+      vi.advanceTimersByTime(2 * OUT_OF_DATE_AFTER_MS)
+      expect(then).not.toHaveBeenCalled()
+    })
   })
 })

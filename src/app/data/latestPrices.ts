@@ -28,6 +28,21 @@ export function aged(latest: LatestPrices, now = Date.now()): LatestPrices {
   return outOfDateSince === latest.outOfDateSince ? latest : { ...latest, outOfDateSince }
 }
 
+/**
+ * Calls `then` once the prices turn out of date (as `aged` says it), and gives a function that cancels it. A timer
+ * can fire a hair before the clock says the hour is up: it then waits for the rest.
+ */
+export function whenOutOfDate(latest: LatestPrices, then: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const wait = () => {
+    const left = latest.pricesAt + OUT_OF_DATE_AFTER_MS - Date.now()
+    if (left < 0) then()
+    else timer = setTimeout(wait, left + 1)
+  }
+  wait()
+  return () => clearTimeout(timer)
+}
+
 /** Gives a function that answers with the latest prices each time it is called, or null while there are none at all. */
 export function followPrices(readSaved = loadSavedStations, readFeed = loadFeed): () => Promise<LatestPrices | null> {
   let held: SavedStations | null = null

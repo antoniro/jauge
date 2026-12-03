@@ -10,11 +10,14 @@ import type { Fuel, Station } from '../domain/station'
 
 const DATA = 'https://raw.githubusercontent.com/antoniro/jauge/data'
 
-/** How long the Régie may take to answer. Until then there may be nothing on screen, and our own prices can be shown. */
+/**
+ * How long the Régie may take to send its feed. Until then there may be nothing on screen, and our own prices can
+ * be shown.
+ */
 const FEED_TIMEOUT_MS = 8000
 /**
- * How long GitHub may take to answer for our own files. A request that stalls would otherwise hold the screen on
- * old prices and keep the Régie's feed, the backup, from being asked.
+ * How long GitHub may take to send one of our own files, and the site the copy shipped with it. A request that
+ * stalls would otherwise hold the screen on old prices and keep the next source, the backup, from being asked.
  */
 export const SAVED_TIMEOUT_MS = 8000
 
@@ -37,26 +40,44 @@ export const toStation = (s: SavedStation): Station => ({
   changedAt: Object.fromEntries(Object.entries(s.t ?? {}).map(([fuel, seconds]) => [fuel, seconds * 1000])),
 })
 
-async function get(path: string, timeoutMs = SAVED_TIMEOUT_MS): Promise<Response | null> {
+/**
+ * Asks for a file and reads it whole, within `timeoutMs` for both: an answer whose content stalls after it began
+ * is given up too. Null when it fails, answers an error, or takes too long.
+ */
+async function read<T>(url: string, content: (res: Response) => Promise<T>, timeoutMs: number): Promise<T | null> {
+  const signal = AbortSignal.timeout(timeoutMs)
+  const late = new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  const answer = async () => {
+    const res = await fetch(url, { signal })
+    if (!res.ok) throw new Error(`${url} answered ${res.status}`)
+    return content(res)
+  }
   try {
-    const res = await fetch(`${DATA}/${path}`, { signal: AbortSignal.timeout(timeoutMs) })
-    return res.ok ? res : null
+    return await Promise.race([answer(), late])
   } catch {
     return null
   }
 }
+const json = (res: Response) => res.json()
+const get = (path: string) => read(`${DATA}/${path}`, json, SAVED_TIMEOUT_MS)
 
-/** The prices we collected. When GitHub cannot be reached or does not answer in time, the snapshot shipped with the site. */
+/**
+ * The prices we collected. When GitHub cannot be reached, answers an error or is too slow, the copy shipped with
+ * the site; when that fails too, an error, so the Régie's feed is asked.
+ */
 export async function loadSavedStations(timeoutMs = SAVED_TIMEOUT_MS): Promise<SavedStations> {
-  const res = (await get('stations.json', timeoutMs)) ?? (await fetch(`${import.meta.env.BASE_URL}data/stations.json`))
-  return res.json()
+  const prices =
+    (await read<SavedStations>(`${DATA}/stations.json`, json, timeoutMs)) ??
+    (await read<SavedStations>(`${import.meta.env.BASE_URL}data/stations.json`, json, timeoutMs))
+  if (!prices) throw new Error('neither our prices nor the copy shipped with the site could be read')
+  return prices
 }
 
 /** The prices straight from the Régie, read the way the collector reads them. */
-export async function loadFeed() {
-  const res = await fetch(FEED, { signal: AbortSignal.timeout(FEED_TIMEOUT_MS) })
-  if (!res.ok) throw new Error(`the feed answered ${res.status}`)
-  return toStations(await res.json())
+export async function loadFeed(timeoutMs = FEED_TIMEOUT_MS) {
+  const feed = await read(FEED, json, timeoutMs)
+  if (!feed) throw new Error('the feed could not be read')
+  return toStations(feed)
 }
 
 interface Meta {
@@ -65,13 +86,14 @@ interface Meta {
 }
 let meta: Promise<Meta | null> | undefined
 function loadMeta(): Promise<Meta | null> {
-  meta ??= get('meta.json').then((res) => (res ? res.json() : null))
+  meta ??= get('meta.json')
   return meta
 }
 
 /** The text of one station's history file for a month ("2026-11"); empty when it has none. */
 export type ReadMonth = (stationId: string, month: string) => Promise<string>
-const readSavedMonth: ReadMonth = async (stationId, month) => (await get(`h/${month}/${stationId}.csv`))?.text() ?? ''
+const readSavedMonth: ReadMonth = async (stationId, month) =>
+  (await read(`${DATA}/h/${month}/${stationId}.csv`, (res) => res.text(), SAVED_TIMEOUT_MS)) ?? ''
 /** Nothing was collected before this moment, so older months are not asked for. */
 const collectedSince = async () => Date.parse((await loadMeta())?.since ?? '') || 0
 
