@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { CLASSES, carWay, parseMaxspeed, stopsCars } from './profile.mjs'
 
@@ -23,6 +24,30 @@ test('the most specific access tag wins', () => {
   assert.equal(carWay({ highway: 'residential', access: 'yes', motorcar: 'no' }), null)
   // no through traffic is still a street people live on
   assert.ok(carWay({ highway: 'residential', access: 'destination' }))
+})
+
+test('access for one direction makes a two-way street one-way', () => {
+  // Rue des Irlandais, Québec: access:backward=no
+  assert.equal(carWay({ highway: 'residential', 'access:backward': 'no' }).oneway, 1)
+  assert.equal(carWay({ highway: 'residential', 'motor_vehicle:forward': 'no' }).oneway, -1)
+})
+
+test('read_osm.py keeps every tag the rules read, the ones for one direction too', () => {
+  const kept = new Set(
+    [
+      ...readFileSync(new URL('read_osm.py', import.meta.url), 'utf8')
+        .match(/WAY_KEYS = \(([^)]*)\)/)[1]
+        .matchAll(/'([^']+)'/g),
+    ].map((m) => m[1]),
+  )
+  const read = new Set()
+  // every key carWay looks at, both ways (an empty tag set makes it look at all of them)
+  for (const tags of [{ highway: 'residential' }, { highway: 'residential', oneway: '-1' }])
+    carWay(new Proxy(tags, { get: (t, key) => (read.add(key), t[key]) }))
+  assert.deepEqual(
+    [...read].filter((key) => !kept.has(key)),
+    [],
+  )
 })
 
 test('one-ways: tagged, reversed, and implied on motorways and roundabouts', () => {
