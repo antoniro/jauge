@@ -28,6 +28,7 @@ Prices come from the [Régie de l'énergie](https://regieessencequebec.ca), to w
 | [`DESIGN.md`](DESIGN.md) | How it looks: colours, type, shapes, components, rules |
 | [`docs/design/behaviour.md`](docs/design/behaviour.md) | How it behaves: savings, reference station, map, cards, settings |
 | [`docs/data.md`](docs/data.md) | Where the prices come from, what the collecting job saves, and the file formats |
+| [`docs/roads.md`](docs/roads.md) | The road tiles road distances are measured on: how they are built from OpenStreetMap, and their format |
 | [`GLOSSARY.md`](GLOSSARY.md) | The words used in the code, the interface and the docs |
 | [`docs/adr/`](docs/adr) | Decisions that are hard to undo, and why they were made |
 
@@ -59,6 +60,7 @@ scripts/
   collect/   the job that fetches the Régie's prices and records each change (run by GitHub)
   relief/    paints the background relief images
   parts/     lists the named parts of big towns for the map's bubbles (run each month by GitHub)
+  roads/     builds the road tiles from OpenStreetMap (run every three months by GitHub)
 e2e/         browser tests of the main flows, on fixed data
 ```
 
@@ -73,6 +75,8 @@ React, TypeScript, Vite, [Motion](https://motion.dev) and [MapLibre](https://map
 Station names, addresses and prices are published by the Régie de l'énergie du Québec. Jauge is not affiliated with the Régie. If a price is wrong, it has to be corrected at the source: report it to the Régie.
 
 The names of boroughs and sectors on the map's price bubbles (`src/app/domain/townParts.json`, brought up to date each month) come from OpenStreetMap, © OpenStreetMap contributors, under the [Open Database Licence](https://www.openstreetmap.org/copyright).
+
+The road tiles road distances are measured on are made from OpenStreetMap data, © OpenStreetMap contributors, under the same licence; the speeds and rules a car follows come from [OSRM](https://github.com/Project-OSRM/osrm-backend)'s car profile (BSD 2-Clause). See [`docs/roads.md`](docs/roads.md).
 
 ## Licence
 

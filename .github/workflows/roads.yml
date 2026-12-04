@@ -1,0 +1,66 @@
+# Every three months, builds the road tiles the app measures road distances with, from OpenStreetMap's map of Quebec,
+# and publishes them as a release. The checks on main then put the newest release's tiles on the site.
+# What it does and why: docs/roads.md, docs/adr/0008.
+name: Road tiles
+
+on:
+  schedule:
+    # The 5th of January, April, July and October at 07:23 UTC: a quiet hour, away from the top of the hour.
+    - cron: '23 7 5 1,4,7,10 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write # to publish the tiles as a release
+  actions: write # to start the checks, which put them on the site
+
+concurrency:
+  group: roads
+  cancel-in-progress: false
+
+jobs:
+  roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Get the reader
+        run: |
+          python3 -m venv "$RUNNER_TEMP/osm"
+          "$RUNNER_TEMP/osm/bin/pip" install --quiet osmium==4.3.2
+
+      - name: Get the map of Quebec, its outline and the latest stations
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://download.geofabrik.de/north-america/canada
+          curl -fsSL --retry 3 "$base/quebec-latest.osm.pbf" -o quebec.osm.pbf
+          curl -fsSL --retry 3 "$base/quebec-latest.osm.pbf.md5" | awk '{print $1"  quebec.osm.pbf"}' | md5sum -c
+          curl -fsSL --retry 3 "$base/quebec.poly" -o quebec.poly
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/antoniro/jauge/data/stations.json -o stations.json
+
+      - name: Read the roads
+        run: |
+          mkdir -p "$RUNNER_TEMP/raw"
+          "$RUNNER_TEMP/osm/bin/python" -I scripts/roads/read_osm.py "$RUNNER_TEMP/quebec.osm.pbf" "$RUNNER_TEMP/raw"
+
+      - name: Build the tiles
+        run: node scripts/roads/build.mjs "$RUNNER_TEMP/raw" "$RUNNER_TEMP/quebec.poly" "$RUNNER_TEMP/stations.json" "$RUNNER_TEMP/roads"
+
+      - name: Publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require(process.env.RUNNER_TEMP + '/roads/index.json').version")
+          file="$RUNNER_TEMP/roads-$version.tar.gz"
+          tar -czf "$file" -C "$RUNNER_TEMP/roads" .
+          if gh release view "roads-$version" > /dev/null 2>&1; then
+            # the same OpenStreetMap data built again (a run by hand): the file is replaced
+            gh release upload "roads-$version" "$file" --clobber
+          else
+            gh release create "roads-$version" "$file" --title "Road tiles $version" \
+              --notes "Quebec's roads from OpenStreetMap data of $version (© OpenStreetMap contributors, ODbL), for the app's road distances. See docs/roads.md."
+          fi
+          gh workflow run ci.yml --ref main

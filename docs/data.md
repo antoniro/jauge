@@ -6,6 +6,8 @@ Jauge has no server. A scheduled GitHub job fetches the Régie de l'énergie's p
 - The code: [`scripts/collect/`](../scripts/collect) (`lib.mjs` is the logic, `run.mjs` reads and writes, `lib.test.mjs` are the tests)
 - Why it is built this way: [`adr/0001`](adr/0001-host-on-github-pages-not-cloudflare.md), [`adr/0005`](adr/0005-record-every-price-change-per-station.md)
 
+The road tiles the app measures road distances on are not here: they are built from OpenStreetMap every three months and published as releases. See [`roads.md`](roads.md).
+
 ## What each run does
 
 1. Downloads `https://regieessencequebec.ca/stations.geojson.gz`.

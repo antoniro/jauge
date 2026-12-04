@@ -51,6 +51,21 @@ jobs:
       - run: npm ci
       # the site lives under /jauge/ on github.io
       - run: npx vite build --base /jauge/
+      # the road tiles, built every three months by roads.yml and published as a release (docs/roads.md)
+      - name: Add the road tiles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --limit 50 --json tagName --jq '[.[] | select(.tagName | startswith("roads-"))][0].tagName // ""')
+          if [ -z "$tag" ]; then
+            echo "No road tiles yet: the app uses its estimates."
+            exit 0
+          fi
+          version=${tag#roads-}
+          mkdir -p "dist/roads/$version"
+          gh release download "$tag" --pattern 'roads-*.tar.gz' --output - | tar -xz -C "dist/roads/$version"
+          cp "dist/roads/$version/index.json" dist/roads/latest.json
+          echo "Road tiles $version: $(ls "dist/roads/$version" | wc -l) files"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
