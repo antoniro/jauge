@@ -1677,6 +1677,47 @@ test.describe('road distances', () => {
     expect(await page.evaluate('window.seen')).toEqual([await frontCard(page).locator('.card-where').innerText()])
   })
 
+  test('the card kept in front between the two steps lets go once it loses its price', async ({ page }) => {
+    // South of Brossard, as above: Costco Candiac is kept in front once the first road distances widen the area.
+    // The tiles that first answer asks for arrive 2,5 s late; those of the wider answer, only when the test says so.
+    let first = 0
+    let release = () => {}
+    const released = new Promise<void>((done) => (release = done))
+    await prepare(page, { roads: true, roadsAfterMs: 2500 })
+    await page.context().route('**/roads/**/*.bin.gz', async (r) => {
+      first ||= Date.now()
+      if (Date.now() - first > 1000) await released
+      await r.fallback()
+    })
+    await page.context().grantPermissions(['geolocation'])
+    await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
+    await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
+    await page.goto('/')
+    await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
+    await expect(page.getByText('à moins de 25 km').first()).toBeVisible({ timeout: 10_000 })
+    const pinned = await frontCard(page).locator('.card-where').innerText()
+    // new prices without its regular, then with it again, while the wider answer is still to come
+    const refresh = async (iso: string, change: (stations: Saved[]) => void = () => {}) => {
+      await page.route(`${DATA}stations.json`, (r) =>
+        r.fulfill({ contentType: 'application/json', body: stationsAsOf(iso, change) }),
+      )
+      await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    }
+    await refresh('2026-11-26T21:21:00Z', (stations) => {
+      delete stations.find((s) => s.n === 'Costco Candiac')!.p.R
+    })
+    await expect(frontCard(page).locator('.card-where')).not.toHaveText(pinned)
+    const now = await frontCard(page).locator('.card-where').innerText()
+    // back a tenth of a cent cheaper: its price is back on the map, but not its card in front
+    await refresh('2026-11-26T21:22:00Z', (stations) => {
+      stations.find((s) => s.n === 'Costco Candiac')!.p.R = 135.8
+    })
+    await expect(page.locator('[aria-label="Costco, 135,8 cents le litre"]')).toHaveCount(1)
+    await page.waitForTimeout(500)
+    await expect(frontCard(page).locator('.card-where')).toHaveText(now)
+    release()
+  })
+
   test('while they cannot be had, a reference picked without a price for the fuel is let go at once', async ({
     page,
   }, info) => {

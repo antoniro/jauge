@@ -121,12 +121,16 @@ export function useScreen(stations: Station[], choices: Choices) {
     frontId: string | null
     roads: typeof roads
   }>({ key: null, frontId: null, roads: null })
-  // The pin lasts while nothing else is selected: unfolding the pinned card, or reporting its price, keeps it.
+  // The pin lasts while nothing else is selected: unfolding the pinned card, or reporting its price, keeps it. It ends
+  // at once when new prices take away the station's price for the fuel: its card is gone, and when the price comes
+  // back before the road distances it does not take the front again.
   const [pin, setPin] = useState<{ key: string | null; id: string } | null>(null)
+  const priced = (id: string) => stations.find((s) => s.id === id)?.prices[fuel] != null
   const pinned =
     pin != null &&
     pin.key === (held ? rankedFrom.key : startKey) &&
-    (screen.selectedId == null || screen.selectedId === pin.id)
+    (screen.selectedId == null || screen.selectedId === pin.id) &&
+    priced(pin.id)
   const selectedId = screen.selectedId ?? (pinned ? pin.id : null)
 
   const shown = useMemo(
@@ -145,7 +149,8 @@ export function useScreen(stations: Station[], choices: Choices) {
     estimated.roads !== roads &&
     !pinned &&
     estimated.frontId != null &&
-    estimated.frontId !== frontId
+    estimated.frontId !== frontId &&
+    priced(estimated.frontId)
   if (pinning) setPin({ key: startKey, id: estimated.frontId! })
   if (!held && shown.kind === 'ranking' && !measuredFrom(start)) {
     // still waiting for (more of) them: the card in front now is the one to keep when they arrive
@@ -154,11 +159,11 @@ export function useScreen(stations: Station[], choices: Choices) {
       setEstimated({ key: startKey, frontId: now, roads })
   } else if (estimated.key != null) setEstimated({ key: null, frontId: null, roads: null })
 
-  // A picked reference without a price for this fuel is forgotten at once. Once the ranking is final: a picked
-  // reference the ranking ignores is forgotten, and so is a selected station that lost its card (not one being pinned
-  // now: it keeps its card, open or not); a price report about a station that lost its price for this fuel closes.
-  // (React redraws before anything is shown.)
-  let next = screens.forgetUnpricedPick(screen, stations, fuel)
+  // A picked reference or a selected station without a price for this fuel is forgotten at once. Once the ranking is
+  // final: a picked reference the ranking ignores is forgotten, and so is a selected station that lost its card (not
+  // one being pinned now: it keeps its card, open or not); a price report about a station that lost its price for
+  // this fuel closes. (React redraws before anything is shown.)
+  let next = screens.forgetUnpricedSelection(screens.forgetUnpricedPick(screen, stations, fuel), stations, fuel)
   if (final && !pinning) next = screens.forgetHiddenSelection(screens.forgetIgnoredPick(next, shown), shown)
   const report = screens.reported(next, stations, choices.fuel)
   if (next.sheet === 'report' && report == null) next = { ...next, sheet: null }

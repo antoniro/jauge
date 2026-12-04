@@ -179,6 +179,14 @@ describe('a station in the countryside, where the closest one is already more th
     expect(on.forgetUnpricedPick(picked, [], 'D')).toBe(picked)
   })
 
+  it('selected, is let go at once, without waiting for the ranking, once new prices come without its price', () => {
+    const selected = { ...on.select(screenAt(atPosition), 'saintRaymond'), unfolded: true }
+    const without = all.map((s) => (s.id === 'saintRaymond' ? { ...s, prices: {} } : s))
+    expect(on.forgetUnpricedSelection(selected, without, 'R')).toMatchObject({ selectedId: null, unfolded: false })
+    expect(on.forgetUnpricedSelection(selected, all, 'R')).toBe(selected)
+    expect(on.forgetUnpricedSelection(selected, [], 'R')).toBe(selected)
+  })
+
   it('picked, is forgotten as well when nothing can be ranked: a fuel nobody sells shows no ranking at all', () => {
     const picked = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
     const shown = show(all, picked.looking, { ...choices, fuel: 'D' })

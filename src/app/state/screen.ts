@@ -88,6 +88,18 @@ export function forgetUnpricedPick(screen: Screen, stations: Station[], fuel: Fu
 }
 
 /**
+ * A selected station that lost its price for the fuel chosen (new prices without it) is let go at once, and its card
+ * folds, before the ranking is final: its card is gone, and when the price comes back it does not take the front
+ * again without a word. Only a selection a ranking may push past the limit waits for the road distances.
+ */
+export function forgetUnpricedSelection(screen: Screen, stations: Station[], fuel: Fuel): Screen {
+  const { selectedId } = screen
+  if (selectedId == null || stations.length === 0) return screen
+  if (stations.find((s) => s.id === selectedId)?.prices[fuel] != null) return screen
+  return { ...screen, selectedId: null, unfolded: false }
+}
+
+/**
  * A selected station whose card is no longer shown (a smaller radius put it past the limit, it lost its price, or
  * nothing is ranked any more) is let go, and its card folds: the card that was open does not silently become
  * another station's, and putting the setting back does not bring it back.
