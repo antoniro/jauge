@@ -266,6 +266,8 @@ export function useScreen(stations: Station[], choices: Choices) {
     held,
     /** index of the card in front, -1 when there are no cards */
     front,
+    /** the station the screen is about: the one in front, or the one looked at in the overview of a place */
+    activeId,
     /** the station the open price report is about */
     report,
     locating,

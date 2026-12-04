@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Flag,
   Fuel,
+  GalleryVertical,
   List,
   LocateFixed,
   Map as MapSheet,
@@ -47,10 +48,10 @@ export const IconRecentre = icon(LocateFixed, 18)
 
 export const IconPump = icon(Fuel, 16)
 export const IconPin = icon(MapPin, 16)
-export const IconMinusSmall = icon(Minus, 16)
-export const IconPlusSmall = icon(Plus, 16)
 export const IconList = icon(List, 16)
 export const IconMap = icon(MapSheet, 16)
+/** The stations as cards one above the other: the second view of a wide screen's column. */
+export const IconCards = icon(GalleryVertical, 16)
 export const IconLocate = icon(LocateFixed, 16)
 export const IconCheckSmall = icon(Check, 16)
 export const IconCloseSmall = icon(X, 12)

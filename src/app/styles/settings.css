@@ -83,31 +83,6 @@
   color: var(--ink);
 }
 
-/* beside the fuel switch of a wide screen: the same stepper, as tall as the switch */
-.settings-stepper[data-compact] {
-  flex: none;
-  gap: 2px;
-  padding: 3px;
-}
-.settings-stepper[data-compact] button {
-  position: relative;
-  width: 34px;
-  height: 34px;
-}
-.settings-stepper[data-compact] button::before {
-  content: '';
-  position: absolute;
-  inset: -5px -2px;
-}
-.settings-stepper[data-compact] > span {
-  justify-content: center;
-  min-width: 46px;
-}
-.settings-stepper[data-compact] > span b {
-  margin-right: 3px;
-  font-size: 18px;
-}
-
 /* the car drawings, then how the consumption is given (one average, or town and highway), then its stepper(s) */
 .car-sizes + .segmented {
   margin-top: 8px;

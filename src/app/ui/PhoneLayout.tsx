@@ -5,7 +5,7 @@ import type { LayoutProps } from './layout'
 import { CARD_HEIGHT, PHONE, phoneCardWidth } from './layout'
 import { ListSheet } from './ListSheet'
 import { SourceLine } from './SourceLine'
-import { StationCount } from './StationList'
+import { StationCount, StationList } from './StationList'
 import { TopControls } from './TopControls'
 
 export function PhoneLayout({
@@ -18,7 +18,6 @@ export function PhoneLayout({
   settings,
   actions,
   outOfDateSince,
-  list,
 }: LayoutProps) {
   const still = useReducedMotion()
   // where the list sheet sits; the cards and the darkening of the map follow it
@@ -71,7 +70,13 @@ export function PhoneLayout({
           count={<StationCount shown={shown} />}
           source={<SourceLine className="list-source" short outOfDateSince={outOfDateSince} />}
         >
-          {list}
+          <StationList
+            fuel={settings.fuel}
+            shown={shown}
+            selectedId={shown.kind === 'ranking' ? shown.cards[front]?.station.id : undefined}
+            onPick={actions.pick}
+            onUnfold={actions.unfold}
+          />
         </ListSheet>
       )}
     </>
