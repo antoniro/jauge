@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detourWords, fmtDetourKm, fmtKm, fmtMoney, fmtPrice, signedCents } from './format'
+import { detourWords, fmtDetourKm, fmtDistance, fmtKm, fmtMoney, fmtPrice, signedCents } from './format'
 
 describe('how numbers are written', () => {
   it('prices like station signs, with one decimal and a comma', () => {
@@ -28,6 +28,18 @@ describe('how numbers are written', () => {
     expect(detourWords(-0.02, 0)).toEqual(none)
     expect(detourWords(0, 0)).toEqual(none)
     expect(detourWords(-0.047, -2).distance).toBe('moins de 0,1 km de moins, aller-retour')
+  })
+  it('road distances are written without "≈"; only estimates carry it', () => {
+    expect(fmtDistance(4.24, false)).toBe('4,2 km')
+    expect(fmtDistance(4.24, true)).toBe('≈ 4,2 km')
+    expect(detourWords(2.36, 61, false)).toEqual({ label: 'Détour', distance: '2,4 km de plus, aller-retour' })
+    expect(detourWords(-0.047, -2, false).distance).toBe('moins de 0,1 km de moins, aller-retour')
+  })
+  it('by road, the line says which way the kilometres go, and the amount says what the fuel costs', () => {
+    // farther, but by the highway: it burns less than the town route to the reference
+    expect(detourWords(2, -5, false)).toEqual({ label: 'Détour', distance: '2,0 km de plus, aller-retour' })
+    // closer, but through town: it burns more
+    expect(detourWords(-2, 4, false)).toEqual({ label: 'Moins de route', distance: '2,0 km de moins, aller-retour' })
   })
 })
 

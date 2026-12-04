@@ -7,7 +7,7 @@ import { HERE, station } from '../testing/stations'
 import type { Screen } from './screen'
 import * as on from './screen'
 
-const choices = { fuel: 'R' as const, fillLitres: 50, consumption: 8, radiusKm: null }
+const choices = { fuel: 'R' as const, fillLitres: 50, consumption: 8, consumptionSplit: null, radiusKm: null }
 const many = Array.from({ length: 14 }, (_, i) => station(`s${i}`, 0.002 + i * 0.0001, 140 + i))
 const stations = [station('near', 0.001, 150), ...many]
 const place: Place = { name: 'Brossard', ...HERE, bounds: [-73.6, 45.4, -73.4, 45.6] }

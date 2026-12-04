@@ -1,5 +1,5 @@
 // Places the person can choose to look at by hand. Terms: GLOSSARY.md.
-import { roadKm } from './ranking'
+import { estimatedKm } from './ranking'
 import type { Fuel, Point, Station } from './station'
 import { townKey, townName, townOf } from './station'
 
@@ -72,6 +72,6 @@ const inside = ([west, south, east, north]: Bounds, p: Point) =>
  */
 export function around(stations: Station[], place: Place, fuel: Fuel, reachKm: number): Station[] {
   return stations
-    .filter((s) => s.prices[fuel] != null && (inside(place.bounds, s) || roadKm(place, s) <= reachKm))
-    .sort((a, b) => a.prices[fuel]! - b.prices[fuel]! || roadKm(place, a) - roadKm(place, b))
+    .filter((s) => s.prices[fuel] != null && (inside(place.bounds, s) || estimatedKm(place, s) <= reachKm))
+    .sort((a, b) => a.prices[fuel]! - b.prices[fuel]! || estimatedKm(place, a) - estimatedKm(place, b))
 }

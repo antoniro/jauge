@@ -16,6 +16,7 @@ const DEFAULTS: Settings = {
   fuel: 'R',
   fillLitres: 50,
   consumption: 8,
+  consumptionSplit: null,
   radiusKm: null,
   routeApp: 'google',
   theme: 'auto',
