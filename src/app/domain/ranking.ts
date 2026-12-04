@@ -10,6 +10,13 @@ export interface RoadDistance {
 }
 
 /**
+ * How the extra driving to a station is counted. 'roundTrip' (the default): there and back, for someone who goes to
+ * fill up and comes back. 'oneWay': once, for someone on their way somewhere, where a station ahead costs about
+ * nothing and one behind the full round trip, about one way on average.
+ */
+export type DetourCounted = 'roundTrip' | 'oneWay'
+
+/**
  * The road distances measured from one starting point. They only count for that very point: from anywhere else, a
  * station's distance is the estimate until the distances from there are measured.
  */
@@ -28,7 +35,7 @@ export interface Ranked {
   estimated: boolean
   /** `extraKm` involves an estimate: this station's distance or the reference's */
   extraEstimated: boolean
-  /** how much more driving than to the reference station, there and back; negative when this station is closer */
+  /** how much more driving than to the reference station, counted as the person set it; negative when this station is closer */
   extraKm: number
   /** what its price saves on the fill, in whole cents (rounded) */
   priceCents: number
@@ -48,6 +55,8 @@ export interface Ranking {
    * reference or one out of reach. Every station selling the fuel this close is in the list, the reference among them.
    */
   radiusKm: number
+  /** how the extra driving was counted, so the screen can say it */
+  detourCounted: DetourCounted
   /** the station asked to be kept, compared like the others, when it is not in the list (beyond the area, not past the limit of a reference) */
   kept?: Ranked
 }
@@ -64,6 +73,8 @@ export interface RankInput {
   consumptionMode?: ConsumptionMode
   /** litres per 100 km in town and on the highway, used only in 'split' mode */
   consumptionSplit?: CityHighway | null
+  /** how the extra driving counts; there and back by default */
+  detourCounted?: DetourCounted
   /** null = automatic: 10 km, widened to 25 km when fewer than 5 stations are found */
   radiusKm: number | null
   /** the reference the person picked; null = the closest station selling the fuel. Ignored once it is too far to drive for */
@@ -213,6 +224,8 @@ export function rank(input: RankInput): Ranking | null {
     consumptionMode: input.consumptionMode ?? 'average',
     consumptionSplit: input.consumptionSplit ?? null,
   })
+  const detourCounted = input.detourCounted ?? 'roundTrip'
+  const ways = detourCounted === 'oneWay' ? 1 : 2
   const sorted = selling(input)
   if (!sorted.length) return null
   const { ref, radiusKm, limitKm } = area(sorted, input.radiusKm, input.referenceId)
@@ -220,9 +233,10 @@ export function rank(input: RankInput): Ranking | null {
 
   const compare = ({ trip, ...x }: (typeof sorted)[number]): Ranked => {
     // the reference is where the person would have gone anyway, so a closer station saves the driving in between
-    const extraKm = (x.km - ref.km) * 2
-    // the litres burned there and back (or not burned), each road at its own consumption, at the reference's price
-    const extraLitres = (litres(trip, use) - litres(ref.trip, use)) * 2
+    const extraKm = (x.km - ref.km) * ways
+    // the litres burned there and back, or one way (or not burned), each road at its own consumption, at the
+    // reference's price
+    const extraLitres = (litres(trip, use) - litres(ref.trip, use)) * ways
     const detourCents = toCents(extraLitres * ref.price)
     const priceCents = toCents((ref.price - x.price) * fillLitres)
     return {
@@ -243,7 +257,9 @@ export function rank(input: RankInput): Ranking | null {
   const kept = keep
     ? sorted.find((x) => x.station.id === input.keepId && (input.keepPastLimit || x.km <= limitKm))
     : undefined
-  return kept ? { list, reference, radiusKm, kept: compare(kept) } : { list, reference, radiusKm }
+  return kept
+    ? { list, reference, radiusKm, detourCounted, kept: compare(kept) }
+    : { list, reference, radiusKm, detourCounted }
 }
 
 /** What the reference's card points to: the best fill-up, when going there instead saves at least 50 cents. */

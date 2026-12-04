@@ -435,6 +435,30 @@ test.describe('with a position', () => {
     await expect(frontCard(page).locator('.card-savings b .odometer')).toHaveAttribute('aria-label', '−15,83 $')
   })
 
+  test('the detour counted one way, set in the settings, halves the driving and says so', async ({ page }, info) => {
+    await openWithPosition(page)
+    const wide = info.project.name === 'wide'
+    // the same two stations as above: 3,1 km less each way
+    await makeReference(page, wide, lastRow(page))
+    await clickRow(page, wide, rowAt(page, 3))
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    await expect(settings.getByRole('radio', { name: 'Aller-retour' })).toBeChecked()
+    await settings.getByRole('radio', { name: 'Aller simple' }).click()
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    const why = frontCard(page).getByLabel('D’où vient ce montant')
+    await expect(why.locator('p').last()).toHaveText('Moins de route≈ 3,1 km de moins, aller simple−0,41 $')
+    await expect(frontCard(page).locator('.card-savings b .odometer')).toHaveAttribute('aria-label', '−15,41 $')
+    // and it is remembered
+    await page.reload()
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await expect(settings.getByRole('radio', { name: 'Aller simple' })).toBeChecked()
+  })
+
   test('on every card the two lines of the details add up to its amount, to the cent', async ({ page }, info) => {
     await openWithPosition(page)
     const wide = info.project.name === 'wide'

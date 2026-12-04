@@ -1,4 +1,5 @@
 // How numbers are written on screen, in French: prices like station signs, money, distances.
+import type { DetourCounted } from './ranking'
 import type { Fuel } from './station'
 
 const decimals = (n: number) => new Intl.NumberFormat('fr-CA', { minimumFractionDigits: n, maximumFractionDigits: n })
@@ -25,19 +26,19 @@ export function fmtDetourKm(km: number, detourCents: number, estimated: boolean)
 export const fmtDistance = (km: number, estimated: boolean) => `${estimated ? '≈ ' : ''}${fmtKm(km)} km`
 
 /**
- * The second line of a card's details: the driving more than to the reference, there and back, or the driving it
- * saves. "Moins de route" when the station is closer; a station a few metres closer whose driving saves no cent
- * reads as no detour at all ("Détour, 0,0 km de plus"), not as "0,0 km de moins". With road distances the cents
+ * The second line of a card's details: the driving more than to the reference, there and back or one way as the
+ * person counts it, or the driving it saves. "Moins de route" when the station is closer; a station a few metres
+ * closer whose driving saves no cent reads as no detour at all ("Détour, 0,0 km de plus"), not as "0,0 km de moins". With road distances the cents
  * follow the fuel each road burns, so a station farther by the highway can cost less than the town route to the
  * reference: its line is a detour with a minus.
  */
-export function detourWords(extraKm: number, detourCents: number, estimated: boolean) {
+export function detourWords(extraKm: number, detourCents: number, estimated: boolean, counted: DetourCounted) {
   const tiny = fmtKm(Math.abs(extraKm)) === fmtKm(0)
   const closer = extraKm < 0 && !(tiny && detourCents === 0)
   const km = closer ? -extraKm : Math.max(0, extraKm)
   return {
     label: closer ? 'Moins de route' : 'Détour',
-    distance: `${fmtDetourKm(km, detourCents, estimated)} km de ${closer ? 'moins' : 'plus'}, aller-retour`,
+    distance: `${fmtDetourKm(km, detourCents, estimated)} km de ${closer ? 'moins' : 'plus'}, ${counted === 'oneWay' ? 'aller simple' : 'aller-retour'}`,
   }
 }
 
