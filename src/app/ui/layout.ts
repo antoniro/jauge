@@ -60,6 +60,8 @@ export const WIDE = {
   signRoom: 30,
   /** the column's head: the name and the two views, then the count */
   head: 76,
+  /** what the head grows by while the person has picked a reference: the chip that names it, and lets it go */
+  refRow: 40,
   /** the column's foot: where the prices come from */
   foot: 28,
   /** a folded card of the column (its content sets it; styles/card.css, styles/wide.css) */

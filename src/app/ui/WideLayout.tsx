@@ -30,6 +30,7 @@ import { StationCard } from './StationCard'
 import { StationCount } from './StationList'
 import { PlaceChip, SettingsButton } from './TopControls'
 import { ColumnList } from './wide/ColumnList'
+import { ReferenceChip } from './wide/ReferenceChip'
 import { MapHints } from './wide/MapHints'
 import { Popover, ReportPopover } from './wide/Popover'
 import { topIn, useFollow } from './wide/useFollow'
@@ -56,6 +57,12 @@ const CARDS_FROM = 3
  */
 const rolledUp = (full: number, v: number) => (full - WIDE.head) * (1 - clamp(v, 0, 1.02))
 
+/**
+ * PREVIEW ONLY, to be removed before merging: `?edges=b` shows the second way of treating the column's top and bottom
+ * edges, to compare with the first (styles/wide.css, `data-edges`).
+ */
+const EDGES = typeof location !== 'undefined' && new URLSearchParams(location.search).get('edges') === 'b' ? 'b' : 'a'
+
 function chosenView(): View | null {
   const kept = recall<unknown>(VIEW_KEY)
   return kept === 'cards' || kept === 'list' ? kept : null
@@ -78,6 +85,39 @@ function useLitFromMap(column: RefObject<HTMLElement | null>) {
       }),
     [column],
   )
+}
+
+/**
+ * Whether stations have gone up under the column's head (`data-scrolled`) and wait down under its foot
+ * (`data-more`): the head and the foot show an edge then, and only then. Set by hand on the column: scrolling draws
+ * nothing again.
+ */
+function useEdges(column: RefObject<HTMLElement | null>, box: RefObject<HTMLElement | null>) {
+  // after every drawing of the column: what it shows, and which view, may have changed
+  useLayoutEffect(() => {
+    const scroller = box.current
+    const el = column.current
+    if (!el) return
+    if (!scroller) {
+      el.removeAttribute('data-scrolled')
+      el.removeAttribute('data-more')
+      return
+    }
+    const mark = () => {
+      el.toggleAttribute('data-scrolled', scroller.scrollTop > 1)
+      el.toggleAttribute('data-more', scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1)
+    }
+    mark()
+    scroller.addEventListener('scroll', mark, { passive: true })
+    // details unfolding, rows coming and going: what is below changes without a scroll
+    const grows = new ResizeObserver(mark)
+    grows.observe(scroller)
+    for (const child of scroller.children) grows.observe(child)
+    return () => {
+      scroller.removeEventListener('scroll', mark)
+      grows.disconnect()
+    }
+  })
 }
 
 export interface WideProps extends LayoutProps {
@@ -119,6 +159,9 @@ export function WideLayout(props: WideProps) {
   const layer = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
   const full = height - 2 * WIDE.edge
+  /** a reference the person picked is named in the column's head, which grows a row for it */
+  const picked = ranking?.referencePicked ? ranking.reference : null
+  const head = WIDE.head + (picked ? WIDE.refRow : 0)
   /** where the panel rests in the view in use */
   const rolled = rolledUp(full, listed ? 1 : 0)
   const was = useRef<ColumnState>({ view, ranked: ranking != null, detailsOpen: openId != null })
@@ -161,8 +204,9 @@ export function WideLayout(props: WideProps) {
     } else if (cards) {
       const card = find(cards, 'data-slot')?.querySelector<HTMLElement>('.station-card')
       const top = card ? topIn(cards, card) : 0
-      const hidden = top + (card?.offsetHeight ?? 0) > cards.clientHeight - 24
-      cards.scrollTop = hidden ? top - WIDE.head - WIDE.railTop : 0
+      // (the cards go on under the foot, to the column's bottom edge)
+      const hidden = top + (card?.offsetHeight ?? 0) > cards.clientHeight - WIDE.foot - 24
+      cards.scrollTop = hidden ? top - head - WIDE.railTop : 0
     }
     // (otherwise the panel is where its style puts it)
     if (!plays || !rows || !cards || !copies || !box || !roll) return
@@ -193,7 +237,7 @@ export function WideLayout(props: WideProps) {
       endMorph.current = null
     }
     timed.onfinish = () => endMorph.current?.()
-  }, [view, listed, ranking, openId, still, activeId, full])
+  }, [view, listed, ranking, openId, still, activeId, full, head])
 
   /** the stations the column shows, in its order: the arrow keys walk through them */
   const ids =
@@ -212,8 +256,9 @@ export function WideLayout(props: WideProps) {
     openId,
     place: activeId ? ids.indexOf(activeId) : -1,
     // the cards pass under the column's head, so "in view" is the part under it
-    above: listed ? 6 : WIDE.head + WIDE.railTop,
-    below: listed ? 8 : WIDE.railBottom + 8,
+    above: listed ? 6 : head + WIDE.railTop,
+    // the cards also pass under the foot, down to the column's bottom edge
+    below: listed ? 8 : WIDE.foot + WIDE.railBottom + 12,
     still,
     paused: morphing,
   })
@@ -227,6 +272,7 @@ export function WideLayout(props: WideProps) {
 
   const top = useRef<HTMLElement>(null)
   useLitFromMap(column)
+  useEdges(column, listed ? list : rail)
   // the cards out of view are skipped, at the height of a card with its details closed (they are all as tall)
   useSkippedSize(rail, '--card-size', (slot) => !slot.querySelector('.station-card[data-open]'))
   const opener = (selector: string) => () => top.current?.querySelector<HTMLElement>(selector) ?? null
@@ -276,7 +322,15 @@ export function WideLayout(props: WideProps) {
         </div>
       </header>
 
-      <aside ref={column} className="column" aria-label="Stations" data-view={view}>
+      <aside
+        ref={column}
+        className="column"
+        aria-label="Stations"
+        data-view={view}
+        data-edges={EDGES}
+        data-ref-row={picked ? '' : undefined}
+        style={{ '--column-head': `${head}px` } as React.CSSProperties}
+      >
         {/* first in the column: the keyboard reaches the two views before the stations they show */}
         <div className="column-head">
           <div>
@@ -289,6 +343,7 @@ export function WideLayout(props: WideProps) {
               <StationCount shown={shown} />
             </p>
           )}
+          {picked && <ReferenceChip reference={picked} onStation={actions.inspect} onDrop={actions.dropReference} />}
         </div>
         {/* the cards, one above the other: they stand on the map, and pass beneath the column's head and foot */}
         {ranking && (
