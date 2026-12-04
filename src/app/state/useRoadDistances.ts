@@ -5,6 +5,7 @@ import type { RoadDistance, RoadDistances } from '../domain/ranking'
 import { straightKm } from '../domain/ranking'
 import type { Point, Station } from '../domain/station'
 import type { MeasureAnswer, MeasureAsk } from '../roads/messages'
+import { RETRY_MS } from '../roads/messages'
 
 /** The widest area worth measuring, in km: past it stations are estimated (the far north, where the closest is far). */
 const MOST_KM = 100
@@ -18,34 +19,45 @@ export interface Roads {
   unavailable: boolean
 }
 
-interface Answered {
-  roads: RoadDistances | null
-  /** what was asked: from where, how far, for how many stations */
-  key: string
-  unavailable: boolean
+/** What a question asked: from where, how far, which stations. */
+interface Asked {
+  from: string
+  km: number
+  ids: ReadonlySet<string>
 }
 
-const askKey = (from: Point, km: number, count: number) => `${from.lat},${from.lon}|${km}|${count}`
+interface Answered {
+  roads: RoadDistances | null
+  /** what it answers; null once it is worth asking again */
+  asked: Asked | null
+  unavailable: boolean
+  /** the tiles could not all be had: asked again after RETRY_MS */
+  retry: boolean
+}
+
+const keyOf = (p: Point) => `${p.lat},${p.lon}`
 
 /**
  * Asks for the road distance of every station within `radiusKm` of `from` (a straight line: no station is closer by
- * road than in a straight line). Asks again when the starting point moves, the radius grows, or stations appear.
+ * road than in a straight line). Asks again when the starting point moves, the radius grows, stations appear, or a
+ * minute after the tiles could not be had.
  */
 export function useRoadDistances(from: Point | null, stations: Station[], radiusKm: number): Roads {
   const worker = useRef<Worker | null>(null)
-  const asked = useRef(new Map<number, string>())
+  const asked = useRef(new Map<number, Asked>())
   const lastId = useRef(0)
-  const [answered, setAnswered] = useState<Answered>({ roads: null, key: '', unavailable: false })
+  const [answered, setAnswered] = useState<Answered>({ roads: null, asked: null, unavailable: false, retry: false })
   const km = Math.min(MOST_KM, radiusKm)
   const near = useMemo(() => (from ? stations.filter((s) => straightKm(from, s) <= km) : []), [from, stations, km])
+  const fromKey = from && keyOf(from)
   // a wider answer from the same point covers a narrower question, and new prices for the same stations need none
-  const wanted = from ? askKey(from, km, near.length) : ''
-  const [answeredFrom, answeredKm, answeredCount] = answered.key.split('|')
-  const covered =
-    from != null &&
-    answeredFrom === `${from.lat},${from.lon}` &&
-    Number(answeredKm) >= km &&
-    Number(answeredCount) >= near.length
+  const done = answered.asked
+  const covered = done != null && done.from === fromKey && done.km >= km && near.every((s) => done.ids.has(s.id))
+  // an answer for a starting point left behind is of no use: the ranking only uses distances from its own
+  const current = useRef(fromKey)
+  useEffect(() => {
+    current.current = fromKey
+  }, [fromKey])
 
   useEffect(
     () => () => {
@@ -56,24 +68,34 @@ export function useRoadDistances(from: Point | null, stations: Station[], radius
   )
 
   useEffect(() => {
+    if (!answered.retry) return
+    const timer = setTimeout(() => setAnswered((now) => (now === answered ? { ...now, asked: null } : now)), RETRY_MS)
+    return () => clearTimeout(timer)
+  }, [answered])
+
+  useEffect(() => {
     // asked even before the stations are in: the tiles load meanwhile
     if (!from || covered) return
     if (!worker.current) {
       worker.current = new Worker(new URL('../roads/worker.ts', import.meta.url), { type: 'module' })
       worker.current.onmessage = ({ data }: MessageEvent<MeasureAnswer>) => {
-        const key = asked.current.get(data.id) ?? ''
+        const question = asked.current.get(data.id)
         // questions asked before it were skipped by the worker: only the latest is answered
         for (const id of asked.current.keys()) if (id <= data.id) asked.current.delete(id)
-        // how long it took, for measuring on a slow phone (the browser's performance timeline)
-        if (data.timing) performance.mark('road-distances', { detail: data.timing })
-        // an answer for a starting point left behind is still kept: the ranking only uses distances from its own
-        if (data.distances == null) return setAnswered({ roads: null, key, unavailable: true })
-        const byId = new Map<string, RoadDistance>(data.distances.map(([id, km, highwayKm]) => [id, { km, highwayKm }]))
-        setAnswered({ roads: { from: data.from, byId }, key, unavailable: false })
+        if (!question || question.from !== current.current) return
+        const byId =
+          data.distances &&
+          new Map<string, RoadDistance>(data.distances.map(([id, km, highwayKm]) => [id, { km, highwayKm }]))
+        setAnswered({
+          roads: byId && { from: data.from, byId },
+          asked: question,
+          unavailable: byId == null,
+          retry: data.retry,
+        })
       }
     }
     const id = ++lastId.current
-    asked.current.set(id, wanted)
+    asked.current.set(id, { from: keyOf(from), km, ids: new Set(near.map((s) => s.id)) })
     const ask: MeasureAsk = {
       id,
       base: import.meta.env.BASE_URL,
@@ -82,7 +104,7 @@ export function useRoadDistances(from: Point | null, stations: Station[], radius
       stations: near.map(({ id, lat, lon }) => ({ id, lat, lon })),
     }
     worker.current.postMessage(ask)
-  }, [from, near, km, wanted, covered])
+  }, [from, near, km, covered])
 
-  return { roads: answered.roads, measuring: from != null && !covered, unavailable: answered.unavailable }
+  return { roads: answered.roads, measuring: from != null && !covered, unavailable: covered && answered.unavailable }
 }

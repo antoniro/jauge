@@ -15,19 +15,14 @@ export interface MeasureAsk {
 export interface MeasureAnswer {
   id: number
   from: { lat: number; lon: number }
-  radiusKm: number
   /**
    * [station id, km by road, of which highway km] for every station a route was found to; the others keep their
    * estimate. null when there are no road tiles to measure on (none published, or the site cannot be reached).
    */
   distances: [string, number, number][] | null
-  /** how long each step took, for measuring the app on a slow phone */
-  timing?: {
-    loadMs: number
-    assembleMs: number
-    measureMs: number
-    tiles: number
-    junctions: number
-    downloadedKb: number
-  }
+  /** the tiles, or some of them, could not be had: none of the distances are given, and the question is worth asking again after RETRY_MS */
+  retry: boolean
 }
+
+/** After the road tiles could not be had, they are not asked for again before this, in ms. */
+export const RETRY_MS = 60_000

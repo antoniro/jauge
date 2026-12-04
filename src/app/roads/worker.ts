@@ -1,18 +1,15 @@
 // The road distance worker: downloads the road tiles around the starting point, keeps them (in memory, and in the
 // browser's cache for the next visit), and measures the fastest route to every station asked for, away from the
 // screen's thread so nothing waits for it. Why and how: docs/adr/0008, docs/roads.md. Asked by useRoadDistances.ts.
-import type { Network, Snap } from './network.ts'
-import { assemble, measure, snap } from './network.ts'
+import type { Matches, Network } from './network.ts'
+import { assemble, measureFrom } from './network.ts'
 import type { RawTile } from './tile.ts'
 import { TILE_DEG, decodeTile, tileKey, tileOf } from './tile.ts'
 import type { MeasureAnswer, MeasureAsk } from './messages.ts'
+import { RETRY_MS } from './messages.ts'
 
 /** The tiles reach this much past the search radius: a route may leave the circle to come back in. */
 const MARGIN_KM = 5
-/** After the tiles could not be found, they are not asked for again before this, in ms. */
-const RETRY_MS = 60_000
-/** A station farther than this from any road is not on the network: its distance stays estimated. */
-const OFF_ROAD_M = 2000
 /** Tiles downloaded at once. */
 const PARALLEL = 6
 const CACHE_PREFIX = 'jauge-roads-'
@@ -23,8 +20,6 @@ interface Index {
   tileDeg: number
   tiles: Record<string, number>
 }
-/** Where each station meets its road, worked out when the tiles were built: [tile, edge, along, lat, lon]. */
-type Matches = Record<string, [string, number, number, number, number]>
 
 let index: Index | null = null
 let indexFailedAt = -Infinity
@@ -34,13 +29,14 @@ const tiles = new Map<string, RawTile>()
 const failed = new Map<string, number>()
 let assembled: { keys: string; net: Network } | null = null
 
+/** From the browser's cache, else from the site. The cache can refuse (a private window, no space left): the site then. */
 async function cached(url: string): Promise<Response> {
-  const cache = 'caches' in self && index ? await caches.open(CACHE_PREFIX + index.version) : null
-  const hit = await cache?.match(url)
+  const cache = 'caches' in self && index ? await caches.open(CACHE_PREFIX + index.version).catch(() => null) : null
+  const hit = await cache?.match(url).catch(() => undefined)
   if (hit) return hit
   const response = await fetch(url)
   if (!response.ok) throw new Error(`${url}: ${response.status}`)
-  await cache?.put(url, response.clone())
+  await cache?.put(url, response.clone()).catch(() => {})
   return response
 }
 
@@ -60,12 +56,17 @@ async function loadIndex(base: string) {
     const read = (await response.json()) as Index
     if (read.format !== 1 || read.tileDeg !== TILE_DEG) throw new Error(`format ${read.format}`)
     index = read
-    // tiles of an older version are of no use any more
-    if ('caches' in self)
-      for (const name of await caches.keys())
-        if (name.startsWith(CACHE_PREFIX) && name !== CACHE_PREFIX + read.version) await caches.delete(name)
   } catch {
     indexFailedAt = performance.now()
+    return null
+  }
+  // tiles of an older version are of no use any more
+  try {
+    if ('caches' in self)
+      for (const name of await caches.keys())
+        if (name.startsWith(CACHE_PREFIX) && name !== CACHE_PREFIX + index.version) await caches.delete(name)
+  } catch {
+    // the browser keeps no cache here (a private window): nothing to clear
   }
   return index
 }
@@ -115,48 +116,21 @@ function tilesAround(from: { lat: number; lon: number }, km: number) {
 }
 
 async function answer(ask: MeasureAsk): Promise<MeasureAnswer> {
-  const t0 = performance.now()
-  const none: MeasureAnswer = { id: ask.id, from: ask.from, radiusKm: ask.radiusKm, distances: null }
+  const none: MeasureAnswer = { id: ask.id, from: ask.from, distances: null, retry: true }
   if (!(await loadIndex(ask.base))) return none
   const keys = tilesAround(ask.from, ask.radiusKm + MARGIN_KM)
   await Promise.all([loadTiles(ask.base, keys), loadMatches(ask.base)])
-  const t1 = performance.now()
-  const have = keys.filter((key) => tiles.has(key))
-  const joined = have.join()
-  if (assembled?.keys !== joined) assembled = { keys: joined, net: assemble(have.map((key) => tiles.get(key)!)) }
-  const { net } = assembled
-  const t2 = performance.now()
-
-  const start = snap(net, ask.from)
-  if (!start || start.offM > OFF_ROAD_M) return { ...none, distances: [] }
-  const targets = ask.stations.map(({ id, lat, lon }): Snap | null => {
-    const match = matches?.[id]
-    // matched when the tiles were built, if the station has not moved since
-    if (match && match[3] === lat && match[4] === lon) {
-      const first = net.firstEdge.get(match[0])
-      if (first != null) return { e: first + match[1], t: match[2], offM: 0 }
-    }
-    const at = snap(net, { lat, lon })
-    return at && at.offM <= OFF_ROAD_M ? at : null
-  })
-  const reached = measure(net, start, targets)
-  const t3 = performance.now()
+  // a tile missing in the middle would send routes the long way round, and look exact: until it can be had, every
+  // distance stays estimated
+  if (keys.some((key) => !tiles.has(key))) return { ...none, distances: [] }
+  const joined = keys.join()
+  if (assembled?.keys !== joined) assembled = { keys: joined, net: assemble(keys.map((key) => tiles.get(key)!)) }
+  const reached = measureFrom(assembled.net, ask.from, ask.stations, matches) ?? []
   const distances: [string, number, number][] = []
   reached.forEach((r, i) => {
     if (r) distances.push([ask.stations[i].id, r.km, r.highwayKm])
   })
-  return {
-    ...none,
-    distances,
-    timing: {
-      loadMs: t1 - t0,
-      assembleMs: t2 - t1,
-      measureMs: t3 - t2,
-      tiles: have.length,
-      junctions: net.V,
-      downloadedKb: Math.round(keys.reduce((sum, key) => sum + (index!.tiles[key] ?? 0), 0) / 1024),
-    },
-  }
+  return { ...none, distances, retry: false }
 }
 
 // Only the latest question is answered: while the tiles load, the person may have moved on.
@@ -173,7 +147,7 @@ self.onmessage = async (event: MessageEvent<MeasureAsk>) => {
     try {
       reply = await answer(ask)
     } catch {
-      reply = { id: ask.id, from: ask.from, radiusKm: ask.radiusKm, distances: null }
+      reply = { id: ask.id, from: ask.from, distances: null, retry: true }
     }
     self.postMessage(reply)
   }
