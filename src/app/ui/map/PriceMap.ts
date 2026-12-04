@@ -65,7 +65,8 @@ const EVERY_PRICE_FROM_ZOOM = 12.2
 /**
  * Between those two zooms, every station shows its price as soon as the screen holds few enough of them to read
  * (a phone screen, or the countryside). While the person moves the map, it goes back to town bubbles only once
- * the screen holds clearly more, so the map doesn't flicker between the two at the edge (`updateBand`).
+ * the screen holds clearly more, so the map doesn't flicker between the two at the edge (`updateBand`). The same
+ * margin holds while the app glides the camera somewhere; once there, the view it landed on decides alone.
  */
 const EVERY_PRICE_UP_TO = 55
 const AREA_FROM = 70
@@ -103,8 +104,14 @@ const QUIET_MARGIN = 40
 const AWAY_KM = 1.5
 /** A station this close to the starting point is the starting point (a station tapped in a place). */
 const SAME_SPOT_KM = 0.08
-/** A move that begins this soon after we moved the camera is ours, not the person's. */
-const OUR_MOVE_MS = 80
+/**
+ * Who moved the camera, given with each move the app makes: the app itself (a station, a place or the person
+ * framed), or the person through it (a bubble they tapped). A move with neither, and without the `originalEvent`
+ * of the person's own drag, wheel or pinch, is the window changing size.
+ */
+type MovedBy = { by?: 'app' | 'person' }
+const BY_APP: MovedBy = { by: 'app' }
+const BY_PERSON: MovedBy = { by: 'person' }
 
 /** When the person and a station cannot be framed together, the person is shown at least this close. */
 const TOWN_ZOOM = 11
@@ -239,8 +246,10 @@ export class PriceMap {
   private positionDot: maplibregl.Marker | null = null
   private centred = false
 
+  /** the last move was the person's (their own drag, zoom or tapped bubble), not the app's: a resize leaves it as it is */
   private movedByHand = false
-  private movedByUsAt = 0
+  /** the camera is moving, whoever moves it */
+  private moving = false
   /** how many times the person has moved the map themselves (a drag, a zoom) */
   private handMoves = 0
   /** the camera has been put somewhere once: from then on it glides instead of jumping */
@@ -265,15 +274,20 @@ export class PriceMap {
     this.map.setStyle(styleUrl(dark), { transformStyle: withoutPatterns })
     // listened to from the start: the person can move the map while it is still loading
     this.map.on('movestart', (e) => {
-      this.movedByHand = performance.now() - this.movedByUsAt > OUR_MOVE_MS
+      this.moving = true
+      const { by } = e as MovedBy
+      if (by) this.movedByHand = by === 'person'
       // a move the person made themselves (a window that changes size also "moves" the map, and is not one)
       if ('originalEvent' in e && e.originalEvent) {
+        this.movedByHand = true
         this.handMoves++
         // the camera is where they put it: from then on it glides from there
         this.placed = true
         this.letGo()
       }
     })
+    // before what is drawn is worked out again for that end (`ready`)
+    this.map.on('moveend', () => (this.moving = false))
     this.map.on('load', () => this.ready(dark))
   }
 
@@ -390,9 +404,8 @@ export class PriceMap {
     if ((start && selected) || !bounds) return
     const zoom = this.cameraFor(bounds, OVERVIEW_ZOOM)?.zoom
     if (zoom == null || zoom >= this.map.getZoom()) return
-    this.movedByUsAt = performance.now()
     // no centre and no padding given: the spot in the middle of what was in view stays there
-    this.map.easeTo({ zoom, duration: reducedMotion() ? 0 : 700, essential: true })
+    this.map.easeTo({ zoom, duration: reducedMotion() ? 0 : 700, essential: true }, BY_APP)
     // the camera is where the person was looking, not on the overview: it is theirs
     this.asPlaced = false
   }
@@ -491,10 +504,9 @@ export class PriceMap {
   // ---------- camera ----------
 
   private ease(camera: maplibregl.EaseToOptions, ms: number) {
-    this.movedByUsAt = performance.now()
     const duration = this.placed && !reducedMotion() ? ms : 0
     this.placed = true
-    this.map.easeTo({ ...camera, padding: this.padding, duration, essential: true })
+    this.map.easeTo({ ...camera, padding: this.padding, duration, essential: true }, BY_APP)
   }
 
   /**
@@ -549,12 +561,15 @@ export class PriceMap {
     const camera = [stations, cheapest]
       .map((bounds) => this.cameraFor(bounds, Math.max(STEP_IN_UP_TO, closer)))
       .find((found) => found?.zoom != null && found.zoom >= closer)
-    this.map.easeTo({
-      ...(camera ?? { center: spot, zoom: closer }),
-      padding: this.padding,
-      duration: reducedMotion() ? 0 : 900,
-      essential: true,
-    })
+    this.map.easeTo(
+      {
+        ...(camera ?? { center: spot, zoom: closer }),
+        padding: this.padding,
+        duration: reducedMotion() ? 0 : 900,
+        essential: true,
+      },
+      BY_PERSON,
+    )
   }
 
   /** The person took the map somewhere themselves: it is theirs until they ask for something again. */
@@ -627,10 +642,11 @@ export class PriceMap {
   }
 
   private updateBand() {
-    // Only while the person moves the map themselves does what it showed before count (no flicker at the edge).
-    // When we moved it, what it shows is decided by where it is now: the same view always looks the same, whatever
-    // it showed before (the map loading before or after a tap, say).
-    const band = bandAt(this.map.getZoom(), this.pricedInView(), this.movedByHand ? this.band : null)
+    // While the map moves, and after the person moved it themselves, what it showed before counts (no flicker at
+    // the edge). Once the app has put the camera somewhere, or the window changed size after that, what it shows is
+    // decided by where it is now: the same view always looks the same, whatever it showed before (the map loading
+    // before or after a tap, say).
+    const band = bandAt(this.map.getZoom(), this.pricedInView(), this.moving || this.movedByHand ? this.band : null)
     if (band === this.band) return
     this.band = band
     this.box.dataset.band = band
