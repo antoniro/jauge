@@ -114,11 +114,13 @@ export function useScreen(stations: Station[], choices: Choices) {
 
   // Road distances that arrive once the estimates are on screen reorder the cards and the list, but never take
   // away the card the person is looking at: the one in front then is pinned there, as a selected one would be, until
-  // the next starting point or until the person changes what is in front.
-  const [estimated, setEstimated] = useState<{ key: string | null; frontId: string | null }>({
-    key: null,
-    frontId: null,
-  })
+  // the next starting point or until the person changes what is in front. So do the first of two answers, when that
+  // one widens the area (Auto from 10 to 25 km) and the wider one is still to come.
+  const [estimated, setEstimated] = useState<{
+    key: string | null
+    frontId: string | null
+    roads: typeof roads
+  }>({ key: null, frontId: null, roads: null })
   // The pin lasts while nothing else is selected: unfolding the pinned card, or reporting its price, keeps it.
   const [pin, setPin] = useState<{ key: string | null; id: string } | null>(null)
   const pinned =
@@ -140,16 +142,17 @@ export function useScreen(stations: Station[], choices: Choices) {
   const pinning =
     estimated.key != null &&
     estimated.key === startKey &&
-    final &&
+    estimated.roads !== roads &&
     !pinned &&
     estimated.frontId != null &&
     estimated.frontId !== frontId
+  if (pinning) setPin({ key: startKey, id: estimated.frontId! })
   if (!held && shown.kind === 'ranking' && !measuredFrom(start)) {
-    if (estimated.key !== startKey || estimated.frontId !== frontId) setEstimated({ key: startKey, frontId })
-  } else if (estimated.key != null) {
-    if (pinning) setPin({ key: startKey, id: estimated.frontId! })
-    setEstimated({ key: null, frontId: null })
-  }
+    // still waiting for (more of) them: the card in front now is the one to keep when they arrive
+    const now = pinning ? estimated.frontId : frontId
+    if (estimated.key !== startKey || estimated.frontId !== now || estimated.roads !== roads)
+      setEstimated({ key: startKey, frontId: now, roads })
+  } else if (estimated.key != null) setEstimated({ key: null, frontId: null, roads: null })
 
   // Once the ranking is final: a picked reference the ranking ignores is forgotten, and so is a selected station that
   // lost its card (not one being pinned now: it keeps its card, open or not); a price report about a station that

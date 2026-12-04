@@ -1651,6 +1651,32 @@ test.describe('road distances', () => {
     expect(after).not.toEqual(before)
   })
 
+  test('arriving late in two steps, as they widen the area, neither step takes away the card in front', async ({
+    page,
+  }) => {
+    // every station the card in front shows, from the first
+    await page.addInitScript(`
+      window.seen = []
+      new MutationObserver(() => {
+        const shown = document.querySelector('article[data-on] .card-where')?.textContent
+        if (shown && shown !== window.seen.at(-1)) window.seen.push(shown)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    `)
+    // South of Brossard, the estimates put Candiac in front. The first road distances (10 km around) widen the area
+    // to 25 km, where Costco Brossard, still estimated, is the best fill-up; the second ones measure it.
+    await prepare(page, { roads: true, roadsAfterMs: 2500 })
+    await page.context().grantPermissions(['geolocation'])
+    await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
+    await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
+    await page.goto('/')
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
+    await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
+    await expect(page.getByText('à moins de 25 km').first()).toBeVisible({ timeout: 10_000 })
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/, { timeout: 10_000 })
+    await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
+    expect(await page.evaluate('window.seen')).toEqual([await frontCard(page).locator('.card-where').innerText()])
+  })
+
   test('the card kept in front when they arrived late lets go at the next starting point', async ({ page }) => {
     // a little cheaper, Marie-Victorin is the best fill-up by the estimates, but much farther by road
     const prices = (stations: Saved[]) => {
