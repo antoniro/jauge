@@ -11,19 +11,110 @@
     <meta name="theme-color" content="#E6E8EC" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0D0F12" media="(prefers-color-scheme: dark)" />
     <title>Jauge</title>
+    <!-- the base map's tiles come from there: the connection is opened while the app's code loads -->
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <!-- the page's background while the app loads, so a dark device does not flash white (the colours are --bg in tokens.css) -->
     <style>
       html {
         background: #e6e8ec;
+        color: #14171c;
       }
       @media (prefers-color-scheme: dark) {
-        html {
+        html:not([data-theme='light']) {
           background: #0d0f12;
+          color: #f1f3f6;
+        }
+      }
+      html[data-theme='dark'] {
+        background: #0d0f12;
+        color: #f1f3f6;
+      }
+      #boot {
+        --relief: url('/src/app/styles/relief/welcome-light.png');
+        --relief-dark: url('/src/app/styles/relief/welcome-dark.png');
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: var(--relief) center top / cover no-repeat;
+      }
+      @media (min-width: 1200px) {
+        #boot {
+          --relief: url('/src/app/styles/relief/welcome-wide-light.png');
+          --relief-dark: url('/src/app/styles/relief/welcome-wide-dark.png');
+        }
+        html #boot svg {
+          width: 168px;
+          height: 168px;
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme='light']) #boot {
+          background-image: var(--relief-dark);
+        }
+      }
+      html[data-theme='dark'] #boot {
+        background-image: var(--relief-dark);
+      }
+      #boot svg {
+        width: 132px;
+        height: 132px;
+        stroke: currentColor;
+        animation: boot-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.3s backwards;
+      }
+      @keyframes boot-in {
+        from {
+          opacity: 0;
+          scale: 0.92;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot svg {
+          animation-name: boot-fade;
+        }
+        @keyframes boot-fade {
+          from {
+            opacity: 0;
+          }
         }
       }
     </style>
   </head>
   <body>
+    <!-- Until the app's code has arrived: the relief and the map's gauge, exactly where the app then shows its own
+         (ui/MapLoader, which takes this away). The gauge fades in only after 0.3 s: a quick load shows none. -->
+    <div id="boot" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M29.75 53.20A25 25 0 0 1 29.75 10.80" stroke-width="3.4" />
+        <path
+          d="M25.68 41.60L28.48 40.05M23.20 32.00L26.40 32.00M25.68 22.40L28.48 23.95"
+          stroke-width="2.2"
+          opacity="0.28"
+        />
+        <path d="M20.5 6.8H15.5v7.4M15.5 10.5h4M20.5 49.8H15.5v7.4h5M15.5 53.5h4" stroke-width="2.1" />
+        <g transform="translate(46.5 49.5) scale(0.84)" stroke-width="1.8" opacity="0.8">
+          <path
+            d="M-4.200 5.500V-4.300c0-.8.600-1.400 1.400-1.400h3.400c.8 0 1.400.6 1.400 1.400V5.500M-5.400 5.500h8.600M-2.400-3.200h3v2.600h-3zM2 -.600h1.300c.7 0 1.200.5 1.200 1.200v2.300a1.300 1.300 0 0 0 2.600 0V-2.400L5 -4.600"
+          />
+        </g>
+        <path d="M43 32H25.2" stroke="#ff5b1f" stroke-width="3.4" transform="rotate(-51.04 43 32)" />
+        <circle cx="43" cy="32" r="3.4" fill="currentColor" stroke="none" />
+      </svg>
+    </div>
+    <script>
+      // the theme chosen in the settings, before anything is painted; and where the gauge goes: in the middle of
+      // the part of the map the controls and the column will leave clear (mapCover in ui/layout.ts)
+      try {
+        var theme = (JSON.parse(localStorage.getItem('jauge.settings')) || {}).theme
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch (e) {}
+      var w = innerWidth
+      var boot = document.getElementById('boot').style
+      if (w >= 1200) {
+        var column = w < 1400 ? 356 : w < 1800 ? 380 : w < 2300 ? 400 : 420
+        boot.padding = '106px 0 16px ' + (16 + column) + 'px'
+      } else boot.padding = '66px 0 0'
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

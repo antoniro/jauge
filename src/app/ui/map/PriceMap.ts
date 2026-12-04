@@ -29,6 +29,7 @@ import { middle } from '../../domain/places'
 import { estimatedKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import { TOWN_PARTS } from '../../domain/townParts'
+import { mapLoading } from '../../state/mapLoading'
 import type { Pointed, Spot } from '../../state/pointed'
 import { clamp } from '../clamp'
 import type { Box } from './declutter'
@@ -118,6 +119,11 @@ const SAME_SPOT_KM = 0.08
 type MovedBy = { by?: 'app' | 'person' }
 const BY_APP: MovedBy = { by: 'app' }
 const BY_PERSON: MovedBy = { by: 'person' }
+/**
+ * A flight to another town takes this much longer than a glide nearby: it rises and comes down. Always a set time:
+ * MapLibre's own, worked out from the distance, jumps when it would be too long.
+ */
+const FLY_LONGER = 1.6
 
 /** When the person and a station cannot be framed together, the person is shown at least this close. */
 const TOWN_ZOOM = 11
@@ -293,9 +299,18 @@ export class PriceMap {
       // the map is never rotated or tilted
       pitchWithRotate: false,
       dragRotate: false,
+      // the tiles of the zoom levels crossed on the way keep coming: the map fills in gradually as it zooms, instead
+      // of all at once at the end
+      cancelPendingTileRequestsWhileZooming: false,
     })
     this.map.touchZoomRotate.disableRotation()
     this.map.setStyle(styleUrl(dark), { transformStyle: withoutPatterns })
+    // how far the map has come, for the gauge shown while it loads on first opening (ui/MapLoader)
+    mapLoading.reached('code')
+    this.map.once('style.load', () => mapLoading.reached('style'))
+    this.map.on('idle', () => mapLoading.idle(true))
+    this.map.on('dataloading', () => mapLoading.idle(false))
+    this.map.on('movestart', () => mapLoading.idle(false))
     // listened to from the start: the person can move the map while it is still loading
     this.map.on('movestart', (e) => {
       this.moving = true
@@ -347,6 +362,7 @@ export class PriceMap {
         )
         if (pricesChanged) this.drawRegionPrices()
         this.draw()
+        if (stations.length) mapLoading.reached('prices')
       }
       this.marks = marks
       for (const [id, { el }] of this.signs) {
@@ -469,6 +485,7 @@ export class PriceMap {
 
   private ready(dark: boolean) {
     const { map } = this
+    mapLoading.reached('base')
     recolour(map, dark)
     this.labelLayers = placeLabelLayers(map)
     // the credits start folded
@@ -641,7 +658,74 @@ export class PriceMap {
   private ease(camera: maplibregl.EaseToOptions, ms: number) {
     const duration = this.placed && !reducedMotion() ? ms : 0
     this.placed = true
-    this.map.easeTo({ ...camera, padding: this.padding, duration, essential: true }, BY_APP)
+    const options = { ...camera, padding: this.padding, essential: true }
+    // gliding there: the tiles of where the camera goes start coming now, not once it is there
+    if (duration) this.warmTiles(options)
+    // Somewhere else (another town): the camera flies, rising on the way and coming down there, as a maps app
+    // does. Gliding straight across at the same zoom would cross country whose tiles are not there, and the map
+    // would arrive empty and fill in by blocks. Rising, it shows the few tiles of a wide view, which stay under
+    // the closer ones until those arrive.
+    if (duration && this.farOff(camera)) {
+      this.map.flyTo({ ...options, duration: Math.round(duration * FLY_LONGER), curve: 1.42 }, BY_APP)
+    } else this.map.easeTo({ ...options, duration }, BY_APP)
+  }
+
+  /** Is where the camera goes well out of what the map shows now? */
+  private farOff(camera: maplibregl.EaseToOptions) {
+    if (camera.center == null) return false
+    const at = this.map.project(maplibregl.LngLat.convert(camera.center))
+    const { clientWidth: width, clientHeight: height } = this.box
+    // how many screens away it is, counted at the zoom the camera ends at: a place in view once the camera has
+    // zoomed out to where it goes is not far, the glide shows it all the way
+    const screens = Math.max(Math.abs(at.x / width - 0.5), Math.abs(at.y / height - 0.5))
+    const zoomedOut = Math.max(0, this.map.getZoom() - (camera.zoom ?? this.map.getZoom()))
+    return screens / 2 ** zoomedOut > 1
+  }
+
+  /** the tiles already asked for ahead of the camera */
+  private readonly warmed = new Set<string>()
+
+  /**
+   * Asks for the base map's tiles of where the camera is going before it gets there: the browser keeps them, and
+   * they are there, or on their way, when the map asks for them on arrival.
+   */
+  private warmTiles(camera: maplibregl.EaseToOptions) {
+    if (camera.center == null || camera.zoom == null) return
+    const { lng, lat } = maplibregl.LngLat.convert(camera.center)
+    const { clientWidth: width, clientHeight: height } = this.box
+    const { top, bottom, left, right } = this.padding
+    for (const name of Object.keys(this.map.getStyle().sources)) {
+      const source = this.map.getSource(name)
+      if (!(source instanceof maplibregl.VectorTileSource) || !source.tiles?.length) continue
+      const tileSize = source.tileSize || 512
+      const z = Math.max(0, Math.min(source.maxzoom, Math.floor(camera.zoom + Math.log2(512 / tileSize))))
+      const n = 2 ** z
+      // where the camera's centre is, in tiles; the middle of the screen is off it by half the padding
+      const scale = (n * tileSize) / (512 * 2 ** camera.zoom)
+      const sin = Math.sin((lat * Math.PI) / 180)
+      const x = ((lng + 180) / 360) * n + ((right - left) / 2) * (scale / tileSize)
+      const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * n + ((bottom - top) / 2) * (scale / tileSize)
+      const halfX = ((width / 2 + tileSize / 4) * scale) / tileSize
+      const halfY = ((height / 2 + tileSize / 4) * scale) / tileSize
+      const tiles: { url: string; off: number }[] = []
+      for (let tx = Math.floor(x - halfX); tx <= Math.floor(x + halfX); tx++) {
+        for (let ty = Math.max(0, Math.floor(y - halfY)); ty <= Math.min(n - 1, Math.floor(y + halfY)); ty++) {
+          const row = source.scheme === 'tms' ? n - 1 - ty : ty
+          const column = ((tx % n) + n) % n
+          const url = source.tiles[0].replace('{z}', `${z}`).replace('{x}', `${column}`).replace('{y}', `${row}`)
+          tiles.push({ url, off: Math.hypot(tx + 0.5 - x, ty + 0.5 - y) })
+        }
+      }
+      // nearest the middle first, and never more than a screen's worth (a huge window is not worth warming whole)
+      tiles.sort((a, b) => a.off - b.off)
+      for (const { url } of tiles.slice(0, 40)) {
+        if (this.warmed.has(url)) continue
+        if (this.warmed.size > 2000) this.warmed.clear()
+        this.warmed.add(url)
+        // the map's own request then finds it in the browser's cache, or waits for this one
+        fetch(url, { mode: 'cors', credentials: 'same-origin' }).catch(() => this.warmed.delete(url))
+      }
+    }
   }
 
   /**

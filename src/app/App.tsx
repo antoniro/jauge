@@ -8,6 +8,7 @@ import { useSettings } from './state/settings'
 import { useStations } from './state/useStations'
 import './styles/tokens.css'
 import { WIDE_FROM, cssVariables } from './ui/layout'
+import { warmStyle } from './ui/map/style'
 import './styles/base.css'
 
 function useDarkDevice() {
@@ -26,6 +27,8 @@ export default function App() {
   const [settings, changeSettings] = useSettings()
   const deviceIsDark = useDarkDevice()
   const dark = settings.theme === 'auto' ? deviceIsDark : settings.theme === 'dark'
+  // the base map's style starts coming at once, before the map's own code arrives
+  useState(() => warmStyle(dark))
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight })
 

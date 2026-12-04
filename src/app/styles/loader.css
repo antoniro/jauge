@@ -1,0 +1,137 @@
+/* While the map loads on first opening (ui/MapLoader): the relief over the map, the gauge in the middle of the part
+   of the map left clear. Above the map, under every control, card and list: those work while it loads. */
+.map-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  /* the gauge sits in the middle of what the controls, the cards and the column leave clear, and follows it there */
+  padding: var(--cover-top) 0 var(--cover-bottom) var(--cover-left);
+  transition: padding 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+  background:
+    var(--relief) center top / cover no-repeat,
+    var(--bg);
+  pointer-events: none;
+}
+:root[data-theme='light'] .map-loader {
+  --relief: url('./relief/welcome-light.png');
+}
+:root[data-theme='dark'] .map-loader {
+  --relief: url('./relief/welcome-dark.png');
+}
+:root[data-theme='light'] .map-loader[data-wide] {
+  --relief: url('./relief/welcome-wide-light.png');
+}
+:root[data-theme='dark'] .map-loader[data-wide] {
+  --relief: url('./relief/welcome-wide-dark.png');
+}
+/* gives way to the map: the relief fades, the gauge lifts away a little quicker (LEAVE_MS in MapLoader) */
+.map-loader[data-leaving] {
+  opacity: 0;
+  transition: opacity 0.46s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.gauge {
+  width: 132px;
+  height: 132px;
+  color: var(--ink);
+  /* a quick load shows no gauge: it fades in only after 0.3 s (SHOW_AFTER_MS in MapLoader) */
+  animation: gauge-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.3s backwards;
+  transition:
+    opacity 0.3s ease-in,
+    scale 0.46s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* a computer's window is large: the gauge is too */
+.map-loader[data-wide] .gauge {
+  width: 168px;
+  height: 168px;
+}
+@keyframes gauge-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+.map-loader[data-leaving] .gauge {
+  opacity: 0;
+  scale: 1.06;
+}
+.gauge-arc {
+  stroke: currentColor;
+  stroke-width: 3.4;
+}
+.gauge-tick {
+  stroke: currentColor;
+  stroke-width: 2.2;
+  opacity: 0.28;
+  transition: opacity 0.3s;
+}
+/* a mark the needle has passed lights up */
+.gauge-tick[data-passed] {
+  opacity: 0.7;
+}
+.gauge-letter,
+.gauge-pump {
+  stroke: currentColor;
+  stroke-width: 2.1;
+}
+.gauge-pump {
+  stroke-width: 1.8;
+  opacity: 0.8;
+}
+.gauge-hub {
+  fill: currentColor;
+}
+/* The needle turns on the hub. It rises like a real gauge's: damped, a touch past where it goes and back. */
+.gauge-needle,
+.gauge-needle-sway {
+  transform-box: view-box;
+  transform-origin: 43px 32px;
+}
+.gauge-needle {
+  stroke: var(--accent);
+  stroke-width: 3.4;
+  transition: rotate 0.9s cubic-bezier(0.3, 1.32, 0.5, 1);
+}
+/* while it waits it never quite stands still, as fuel sways in a tank */
+.gauge-needle-sway {
+  animation: needle-sway 1.7s ease-in-out infinite alternate;
+}
+@keyframes needle-sway {
+  from {
+    rotate: -1.6deg;
+  }
+  to {
+    rotate: 1.6deg;
+  }
+}
+/* at F it settles */
+.map-loader[data-ready] .gauge-needle {
+  transition-duration: 0.5s;
+}
+.map-loader[data-ready] .gauge-needle-sway {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-loader,
+  .gauge,
+  .gauge-needle {
+    transition-property: opacity;
+  }
+  .gauge {
+    animation-name: gauge-fade;
+  }
+  .map-loader[data-leaving] .gauge {
+    scale: none;
+  }
+  .gauge-needle-sway {
+    animation: none;
+  }
+}
+@keyframes gauge-fade {
+  from {
+    opacity: 0;
+  }
+}
