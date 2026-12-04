@@ -289,12 +289,13 @@ export function StationCard({
       })}
       animate={{ scale: front ? 1 : 0.94 }}
       transition={spring}
-      onClick={() => {
+      onClick={(e) => {
         if (justDragged()) return
-        // In the column a click anywhere on a card selects its station, and nothing opens. Unfolded, the card is
-        // full of things to click: a click beside them does nothing
+        // In the column a click anywhere on a card selects its station, and the map goes to it (again, when it is
+        // selected already and the map was moved away); nothing opens or closes. Its open details are full of
+        // things to click: a click beside them, in there, does nothing
         if (column) {
-          if (!open) column.onStation(station.id)
+          if (!open || !(e.target as Element).closest('.card-more')) column.onStation(station.id)
           return
         }
         // a tap on the card in front, outside its controls, shows its station on the map again

@@ -54,6 +54,12 @@ describe('tapping a station', () => {
     expect(on.pick(screen, shownOn(screen), 's5', around(stations)).looking).toEqual({ ...atPlace, startId: 's5' })
   })
 
+  it('in an overview, closes the details that were open on a row: the ranking starts folded', () => {
+    const screen = screenAt(atPlace, { selectedId: 's5', unfolded: true })
+    const next = on.pick(screen, shownOn(screen), 's5', around(stations))
+    expect(next).toMatchObject({ looking: { ...atPlace, startId: 's5' }, selectedId: null, unfolded: false })
+  })
+
   it('in a place, moves the starting point to a station that has no card', () => {
     const screen = screenAt({ ...atPlace, startId: 's0' })
     expect(on.pick(screen, shownOn(screen), 's13', around(stations)).looking).toEqual({ ...atPlace, startId: 's13' })

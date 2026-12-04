@@ -37,8 +37,11 @@ export function StationCount({ shown }: { shown: Shown }) {
   )
 }
 
-/** What the row of a ranked station says: its rank, who, how far and where, its price; then a bar and the amount. */
-export function RankedRow({ ranked, rank, shown }: { ranked: Ranked; rank: number; shown: RankingShown }) {
+/**
+ * What the row of a ranked station says: its rank, who, how far and where, its price; then a bar and the amount.
+ * A station outside the ranking (the column's selected station, past the area compared) has no rank: `null`.
+ */
+export function RankedRow({ ranked, rank, shown }: { ranked: Ranked; rank: number | null; shown: RankingShown }) {
   const { station, isReference } = ranked
   const amount = `${signedCents(-ranked.realCents)} $`
   // the bars are drawn against the best savings, in the cents shown: a station that saves 0,00 $ has no bar.
@@ -76,7 +79,7 @@ export function RankedRow({ ranked, rank, shown }: { ranked: Ranked; rank: numbe
             data-gain={ranked.realCents > 0 || undefined}
             data-neg={ranked.realCents < 0 || undefined}
           >
-            {rank <= LIVE_ROWS ? <Odometer value={amount} /> : amount}
+            {rank != null && rank <= LIVE_ROWS ? <Odometer value={amount} /> : amount}
           </span>
         )}
       </span>

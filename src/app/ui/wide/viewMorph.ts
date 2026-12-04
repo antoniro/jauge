@@ -5,6 +5,24 @@ import { clamp } from '../clamp'
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
+/** What the column shows: the view in use, whether its stations are ranked, whether a station's details are open. */
+export interface ColumnState {
+  view: 'none' | 'cards' | 'list'
+  ranked: boolean
+  detailsOpen: boolean
+}
+
+/**
+ * Does the picture play between what the column showed and what it shows now? Only when the person switched a
+ * ranking from its cards to its list, or back. Not when the stations arrive (nothing, then a list), nor between an
+ * overview and a ranking: no card was on screen to turn into a row. Not either with details open: the card is
+ * folding back, and a copy of it half open is a blank slab.
+ */
+export function morphs(was: ColumnState, now: Pick<ColumnState, 'view' | 'ranked'>) {
+  if (!was.ranked || !now.ranked || was.detailsOpen) return false
+  return (was.view === 'cards' && now.view === 'list') || (was.view === 'list' && now.view === 'cards')
+}
+
 /**
  * Sets the picture up in `layer` from the cards (`rail`) and the rows (`list`) as they are laid out now, each
  * scrolled to where it will be seen. Returns what draws it at `v`: 0 is the cards, 1 the list.

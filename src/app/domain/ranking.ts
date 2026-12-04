@@ -151,6 +151,9 @@ export function tooFarToDriveFor(position: Point, station: Station, { stations, 
  */
 export const toCents = (cents: number) => Math.sign(cents) * Math.floor(Math.abs(cents) + 0.5 + 1e-6) || 0
 
+/** What a fill-up costs at a posted price, in whole cents: 45 L at 130,7 ¢ is 5881,5 cents, written 58,82 $. */
+export const fillCents = (price: number, litres: number) => toCents(price * litres)
+
 /** The stations selling the fuel, closest first, with their trip from the starting point. */
 function selling({ stations, from, fuel, roads }: Pick<RankInput, 'stations' | 'from' | 'fuel' | 'roads'>) {
   const byId = measuredFrom(roads, from)

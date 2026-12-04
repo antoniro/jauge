@@ -186,11 +186,13 @@ export const toggleDetails = (screen: Screen, id: string, activeId: string | nul
 
 /**
  * A station was tapped, on the map or in the list. One that has a card comes forward.
- * Any other becomes the reference (and in a place chosen by hand, the starting point).
+ * Any other becomes the reference (and in a place chosen by hand, the starting point). Starting from a station
+ * of an overview closes the details open there (a wide screen): they were about the overview's row, and while
+ * the ranking is on its way they would open on another row.
  */
 export function pick(screen: Screen, shown: Shown, id: string, around: Around): Screen {
   if (shown.kind === 'nothing') return screen
-  const closed = { ...screen, listOpen: false }
+  const closed = { ...screen, listOpen: false, unfolded: screen.unfolded && shown.kind !== 'overview' }
   const hasCard = shown.kind === 'ranking' && shown.cards.some((ranked) => ranked.station.id === id)
   return hasCard ? select(closed, id) : makeReference(closed, id, around)
 }

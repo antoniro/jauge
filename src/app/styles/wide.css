@@ -132,7 +132,8 @@
   border-radius: 14px;
   background: var(--surface);
   box-shadow: var(--shadow-1);
-  translate: -50% calc(-100% - 12px);
+  /* MapHints puts it: above its price, or under it where there is no room above */
+  translate: -50% -100%;
   pointer-events: none;
   white-space: nowrap;
   animation: tip-in 0.16s cubic-bezier(0.16, 1, 0.3, 1) backwards;
@@ -587,6 +588,10 @@
 .column .station-list li[data-on],
 .column .station-list li[data-on] + li {
   background-image: none;
+}
+/* the selected station when it is not one of the ranked ones: last, a little apart, without a rank */
+.column .station-list li[data-kept] {
+  margin-top: 10px;
 }
 .column .list-credit {
   margin-top: -8px;

@@ -12,6 +12,7 @@ import type { AnimationPlaybackControls } from 'motion/react'
 import type { RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Town } from '../domain/places'
+import type { Station } from '../domain/station'
 import type { Reported } from '../state/screen'
 import { keep, recall } from '../state/kept'
 import { pointed } from '../state/pointed'
@@ -21,6 +22,7 @@ import { FuelChip } from './FuelChip'
 import type { LayoutProps } from './layout'
 import { WIDE, cardsThatFit } from './layout'
 import { PlaceSearch } from './PlaceSearch'
+import { listedIn } from './rows'
 import { ReportPrice } from './ReportPrice'
 import { Settings } from './Settings'
 import { SourceLine } from './SourceLine'
@@ -34,7 +36,8 @@ import { useFollow } from './wide/useFollow'
 import { useStationKeys } from './wide/useStationKeys'
 import type { View } from './wide/ViewSwitch'
 import { ViewSwitch } from './wide/ViewSwitch'
-import { viewMorph } from './wide/viewMorph'
+import type { ColumnState } from './wide/viewMorph'
+import { morphs, viewMorph } from './wide/viewMorph'
 import { Wordmark } from './Wordmark'
 
 /** How the list's panel unrolls from under the column's head, and rolls back up. */
@@ -71,6 +74,8 @@ function useLitFromMap(column: RefObject<HTMLElement | null>) {
 export interface WideProps extends LayoutProps {
   /** the selected station: the card in front, or the station looked at in the overview of a place */
   activeId: string | null
+  /** every station, listed or not: any price on the map can be pointed at */
+  stations: Station[]
   towns: Town[]
   /** the station the open price report is about */
   report: Reported | null
@@ -80,7 +85,7 @@ export interface WideProps extends LayoutProps {
 
 export function WideLayout(props: WideProps) {
   const { height, controls, shown, front, screen, settings, actions, outOfDateSince } = props
-  const { activeId, towns, report, locating, onSettingsChange } = props
+  const { activeId, stations, towns, report, locating, onSettingsChange } = props
   const still = useReducedMotion() ?? false
   const ranking = shown.kind === 'ranking' ? shown : null
   const { sheet } = screen
@@ -98,7 +103,7 @@ export function WideLayout(props: WideProps) {
   }
   // only what is ranked has cards; with nothing to list, all there is of the column is its head and its foot
   const listed = shown.kind !== 'nothing' && (!ranking || wanted === 'list')
-  const view = listed ? 'list' : ranking ? 'cards' : 'none'
+  const view: ColumnState['view'] = listed ? 'list' : ranking ? 'cards' : 'none'
 
   const list = useRef<HTMLDivElement>(null)
   const rail = useRef<HTMLDivElement>(null)
@@ -107,13 +112,14 @@ export function WideLayout(props: WideProps) {
   const unrolled = useMotionValue(listed ? 1 : 0)
   const full = height - 2 * WIDE.edge
   const panelHeight = useTransform(unrolled, (v) => WIDE.head + (full - WIDE.head) * clamp(v, 0, 1.02))
-  const wasListed = useRef(listed)
+  const was = useRef<ColumnState>({ view, ranked: ranking != null, detailsOpen: openId != null })
   const playing = useRef<AnimationPlaybackControls | null>(null)
   const [morphing, setMorphing] = useState(false)
   useLayoutEffect(() => {
+    const before = was.current
+    was.current = { view, ranked: ranking != null, detailsOpen: openId != null }
     // only a change of view plays it: what else is on screen then is read as it is
-    if (wasListed.current === listed) return
-    wasListed.current = listed
+    if (before.view === view) return
     const rows = list.current
     const cards = rail.current
     const copies = layer.current
@@ -135,8 +141,8 @@ export function WideLayout(props: WideProps) {
       const hidden = top + (card?.offsetHeight ?? 0) > cards.clientHeight - 24
       cards.scrollTop = hidden ? top - WIDE.head - WIDE.railTop : 0
     }
-    // the cards turn into rows, and back, only between the two views of a ranking
-    if (still || !ranking || !rows || !cards || !copies) {
+    // the cards turn into rows, and back, only between the two views of a ranking (`morphs`)
+    if (still || !morphs(before, { view, ranked: ranking != null }) || !rows || !cards || !copies) {
       unrolled.jump(listed ? 1 : 0)
       return done()
     }
@@ -145,20 +151,21 @@ export function WideLayout(props: WideProps) {
     setMorphing(true)
     draw(unrolled.get())
     playing.current = animate(unrolled, listed ? 1 : 0, { ...MORPH, onUpdate: draw, onComplete: done })
-  }, [listed, ranking, unrolled, still, activeId])
+  }, [view, listed, ranking, openId, unrolled, still, activeId])
 
   /** the stations the column shows, in its order: the arrow keys walk through them */
   const ids =
     shown.kind === 'overview'
       ? shown.stations.map((station) => station.id)
       : ranking
-        ? (listed ? ranking.list : ranking.cards).map((ranked) => ranked.station.id)
+        ? (listed ? listedIn(ranking) : ranking.cards).map((ranked) => ranked.station.id)
         : []
   const escaped = activeId ? CSS.escape(activeId) : ''
   useFollow({
     box: listed ? list : rail,
     selector: !activeId ? null : listed ? `[data-row="${escaped}"]` : `[data-slot="${escaped}"]`,
     detailsSelector: listed ? '.row-more .unfold-inner' : '.card-more-inner',
+    startSelector: shown.kind === 'overview' ? '.row-start .unfold-inner' : undefined,
     activeId,
     openId,
     place: activeId ? ids.indexOf(activeId) : -1,
@@ -228,6 +235,19 @@ export function WideLayout(props: WideProps) {
       </header>
 
       <aside ref={column} className="column" aria-label="Stations" data-view={view} data-morph={morphing || undefined}>
+        {/* first in the column: the keyboard reaches the two views before the stations they show */}
+        <div className="column-head">
+          <div>
+            <Wordmark />
+            {/* only what is ranked can be shown as cards */}
+            {ranking && <ViewSwitch view={wanted} onChange={choose} />}
+          </div>
+          {shown.kind !== 'nothing' && (
+            <p className="column-count">
+              <StationCount shown={shown} />
+            </p>
+          )}
+        </div>
         {/* the cards, one above the other: they stand on the map, and pass beneath the column's head and foot */}
         {ranking && (
           <div ref={rail} className="column-rail" role="group" inert={listed} aria-label="Les meilleures stations">
@@ -241,6 +261,11 @@ export function WideLayout(props: WideProps) {
                   // its price on the map lights up with the card, as with its row
                   onMouseEnter={() => pointed.set({ id, from: 'column' })}
                   onMouseLeave={() => pointed.set(null)}
+                  // the keyboard on a card points at its station, as the mouse does (and as on a row)
+                  onFocus={(e) =>
+                    e.target.matches('.station-card:focus-visible') && pointed.set({ id, from: 'column' })
+                  }
+                  onBlur={(e) => e.target.matches('.station-card') && pointed.set(null)}
                 >
                   <StationCard
                     ranked={ranked}
@@ -260,18 +285,6 @@ export function WideLayout(props: WideProps) {
             })}
           </div>
         )}
-        <div className="column-head">
-          <div>
-            <Wordmark />
-            {/* only what is ranked can be shown as cards */}
-            {ranking && <ViewSwitch view={wanted} onChange={choose} />}
-          </div>
-          {shown.kind !== 'nothing' && (
-            <p className="column-count">
-              <StationCount shown={shown} />
-            </p>
-          )}
-        </div>
         {/* under the head, the list's panel: it rolls up under the head when the cards show */}
         <motion.section className="column-panel" style={{ height: panelHeight }}>
           <motion.div ref={list} className="column-list" inert={!listed} layoutScroll>
@@ -287,15 +300,18 @@ export function WideLayout(props: WideProps) {
           </motion.div>
         </motion.section>
         {/* the copies that play the cards turning into rows (viewMorph): over the panel, under the head */}
-        <div ref={layer} className="column-morph" aria-hidden />
+        <div ref={layer} className="column-morph" aria-hidden inert />
         <SourceLine className="column-foot" outOfDateSince={outOfDateSince} />
       </aside>
 
-      <MapHints shown={shown} fuel={settings.fuel} />
+      <MapHints shown={shown} stations={stations} fuel={settings.fuel} />
       <ReportPopover
         open={report != null}
         onClose={actions.closeSheet}
-        opener={() => column.current?.querySelector<HTMLElement>('[data-open] [data-action="report"]') ?? null}
+        // the button in the view in use: the other view keeps its own, out of sight
+        opener={() =>
+          (listed ? list : rail).current?.querySelector<HTMLElement>('[data-open] [data-action="report"]') ?? null
+        }
       >
         {report && <ReportPrice fuel={settings.fuel} ranked={report} />}
       </ReportPopover>

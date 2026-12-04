@@ -119,6 +119,20 @@ export const cssVariables = {
 export const wideVariables = (screenWidth: number) =>
   ({ '--column-width': px(columnWidth(screenWidth)) }) as React.CSSProperties
 
+/** The least the price report of a wide screen keeps under it and around it, in px. */
+const REPORT_AIR = 8
+
+/**
+ * How far from the bottom of the window the price report of a wide screen hangs: its bottom edge level with the
+ * button that opened it, as long as it stays whole in the window, under the row of controls. A window too short
+ * for both keeps it clear of the bottom edge.
+ */
+export function reportBottom(buttonBottom: number, panelHeight: number, screenHeight: number) {
+  const level = screenHeight - buttonBottom - REPORT_AIR
+  const highest = screenHeight - WIDE.controls - REPORT_AIR - panelHeight
+  return Math.max(WIDE.edge, Math.min(level, highest))
+}
+
 interface Covering {
   /** the cards are showing */
   cards: boolean

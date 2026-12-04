@@ -5,8 +5,8 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { clamp } from '../clamp'
 import { IconClose } from '../icons'
+import { reportBottom } from '../layout'
 import { STILL } from '../motion'
 
 const POP = { type: 'spring', stiffness: 520, damping: 34, mass: 0.8 } as const
@@ -79,9 +79,6 @@ export function Popover({ open, onClose, label, kind, opener, closesAway = false
   )
 }
 
-/** The least the price report keeps under it and above it, in px: it stays whole in the window. */
-const REPORT_ROOM = { under: 16, height: 260 }
-
 interface ReportProps {
   open: boolean
   onClose: () => void
@@ -103,9 +100,9 @@ export function ReportPopover({ open, onClose, opener, children }: ReportProps) 
   useLayoutEffect(() => {
     const button = open ? from.current() : null
     if (!button || !panel.current) return
-    const under = innerHeight - button.getBoundingClientRect().bottom - 8
-    const most = Math.max(REPORT_ROOM.under, innerHeight - REPORT_ROOM.height)
-    panel.current.style.bottom = `${clamp(under, REPORT_ROOM.under, most)}px`
+    // as tall as it is, not as it shows while it grows in
+    const { offsetHeight } = panel.current
+    panel.current.style.bottom = `${reportBottom(button.getBoundingClientRect().bottom, offsetHeight, innerHeight)}px`
   }, [open])
   useFocusInside(open, panel, opener)
   return (

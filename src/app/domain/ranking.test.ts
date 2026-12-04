@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { HERE, station } from '../testing/stations'
 import type { RankInput } from './ranking'
 import type { Station } from './station'
-import { betterOption, rank, estimatedKm, toCents, tooFarToDriveFor } from './ranking'
+import { betterOption, fillCents, rank, estimatedKm, toCents, tooFarToDriveFor } from './ranking'
 
 const base = { from: HERE, fuel: 'R' as const, fillLitres: 50, consumption: 8, radiusKm: null, referenceId: null }
 const ranked = (input: Partial<RankInput> & Pick<RankInput, 'stations'>) => rank({ ...base, ...input })!
@@ -315,6 +315,12 @@ describe('amounts in whole cents', () => {
     expect(toCents(4.4999999999)).toBe(5) // 0,1 cent a litre on 45 L, computed with floating-point noise
     expect(toCents(0.4)).toBe(0)
     expect(Object.is(toCents(-0.4), 0)).toBe(true) // never a negative zero
+  })
+
+  it('a fill-up that comes to half a cent costs the cent above, not the one below', () => {
+    expect(fillCents(130.7, 45)).toBe(5882) // 58,815 $ is written 58,82 $
+    expect(fillCents(133.1, 50)).toBe(6655)
+    expect(fillCents(141.9, 45)).toBe(6386) // 63,855 $
   })
 
   it('a price difference of a tenth of a cent on 45 L is 4,5 cents, written 0,05 $', () => {

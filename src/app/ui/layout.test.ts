@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WIDE, WIDE_FROM, cardsThatFit, columnWidth, mapCover, phoneCardWidth } from './layout'
+import { WIDE, WIDE_FROM, cardsThatFit, columnWidth, mapCover, phoneCardWidth, reportBottom } from './layout'
 
 describe("a card of the phone's row", () => {
   it('keeps the width its content is set for on the usual phones, the big ones showing more of its neighbours', () => {
@@ -58,5 +58,23 @@ describe('what covers the map on a phone', () => {
     expect(mapCover(null, { cards: false, list: false })).toEqual({ top: 66, bottom: 0, left: 0 })
     expect(mapCover(null, { cards: false, list: true })).toEqual({ top: 66, bottom: 80, left: 0 })
     expect(mapCover(null, { cards: true, list: true })).toEqual({ top: 66, bottom: 324, left: 0 })
+  })
+})
+
+describe('the price report of a wide screen', () => {
+  it('hangs level with the button that opened it', () => {
+    // a button ending 500 px down a window of 860: the panel ends 8 px under it
+    expect(reportBottom(500, 240, 860)).toBe(352)
+  })
+
+  it('stays whole under the row of controls when its button is near the top, however tall it is', () => {
+    // level with a button ending at 150 px, a panel of 300 would start at 142 - 300: it stops under the controls
+    expect(reportBottom(150, 300, 860)).toBe(860 - WIDE.controls - 8 - 300)
+    expect(reportBottom(150, 420, 860)).toBe(860 - WIDE.controls - 8 - 420)
+  })
+
+  it('never touches the bottom of the window, for a button at the very bottom or scrolled out under it', () => {
+    expect(reportBottom(850, 240, 860)).toBe(WIDE.edge)
+    expect(reportBottom(1200, 240, 860)).toBe(WIDE.edge)
   })
 })

@@ -2174,6 +2174,17 @@ test.describe('on a wide screen', () => {
     await expect(rows(page).nth(2)).toBeFocused()
     await page.keyboard.press('ArrowUp')
     await expect(selectedRow(page)).toHaveAccessibleName(/^2\. /)
+    // from the round button at the end of a row, and from inside its open details, the same
+    await page.locator('.station-list li[data-on] .row-open').focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(selectedRow(page)).toHaveAccessibleName(/^3\. /)
+    await expect(rows(page).nth(2)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await rowDetails(page).getByRole('button', { name: 'Ma référence' }).focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(selectedRow(page)).toHaveAccessibleName(/^2\. /)
+    await expect(rows(page).nth(1)).toBeFocused()
+    await expect(rowDetails(page)).toHaveCount(0)
     await page.keyboard.press('End')
     await expect(selectedRow(page)).toHaveAccessibleName(/^60\. /)
     await expect(selectedRow(page)).toBeInViewport()
@@ -2203,11 +2214,13 @@ test.describe('on a wide screen', () => {
         const at = app.ownerDocument.activeElement
         return at?.closest('.station-map')
           ? 'map'
-          : at?.closest('.column')
-            ? 'column'
-            : at?.closest('.wide-controls')
-              ? 'controls'
-              : 'other'
+          : at?.closest('.column-head')
+            ? 'views'
+            : at?.closest('.column')
+              ? 'stations'
+              : at?.closest('.wide-controls')
+                ? 'controls'
+                : 'other'
       })
     const seen: string[] = []
     for (let i = 0; i < 12; i++) {
@@ -2215,9 +2228,11 @@ test.describe('on a wide screen', () => {
       seen.push(await where())
     }
     expect(seen[0]).toBe('controls')
-    expect(seen).toContain('column')
+    expect(seen).toContain('stations')
     expect(seen).not.toContain('map')
-    expect(seen.indexOf('column')).toBeGreaterThan(seen.lastIndexOf('controls'))
+    // in the column, the two views come first, then the stations they show
+    expect(seen.indexOf('views')).toBeGreaterThan(seen.lastIndexOf('controls'))
+    expect(seen.indexOf('stations')).toBeGreaterThan(seen.lastIndexOf('views'))
   })
 
   test('every row of the list can be looked at, and only "Ma référence" changes the reference', async ({ page }) => {
@@ -2381,6 +2396,118 @@ test.describe('on a wide screen', () => {
     await expect(page.getByRole('radiogroup', { name: 'Affichage des stations' })).toBeVisible()
   })
 
+  test('"Partir d’ici" closes the details open on its row: the ranking starts folded', async ({ page }) => {
+    await openAtBrossard(page)
+    await overviewRows(page).nth(3).click()
+    await page
+      .getByRole('button', { name: /^Voir les détails : / })
+      .nth(3)
+      .click()
+    await expect(rowDetails(page)).toHaveCount(1)
+    await page.locator('.row-start[data-open]').getByRole('button', { name: 'Partir d’ici' }).click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await expect(detailsButton(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator('article[data-open]')).toHaveCount(0)
+  })
+
+  test('in an overview, the strip a selected row unfolds is brought whole into view', async ({ page }) => {
+    // with the unfolding itself: it is what used to leave the strip under the edge of the column
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openAtBrossard(page)
+    await expect(overviewRows(page).first()).toHaveAttribute('data-on')
+    await page.keyboard.press('End')
+    await expect(overviewRows(page).last()).toHaveAttribute('data-on')
+    const start = page.locator('.row-start[data-open]').getByRole('button', { name: 'Partir d’ici' })
+    await expect(start).toBeInViewport({ ratio: 1 })
+    // and a row in the middle of the list, reached with the arrows from the top
+    await page.keyboard.press('Home')
+    await expect(overviewRows(page).first()).toHaveAttribute('data-on')
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('ArrowDown')
+      await expect(overviewRows(page).nth(i + 1)).toHaveAttribute('data-on')
+      await expect(start).toBeInViewport({ ratio: 1 })
+    }
+  })
+
+  test('a selected station that is not ranked has its row in the list: last, without a rank', async ({ page }) => {
+    await openWithPosition(page)
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await settings(page).getByRole('radio', { name: '5 km', exact: true }).click()
+    await page.keyboard.press('Escape')
+    // a reference picked past the 5 km compared, then released: it stays selected, and is not ranked any more
+    await makeReference(page, true, lastRow(page))
+    await makeReference(
+      page,
+      true,
+      rows(page)
+        .filter({ hasText: /≈ ([5-9]|\d\d),\d km|≈ \d\d km/ })
+        .last(),
+    )
+    const released = await frontCard(page).getByRole('heading').innerText()
+    await frontCard(page).getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
+    await expect(frontCard(page)).not.toContainText('Ta référence')
+    await showAs(page, 'Liste')
+    const kept = page.locator('.station-list li[data-kept]')
+    await expect(kept).toHaveAttribute('data-on')
+    await expect(selectedRow(page)).toHaveCount(1)
+    await expect(kept.locator('.list-row-main b')).toHaveText(released)
+    await expect(kept.locator('.list-row-rank')).toHaveText('')
+    await expect(kept).toBeInViewport()
+    // its details open like any other row's
+    await kept.locator('.row-open').click()
+    await expect(rowDetails(page).getByLabel('D’où vient ce montant')).toContainText('Prix')
+    await page.keyboard.press('Escape')
+    await expect(rowDetails(page)).toHaveCount(0)
+    // the arrows start from it: up is the last ranked row, not the top of the list. No longer selected, it goes
+    const ranked = await rows(page).count()
+    await kept.locator('.list-row').focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(selectedRow(page)).toHaveAccessibleName(new RegExp(`^${ranked - 1}\\. `))
+    await expect(kept).toHaveCount(0)
+  })
+
+  test('the price report opened from the list hangs level with its button, and gives the keyboard back to it', async ({
+    page,
+  }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await showAs(page, 'Liste')
+    await page
+      .getByRole('button', { name: /^Voir les détails : / })
+      .nth(2)
+      .click()
+    const button = rowDetails(page).getByRole('button', { name: 'Prix inexact ?' })
+    await button.click()
+    const report = page.getByRole('dialog', { name: 'Signaler un prix inexact' })
+    await expect(report).toBeVisible()
+    // 8 px under the button of the row (the card of the same station has one too, out of sight)
+    await expect
+      .poll(async () => Math.abs((await edges(report)).bottom - (await edges(button)).bottom - 8))
+      .toBeLessThanOrEqual(1)
+    // whole in the window, under the row of controls
+    expect((await edges(report)).top).toBeGreaterThanOrEqual((await edges(page.locator('.wide-controls'))).bottom)
+    await page.keyboard.press('Escape')
+    await expect(report).toHaveCount(0)
+    await expect(button).toBeFocused()
+  })
+
+  test('a click on the selected card, its details open, brings the map back to its station', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await detailsButton(page).click()
+    await expect(detailsButton(page)).toHaveAttribute('aria-expanded', 'true')
+    const here = page.getByRole('button', { name: /Chercher les stations autour de/ })
+    await awayFromStart(page)
+    await expect(here).toBeVisible()
+    // in its details a click beside the buttons does nothing; on the rest of the card, the map goes back
+    await frontCard(page).locator('.other-fuels').click()
+    await expect(here).toBeVisible()
+    await frontCard(page).locator('.card-figures').click()
+    await expect(here).toHaveCount(0)
+    await expect(page.locator('.position-dot')).toBeInViewport()
+    await expect(detailsButton(page)).toHaveAttribute('aria-expanded', 'true')
+  })
+
   test('the price under the mouse says whose it is, and its row lights up; a row lights its price', async ({
     page,
   }) => {
@@ -2400,6 +2527,12 @@ test.describe('on a wide screen', () => {
     await page.mouse.move(one.x, one.y)
     const tip = page.getByRole('tooltip')
     await expect(tip).toBeVisible()
+    // just above its price, in the middle of it
+    const price = await edges(page.locator(`.price-sign[data-id="${one.id}"] > span`))
+    const over = await edges(tip)
+    expect(Math.abs((over.left + over.right) / 2 - (price.left + price.right) / 2)).toBeLessThanOrEqual(2)
+    expect(over.bottom).toBeLessThanOrEqual(price.top + 12)
+    expect(over.bottom).toBeGreaterThanOrEqual(price.top - 14)
     const row = page.locator(`.station-list li[data-row="${one.id}"]`)
     await expect(row).toHaveAttribute('data-hover')
     await expect(tip.locator('b')).toHaveText(await row.locator('.list-row-main b').innerText())
@@ -2422,6 +2555,48 @@ test.describe('on a wide screen', () => {
     await page.mouse.move(900, 500)
     await expect(page.locator('.edge-tag')).toHaveCount(0)
     await expect(page.locator('.price-sign.hover')).toHaveCount(0)
+  })
+
+  test('a price that is not among the stations compared says whose it is too, clear of the controls', async ({
+    page,
+  }) => {
+    await openWithPosition(page)
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await settings(page).getByRole('radio', { name: '5 km', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await showAs(page, 'Liste')
+    await mapAtRest(page)
+    // the map shows more than the 5 km compared: prices with no row in the list, the highest of them by the controls
+    const listed = await page
+      .locator('.station-list li[data-row]')
+      .evaluateAll((all) => all.map((li) => li.dataset.row))
+    const tags = await page.locator('.price-sign.quiet:not(.mini)').evaluateAll((all) =>
+      all.map((tag) => {
+        const { x, y, width, height } = tag.getBoundingClientRect()
+        return { id: tag.getAttribute('data-id')!, x: x + width / 2, y: y + height / 2 }
+      }),
+    )
+    const column = await edges(page.locator('.column'))
+    const others = tags
+      .filter(
+        (tag) => !listed.includes(tag.id) && tag.x > column.right + 20 && tag.x < 1420 && tag.y > 0 && tag.y < 840,
+      )
+      .sort((a, b) => a.y - b.y)
+    expect(others.length).toBeGreaterThan(0)
+    const controls = await edges(page.locator('.wide-controls'))
+    const tip = page.getByRole('tooltip')
+    for (const one of [others[0], others.at(-1)!]) {
+      await page.mouse.move(one.x, one.y)
+      // who and where; nothing is compared with it, so no amount
+      await expect(tip.locator('b')).not.toBeEmpty()
+      await expect(tip.locator('em')).toHaveCount(0)
+      const box = await edges(tip)
+      expect(box.top).toBeGreaterThanOrEqual(controls.bottom)
+      expect(box.left).toBeGreaterThanOrEqual(column.right)
+      expect(box.right).toBeLessThanOrEqual(1440)
+      await page.mouse.move(700, 500)
+      await expect(tip).toHaveCount(0)
+    }
   })
 
   test('under 1400 px the list writes its prices without "¢/L"', async ({ page }) => {

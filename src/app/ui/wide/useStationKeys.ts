@@ -17,7 +17,8 @@ interface Keys {
 
 /** Where the keys are somebody else's: a field, a group of choices, anything that opened over the map. */
 const TAKEN = 'input, textarea, select, [role="radio"], [role="dialog"]'
-const STATION = '.list-row, .station-card[data-column]'
+/** A station of the column, whatever in it has the keyboard: its row, its round button, its open details; a card. */
+const STATION = '[data-row], .station-card[data-column]'
 
 export function useStationKeys(keys: Keys) {
   const now = useRef(keys)
@@ -58,7 +59,7 @@ export function useStationKeys(keys: Keys) {
       // the keyboard goes with the selection: its ring stays on the station being read
       const from = target.closest(STATION)
       if (!from) return
-      const kind = from.classList.contains('list-row') ? `.list-row[data-id="${CSS.escape(next)}"]` : null
+      const kind = from.matches('[data-row]') ? `.list-row[data-id="${CSS.escape(next)}"]` : null
       const there = document.querySelector<HTMLElement>(
         kind ?? `[data-slot="${CSS.escape(next)}"] > .station-card[data-column]`,
       )

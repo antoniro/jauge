@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { fmtMoney, fmtPrice } from '../../domain/format'
 import type { Shown } from '../../domain/looking'
+import { fillCents } from '../../domain/ranking'
 import { stationName, stationWhere } from '../../domain/station'
 import { pointed } from '../../state/pointed'
 import type { Settings } from '../../state/settings'
@@ -12,7 +13,7 @@ import type { Actions } from '../../state/useScreen'
 import { IconDown, IconPinMark } from '../icons'
 import { SPRING, STILL } from '../motion'
 import { Odometer } from '../Odometer'
-import { LIVE_ROWS, rankedRowName } from '../rows'
+import { LIVE_ROWS, listedIn, rankedRowName } from '../rows'
 import { OverviewRow, RankedRow, RoadCredit } from '../StationList'
 import { OverviewDetails, RankedDetails } from './RowDetails'
 import { Unfold } from './Unfold'
@@ -100,7 +101,7 @@ export function ColumnList({ shown, settings, actions, activeId, openId, onStati
                   <>
                     <p className="row-cost">
                       <b>
-                        <Odometer value={`${fmtMoney((price * fillLitres) / 100)} $`} />
+                        <Odometer value={`${fmtMoney(fillCents(price, fillLitres) / 100)} $`} />
                       </b>
                       <span>
                         <span>pour ton plein</span>
@@ -135,14 +136,16 @@ export function ColumnList({ shown, settings, actions, activeId, openId, onStati
   return (
     <>
       <ol className="station-list">
-        {shown.list.map((ranked, i) => {
+        {listedIn(shown).map((ranked, i) => {
           const { id } = ranked.station
+          const rank = ranked === shown.kept ? null : i + 1
           return (
             // the first rows slide to their new rank when the ranking changes, and only then
             <motion.li
               key={id}
               {...place(id)}
               className={hasCard.has(id) ? 'has-card' : undefined}
+              data-kept={rank == null || undefined}
               layout={i < LIVE_ROWS ? 'position' : false}
               layoutDependency={i}
               transition={spring}
@@ -153,9 +156,9 @@ export function ColumnList({ shown, settings, actions, activeId, openId, onStati
                   {...row(id)}
                   data-best={i === 0 || undefined}
                   data-ref={ranked.isReference || undefined}
-                  aria-label={rankedRowName(ranked, i + 1)}
+                  aria-label={rankedRowName(ranked, rank)}
                 >
-                  <RankedRow ranked={ranked} rank={i + 1} shown={shown} />
+                  <RankedRow ranked={ranked} rank={rank} shown={shown} />
                 </button>
                 {opener(id, stationName(ranked.station))}
               </div>

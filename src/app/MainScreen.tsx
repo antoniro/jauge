@@ -116,6 +116,7 @@ export default function MainScreen({
         <WideLayout
           {...layout}
           activeId={activeId}
+          stations={stations}
           towns={towns}
           report={report}
           locating={locating}
@@ -152,7 +153,8 @@ export default function MainScreen({
         lift={wide ? 0 : cover.bottom}
         onRecentre={actions.showOnMap}
       />
-      <SearchHere place={ranking && !screen.listOpen ? screen.away : null} onSearch={actions.searchHere} />
+      {/* the phone's open list covers the map; a wide screen has no such list, whatever a narrower window left open */}
+      <SearchHere place={ranking && (wide || !screen.listOpen) ? screen.away : null} onSearch={actions.searchHere} />
 
       <AnimatePresence>
         {screen.welcome && (
