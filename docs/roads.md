@@ -8,7 +8,7 @@ Jauge measures how far each station is by road from where the person starts, on 
 
 ## What each run does
 
-1. Downloads Geofabrik's extract of Quebec (`quebec-latest.osm.pbf`, about 1,2 GB) and its outline (`quebec.poly`), and the latest stations from the `data` branch. Geofabrik turns some of GitHub's machines away; the job then takes OpenStreetMap France's extract of the same map, with its own outline.
+1. Downloads OpenStreetMap France's extract of Quebec (`quebec.osm.pbf`, about 1,2 GB) and its outline (`quebec.poly`), and the latest stations from the `data` branch. Its outline takes in the roads just across the border, so the stations of Gatineau are measured by road; Geofabrik's outline stops at the Ottawa River (there, 33 of 59 stations got a road distance, against 56). If OpenStreetMap France fails, the job takes Geofabrik's extract of the same map, with its own outline.
 2. `read_osm.py` (Python, [pyosmium](https://osmcode.org/pyosmium/)) reads every road a car could use, its nodes and the tags the rules need, and the nodes that are barriers or traffic lights. About a minute, 4,3 GB of memory.
 3. `build.mjs` (Node) builds the network, cuts it into tiles, puts each station on its road, and writes the folder below. About 20 seconds.
 4. The folder is published as a release of this repository, `roads-<version>`, with one file, `roads-<version>.tar.gz`. The version is the date of the OpenStreetMap data and a fingerprint of the tiles and station matches (`2026-12-03-1a2b3c4d`): the same map built again with other stations or other rules is a new version in its own folder, so a phone never mixes the tiles of two builds. A release is never replaced; a run that builds the very same tiles publishes nothing.
@@ -79,9 +79,9 @@ The tiles are made from OpenStreetMap data, © OpenStreetMap contributors, and a
 
 ```sh
 python3 -m venv /tmp/osm && /tmp/osm/bin/pip install osmium==4.3.2
-curl -LO https://download.geofabrik.de/north-america/canada/quebec-latest.osm.pbf
-curl -LO https://download.geofabrik.de/north-america/canada/quebec.poly
-mkdir -p /tmp/raw && /tmp/osm/bin/python -I scripts/roads/read_osm.py quebec-latest.osm.pbf /tmp/raw
+curl -LO https://download.openstreetmap.fr/extracts/north-america/canada/quebec.osm.pbf
+curl -LO https://download.openstreetmap.fr/polygons/north-america/canada/quebec.poly
+mkdir -p /tmp/raw && /tmp/osm/bin/python -I scripts/roads/read_osm.py quebec.osm.pbf /tmp/raw
 node scripts/roads/build.mjs /tmp/raw quebec.poly public/data/stations.json /tmp/roads
 node --test "scripts/roads/*.test.mjs"   # the rules and the format
 ```

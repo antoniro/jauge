@@ -90,6 +90,7 @@ test.describe('first open', () => {
 test.describe('a place chosen by hand', () => {
   test('shows an overview: prices, cheapest first, no ranking by savings', async ({ page }, info) => {
     await openAtBrossard(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await expect(page.getByText(/\d+ stations/).first()).toBeVisible()
     await expect(page.getByText('autour de Brossard').first()).toBeVisible()
     await expect(cards(page)).toHaveCount(0)
@@ -144,6 +145,7 @@ test.describe('a place chosen by hand', () => {
 
   test('the station tapped there becomes the reference and the starting point', async ({ page }, info) => {
     await openAtBrossard(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await openList(page, info.project.name === 'wide')
     await page
       .getByRole('button', { name: /Partir de cette station/ })
@@ -207,6 +209,7 @@ test.describe('with a position', () => {
 
   test('a card unfolds in place to show why, and folds back', async ({ page }) => {
     await openWithPosition(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await frontCard(page)
       .getByRole('button', { name: /Voir les détails/ })
       .click()
@@ -336,6 +339,7 @@ test.describe('with a position', () => {
 
   test('a reference with a better station around points to it, with what it saves', async ({ page }, info) => {
     await openWithPosition(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     const height = () => frontCard(page).evaluate((card) => card.clientHeight)
     const folded = await height()
     await openList(page, info.project.name === 'wide')
@@ -611,6 +615,7 @@ test.describe('the fill-up, at the top of the screen', () => {
   test('on a phone, one button says the fuel and the litres and opens a menu with both', async ({ page }, info) => {
     test.skip(info.project.name === 'wide', 'a wide screen keeps both controls in view')
     await openWithPosition(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     await expectFillUp(page, false, 'Régulier', 50)
     await expect(fillMenu(page)).toBeHidden()
@@ -1587,6 +1592,7 @@ test.describe('settings', () => {
   test('litres and the car change the savings, and are remembered', async ({ page }, info) => {
     const wide = info.project.name === 'wide'
     await openWithPosition(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const before = await frontCard(page).locator('.card-savings b .odometer').getAttribute('aria-label')
     await page.getByRole('button', { name: 'Réglages' }).click()
@@ -1715,6 +1721,7 @@ test.describe('prices we could not collect lately', () => {
 test.describe('how it looks', () => {
   test('the place search', async ({ page }) => {
     await openAtBrossard(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await page.getByRole('button', { name: /Changer d’endroit/ }).click()
     await expect(
       page.getByRole('dialog', { name: 'Choisir un endroit' }).getByRole('button', { name: 'Ma position' }),
@@ -1724,6 +1731,7 @@ test.describe('how it looks', () => {
 
   test('the ranked list', async ({ page }, info) => {
     await openWithPosition(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     await openList(page, info.project.name === 'wide')
     await expect(page.getByRole('button', { name: /^1\. / })).toBeVisible()
@@ -1732,6 +1740,7 @@ test.describe('how it looks', () => {
 
   test('the report sheet', async ({ page }) => {
     await openWithPosition(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await frontCard(page)
       .getByRole('button', { name: /Voir les détails/ })
       .click()
@@ -1742,6 +1751,7 @@ test.describe('how it looks', () => {
 
   test('a card that is not the best one', async ({ page }, info) => {
     await openWithPosition(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
     await openList(page, info.project.name === 'wide')
     await page.getByRole('button', { name: /^3\. / }).click()
     await expect(page.getByRole('button', { name: 'Revenir au meilleur plein' })).toBeVisible()
@@ -1757,6 +1767,7 @@ test.describe('how it looks', () => {
     })
     test('an unfolded card', async ({ page }) => {
       await openWithPosition(page)
+      await mapAtRest(page) // before the first tap (see mapAtRest)
       await frontCard(page)
         .getByRole('button', { name: /Voir les détails/ })
         .click()
