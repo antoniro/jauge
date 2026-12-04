@@ -17,7 +17,8 @@ export interface MeasureAnswer {
   from: { lat: number; lon: number }
   /**
    * [station id, km by road, of which highway km] for every station a route was found to; the others keep their
-   * estimate. null when there are no road tiles to measure on (none published, or the site cannot be reached).
+   * estimate. null when the site says there are no road tiles to measure on (none published, or none this page can
+   * read); empty, with `retry`, while they cannot be had for now (no network, the site failing, a tile missing).
    */
   distances: [string, number, number][] | null
   /** the tiles, or some of them, could not be had: none of the distances are given, and the question is worth asking again after RETRY_MS */

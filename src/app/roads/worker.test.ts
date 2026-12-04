@@ -16,11 +16,12 @@ const download = globalThis.fetch
 const ask: MeasureAsk = { id: 1, base: '/', from: { lat: 45.4574, lon: -73.4645 }, radiusKm: 10, stations }
 
 /**
- * Asks the worker, the site serving the files `serve` says yes to (by name, and by path); the browser's cache is
+ * Asks the worker, the site serving the files `serve` says yes to (by name, and by path), and for the others the
+ * status it gives (404 when it says no), or no answer at all ('offline'); the browser's cache is
  * `cache`, or none. `latest` is the index the site gives each time it is asked (the fixtures' own by default).
  */
 async function answer(
-  serve: (file: string, path: string) => boolean,
+  serve: (file: string, path: string) => boolean | number | 'offline',
   cache?: Partial<CacheStorage>,
   latest: () => string = () => index,
 ) {
@@ -30,7 +31,9 @@ async function answer(
   vi.stubGlobal('fetch', async (url: URL | string) => {
     const path = new URL(url).pathname
     const file = path.endsWith('/latest.json') ? 'index.json' : path.split('/').pop()!
-    if (!serve(file, path)) return new Response(null, { status: 404 })
+    const served = serve(file, path)
+    if (served === 'offline') throw new TypeError('Failed to fetch')
+    if (served !== true) return new Response(null, { status: served || 404 })
     if (file === 'index.json') return new Response(latest())
     const at = site[`../../../e2e/fixtures/roads/${file}`]
     return at ? download(at) : new Response(null, { status: 404 })
@@ -78,6 +81,14 @@ describe('the road distance worker', () => {
     const reply = await answer((file) => file !== '-295_181.bin.gz')
     expect(reply.distances).toEqual([])
     expect(reply.retry).toBe(true)
+  })
+
+  it('when the site cannot be reached or fails for a while, says to ask again without calling it the end', async () => {
+    for (const failing of ['offline', 503] as const) {
+      vi.resetModules()
+      const reply = await answer((file) => (file === 'index.json' ? failing : true))
+      expect(reply).toMatchObject({ distances: [], retry: true })
+    }
   })
 
   it('without road tiles on the site, says there are none for now, and to ask again', async () => {

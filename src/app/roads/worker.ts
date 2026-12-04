@@ -23,6 +23,8 @@ interface Index {
 
 let index: Index | null = null
 let indexFailedAt = -Infinity
+/** the last time the index was asked for, the site said it has no road tiles (or none this page can read) */
+let indexAbsent = false
 let matches: Matches | null = null
 const tiles = new Map<string, RawTile>()
 /** tiles that could not be loaded for this version: asked again only after RETRY_MS */
@@ -64,23 +66,34 @@ async function bytesOf(response: Response) {
 async function loadIndex(base: string) {
   if (index || performance.now() - indexFailedAt < RETRY_MS) return index
   const read = await readIndex(base)
-  if (!read) {
+  if (!read || read === 'absent') {
     indexFailedAt = performance.now()
+    indexAbsent = read === 'absent'
     return null
   }
   await takeVersion(read)
   return index
 }
 
-async function readIndex(base: string) {
+/**
+ * The index of the newest tiles; 'absent' when the site says there is none (or none this page can read); null when
+ * it could not be had for now (no network, the site failing for a while).
+ */
+async function readIndex(base: string): Promise<Index | 'absent' | null> {
+  let response: Response
   try {
     // checked with the site each time (a short question when it has not changed): a newer build shows at once
-    const response = await fetch(new URL(`${base}roads/latest.json`, location.origin), { cache: 'no-cache' })
-    if (!response.ok) throw new Error(String(response.status))
-    const read = (await response.json()) as Index
-    if (read.format !== 1 || read.tileDeg !== TILE_DEG) throw new Error(`format ${read.format}`)
-    return read
+    response = await fetch(new URL(`${base}roads/latest.json`, location.origin), { cache: 'no-cache' })
   } catch {
+    return null
+  }
+  if (response.status === 404 || response.status === 410) return 'absent'
+  if (!response.ok) return null
+  try {
+    const read = (await response.json()) as Index
+    return read.format === 1 && read.tileDeg === TILE_DEG ? read : 'absent'
+  } catch {
+    // cut short on the way
     return null
   }
 }
@@ -110,7 +123,7 @@ async function newerBuild(base: string) {
   if (!gone) return false
   gone = false
   const read = await readIndex(base)
-  if (!read || read.version === index?.version) return false
+  if (!read || read === 'absent' || read.version === index?.version) return false
   await takeVersion(read)
   return true
 }
@@ -161,7 +174,8 @@ function tilesAround(from: { lat: number; lon: number }, km: number) {
 
 async function answer(ask: MeasureAsk): Promise<MeasureAnswer> {
   const none: MeasureAnswer = { id: ask.id, from: ask.from, distances: null, retry: true }
-  if (!(await loadIndex(ask.base))) return none
+  // no index for now is not the end: like a missing tile, every distance stays estimated until it can be had
+  if (!(await loadIndex(ask.base))) return indexAbsent ? none : { ...none, distances: [] }
   const keys = tilesAround(ask.from, ask.radiusKm + MARGIN_KM)
   await Promise.all([loadTiles(ask.base, keys), loadMatches(ask.base)])
   // a tile missing in the middle would send routes the long way round, and look exact: until it can be had, every
