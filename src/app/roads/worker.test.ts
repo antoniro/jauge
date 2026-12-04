@@ -15,16 +15,23 @@ const stations = (JSON.parse(saved).stations as MeasureAsk['stations'])
 const download = globalThis.fetch
 const ask: MeasureAsk = { id: 1, base: '/', from: { lat: 45.4574, lon: -73.4645 }, radiusKm: 10, stations }
 
-/** Asks the worker, the site serving the files `serve` says yes to; the browser's cache is `cache`, or none. */
-async function answer(serve: (file: string) => boolean, cache?: Partial<CacheStorage>) {
+/**
+ * Asks the worker, the site serving the files `serve` says yes to (by name, and by path); the browser's cache is
+ * `cache`, or none. `latest` is the index the site gives each time it is asked (the fixtures' own by default).
+ */
+async function answer(
+  serve: (file: string, path: string) => boolean,
+  cache?: Partial<CacheStorage>,
+  latest: () => string = () => index,
+) {
   vi.stubGlobal('self', globalThis)
   vi.stubGlobal('location', { origin: 'http://site' })
   if (cache) vi.stubGlobal('caches', cache)
   vi.stubGlobal('fetch', async (url: URL | string) => {
     const path = new URL(url).pathname
     const file = path.endsWith('/latest.json') ? 'index.json' : path.split('/').pop()!
-    if (!serve(file)) return new Response(null, { status: 404 })
-    if (file === 'index.json') return new Response(index)
+    if (!serve(file, path)) return new Response(null, { status: 404 })
+    if (file === 'index.json') return new Response(latest())
     const at = site[`../../../e2e/fixtures/roads/${file}`]
     return at ? download(at) : new Response(null, { status: 404 })
   })
@@ -41,6 +48,28 @@ describe('the road distance worker', () => {
   it('measures with the tiles even when the browser refuses its cache (a private window)', async () => {
     const refused = () => Promise.reject(new DOMException('no cache here', 'SecurityError'))
     const reply = await answer(() => true, { open: refused, keys: refused })
+    expect(reply.distances?.length).toBeGreaterThan(stations.length / 2)
+    expect(reply.retry).toBe(false)
+  })
+
+  it('measures with the tiles even when the browser refuses its cache at once (no promise to catch)', async () => {
+    const refused = () => {
+      throw new DOMException('no cache here', 'SecurityError')
+    }
+    const reply = await answer(() => true, { open: refused, keys: refused })
+    expect(reply.distances?.length).toBeGreaterThan(stations.length / 2)
+    expect(reply.retry).toBe(false)
+  })
+
+  it('takes the new tiles when a newer build replaced the ones it knew (a page left open across a release)', async () => {
+    // the site served an older build when the worker started; its tiles are gone since
+    const older = JSON.stringify({ ...JSON.parse(index), version: 'older' })
+    let asked = 0
+    const reply = await answer(
+      (_, path) => !path.includes('/older/'),
+      undefined,
+      () => (asked++ ? index : older),
+    )
     expect(reply.distances?.length).toBeGreaterThan(stations.length / 2)
     expect(reply.retry).toBe(false)
   })

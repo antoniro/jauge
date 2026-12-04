@@ -29,12 +29,25 @@ const tiles = new Map<string, RawTile>()
 const failed = new Map<string, number>()
 let assembled: { keys: string; net: Network } | null = null
 
+/** A file the site no longer has: a newer build of the tiles may have replaced the one this page knew. */
+let gone = false
+
+/** The browser's cache for this version of the tiles. It can refuse, even at once (a private window): none then. */
+async function openCache() {
+  try {
+    return 'caches' in self && index ? await caches.open(CACHE_PREFIX + index.version) : null
+  } catch {
+    return null
+  }
+}
+
 /** From the browser's cache, else from the site. The cache can refuse (a private window, no space left): the site then. */
 async function cached(url: string): Promise<Response> {
-  const cache = 'caches' in self && index ? await caches.open(CACHE_PREFIX + index.version).catch(() => null) : null
+  const cache = await openCache()
   const hit = await cache?.match(url).catch(() => undefined)
   if (hit) return hit
   const response = await fetch(url)
+  if (response.status === 404) gone = true
   if (!response.ok) throw new Error(`${url}: ${response.status}`)
   await cache?.put(url, response.clone()).catch(() => {})
   return response
@@ -50,25 +63,56 @@ async function bytesOf(response: Response) {
 
 async function loadIndex(base: string) {
   if (index || performance.now() - indexFailedAt < RETRY_MS) return index
-  try {
-    const response = await fetch(new URL(`${base}roads/latest.json`, location.origin))
-    if (!response.ok) throw new Error(String(response.status))
-    const read = (await response.json()) as Index
-    if (read.format !== 1 || read.tileDeg !== TILE_DEG) throw new Error(`format ${read.format}`)
-    index = read
-  } catch {
+  const read = await readIndex(base)
+  if (!read) {
     indexFailedAt = performance.now()
     return null
   }
+  await takeVersion(read)
+  return index
+}
+
+async function readIndex(base: string) {
+  try {
+    // checked with the site each time (a short question when it has not changed): a newer build shows at once
+    const response = await fetch(new URL(`${base}roads/latest.json`, location.origin), { cache: 'no-cache' })
+    if (!response.ok) throw new Error(String(response.status))
+    const read = (await response.json()) as Index
+    if (read.format !== 1 || read.tileDeg !== TILE_DEG) throw new Error(`format ${read.format}`)
+    return read
+  } catch {
+    return null
+  }
+}
+
+/** From now on, the tiles of this version only: two builds are never put together. */
+async function takeVersion(read: Index) {
+  index = read
+  tiles.clear()
+  failed.clear()
+  matches = null
+  assembled = null
   // tiles of an older version are of no use any more
   try {
     if ('caches' in self)
       for (const name of await caches.keys())
-        if (name.startsWith(CACHE_PREFIX) && name !== CACHE_PREFIX + index.version) await caches.delete(name)
+        if (name.startsWith(CACHE_PREFIX) && name !== CACHE_PREFIX + read.version) await caches.delete(name)
   } catch {
     // the browser keeps no cache here (a private window): nothing to clear
   }
-  return index
+}
+
+/**
+ * A tile the site no longer has: the page may have stayed open while a newer build replaced the tiles it knows (the
+ * site keeps only the newest). Says whether there is one, after taking it.
+ */
+async function newerBuild(base: string) {
+  if (!gone) return false
+  gone = false
+  const read = await readIndex(base)
+  if (!read || read.version === index?.version) return false
+  await takeVersion(read)
+  return true
 }
 
 const folder = (base: string) => new URL(`${base}roads/${index!.version}/`, location.origin)
@@ -122,7 +166,8 @@ async function answer(ask: MeasureAsk): Promise<MeasureAnswer> {
   await Promise.all([loadTiles(ask.base, keys), loadMatches(ask.base)])
   // a tile missing in the middle would send routes the long way round, and look exact: until it can be had, every
   // distance stays estimated
-  if (keys.some((key) => !tiles.has(key))) return { ...none, distances: [] }
+  if (keys.some((key) => !tiles.has(key)))
+    return (await newerBuild(ask.base)) ? answer(ask) : { ...none, distances: [] }
   const joined = keys.join()
   if (assembled?.keys !== joined) assembled = { keys: joined, net: assemble(keys.map((key) => tiles.get(key)!)) }
   const reached = measureFrom(assembled.net, ask.from, ask.stations, matches) ?? []
