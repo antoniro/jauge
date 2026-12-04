@@ -70,6 +70,8 @@ export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
         </button>
         <button
           className="outline-button"
+          // a wide screen opens the report beside this button, and gives the keyboard back to it
+          data-action="report"
           onClick={(e) => {
             e.stopPropagation()
             actions.openSheet('report')

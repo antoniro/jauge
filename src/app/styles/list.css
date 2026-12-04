@@ -201,10 +201,17 @@
   background: var(--ink-3);
   opacity: 0.6;
 }
+.list-row-main small em {
+  font-style: normal;
+}
 .list-row-price {
   grid-area: pill;
   padding: 7px 12px 8px;
   font: 700 21px/1 var(--font-num);
+}
+/* the second line. Its two parts are laid out by the row itself here; a wide screen sets them in a line of their own */
+.list-row-low {
+  display: contents;
 }
 .list-row-bar {
   grid-area: bar;
