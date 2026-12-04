@@ -17,6 +17,8 @@
   --bg: #e6e8ec;
   --surface: #ffffff;
   --surface-2: #f1f2f5;
+  /* "Commande": the controls that float over the map. On the pale map Papier and a long shadow lift them */
+  --control: #ffffff;
   --ink: #14171c;
   --ink-2: #565c66;
   --ink-3: #8a909a;
@@ -43,6 +45,8 @@
   --bg: #0d0f12;
   --surface: #181b20;
   --surface-2: #21252b;
+  /* on the dark map a shadow shows little: the controls are a clear step lighter than the map, its roads and Papier */
+  --control: #343a43;
   --ink: #f1f3f6;
   --ink-2: #a9afb9;
   --ink-3: #6f7682;

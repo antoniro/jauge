@@ -5,6 +5,7 @@ colors:
   beton: "#E6E8EC"
   papier: "#FFFFFF"
   papier-2: "#F1F2F5"
+  commande: "#FFFFFF"
   asphalte: "#14171C"
   gravier: "#565C66"
   gravier-pale: "#8A909A"
@@ -25,6 +26,7 @@ colors:
   nuit-beton: "#0D0F12"
   nuit-papier: "#181B20"
   nuit-papier-2: "#21252B"
+  nuit-commande: "#343A43"
   nuit-asphalte: "#F1F3F6"
   nuit-gravier: "#A9AFB9"
   nuit-gravier-pale: "#6F7682"
@@ -136,7 +138,7 @@ components:
     rounded: "14px"
     height: "48px"
   chip:
-    backgroundColor: "{colors.papier}"
+    backgroundColor: "{colors.commande}"
     textColor: "{colors.asphalte}"
     rounded: "{rounded.pill}"
     height: "40px"
@@ -192,6 +194,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 - **Béton** (`beton` / `nuit-beton`): the page behind everything, and the welcome screen.
 - **Papier** (`papier` / `nuit-papier`): anything raised: cards, sheets, chips, the list.
 - **Papier 2** (`papier-2` / `nuit-papier-2`): an inset inside a raised thing: the comparison row in a card, the chart block, a search field, a segmented control's track.
+- **Commande** (`commande` / `nuit-commande`): the controls that float over the map: the place chip, the fill-up chip, the settings button, the button back to my position. On the pale map it is Papier, and the Control shadow lifts it. On the dark map a shadow shows little, so the tone does the lifting: a clear step lighter than the map, than its roads and than Papier (1.6:1 against the map's land, where Papier is 1.04:1), with text and icons still in Asphalte (9:1). A control is never the colour of the map it sits on.
 - **Asphalte** (`asphalte` / `nuit-asphalte`): text and icons.
 - **Gravier** (`gravier` / `nuit-gravier`): secondary text. This is the lightest grey allowed for text.
 - **Gravier pâle** (`gravier-pale` / `nuit-gravier-pale`): placeholders and decorative marks only. It fails 4.5:1 on Papier, so it never carries information.
@@ -263,7 +266,7 @@ Depth says "this floats over the map", and how high. There are four steps, lowes
 - **Low** (`--shadow-1`, `0 1px 3px rgba(20,23,28,.14), 0 8px 20px -4px rgba(20,23,28,.26)`): small things that sit on a surface rather than on the map: the card labels, "Meilleur plein", the second button of the welcome screen.
 - **Control** (`--shadow-control`, `0 1px 2px rgba(20,23,28,.16), 0 5px 12px -2px rgba(20,23,28,.22), 0 16px 30px -8px rgba(20,23,28,.4)`): the controls that float over the map: the place chip, the fill-up chip, the settings button, the button back to my position. Longer and deeper than Map, so a control never reads as one more bubble.
 - **High** (`--shadow-2`, `0 2px 8px rgba(20,23,28,.14), 0 14px 36px -8px rgba(20,23,28,.34), 0 24px 52px -16px rgba(20,23,28,.38)`): station cards, panels, the "Chercher ici" pill, the menu under the fill-up chip.
-- In dark mode Low, Control and High use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.09) inset`; `.14` on the controls). Map has no such line: on the dark map a bubble is a flat outlined tag, a control a lit, raised pill.
+- In dark mode Low, Control and High use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.09) inset`; `.14` on the controls). Map has no such line: on the dark map a bubble is a flat outlined tag, a control a lit, raised pill in Commande, lighter than everything pinned to the map.
 
 ### Named Rules
 
@@ -277,7 +280,7 @@ Three families, each with a meaning:
 
 - **Pills** (fully round): things you press and things that are a single value: buttons, chips, switches, price pills, card labels.
 - **Soft rectangles**: containers. Cards 26 px, sheets 28 px on their free corners, blocks inside a card 13 to 14 px.
-- **Signs**: map price signs, 9 px corners with a small pointer underneath, like a tag pinned to the spot. Stations without a card get a smaller, pointer-less tag floating over their dot.
+- **Signs**: map price signs, 9 px corners with a small pointer underneath, like a tag pinned to the spot: the pointer ends on top of the station's dot. Stations without a card get a smaller, pointer-less tag floating over their dot.
 
 The topographic relief (soft embossed contour lines) is the only texture. It appears behind the welcome screen and behind the list's header strip, nowhere else.
 
@@ -288,12 +291,14 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 ### Price signs (map)
 
 - **With a card** (`price-tag`): Enseigne background, the price in Big Shoulders, pointer underneath. The best one is Cône (`price-tag-best`). The selected one is 1.38 times larger.
+- **The dot**: every station has a small grey dot where it is (Asphalte, see-through, with an outline in the map's colour; it grows from 1.5 px to 7 px across the zooms), with or without a card. A sign is lifted until its pointer ends on the outer edge of the dot, so the dot always shows under it. The dotted line to the selected station is drawn over the dots: it ends in the middle of that station's dot.
+- **The best sign is always there.** It is on the map at every zoom, the whole province included, and it is drawn above everything else on the map. Nothing takes its place and nothing covers it.
 - **Reference**: Papier background, 2 px Asphalte outline, the word "Référence" above the price.
 - **Without a card** (`price-tag-quiet`): Papier tag with Asphalte numbers at the same size as a sign, with a fine outline, over the station's grey dot. It differs from a sign by its colour, not by being hard to read. Shown when zoomed in, or as soon as the screen holds few enough stations to read them all.
 - **Town and region bubbles**: Papier with a hairline and the Map shadow, like the light tags: they are part of the map, not controls. A place name in Caption over its lowest price. A name wider than 88 px takes two centred lines of about the same length, cut after a hyphen or a space; it is never cut short with an ellipsis unless two lines are not enough. Shown when zoomed out: towns in between, regions for the whole province.
 - Bubbles and light tags never pop in or out. One that comes onto the map grows into place with the spring (bubbles from 80% in 0.36 s, tags rising 4 px in 0.3 s, both fading in over 0.2 s); one that leaves, or gives its place to something more important, shrinks back and fades in 0.16 s, quicker than it came. A bubble that is still wanted is the same bubble: it slides with the map and is never drawn again, and when its lowest price changes only the number does. A town bubble that moves aside, for a sign or for a bubble that wins the space, slides there in 0.16 s, and back the same way.
-- When two signs would overlap, the less important one shrinks to a dot. Importance: selected, best, reference, rank, then cheapest. A dot is drawn whole and alone or not at all: one that would reach under a sign or a bubble, or touch another dot (the grey dots of the other stations and the person's own included), is not drawn. Several stations on one spot read as one sign and a dot or two, never as a black heap or a dark sliver. A grey dot that is left out fades in 0.16 s.
-- The reference sign is the one sign that may leave the top of its station to stay readable: it hangs under the station or sits beside it, pointer turned towards the station, and glides there with the signs' spring.
+- When two signs would overlap, the less important one shrinks to a dot, which takes the place of the station's small dot. Importance: best, selected, reference, rank, then cheapest. A dot is drawn whole and alone or not at all: one that would reach under a sign or a bubble, or touch another dot (the grey dots of the other stations and the person's own included), is not drawn. Several stations on one spot read as one sign and a dot or two, never as a black heap or a dark sliver. A grey dot that is left out fades in 0.16 s.
+- The selected sign and the reference sign are the two that may leave the top of their station to stay readable (the best sign has the place above, at one crossing or from far out): they hang under the station or sit beside it, pointer turned towards the station, and glide there with the signs' spring. The selected one still grows from its pointer.
 - Signs drop in once when the map first appears, nearest first. After that they only move with the map.
 
 ### Station card
@@ -325,13 +330,13 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **Main** (`button-go`): Cône pill, 44 px in cards, 52 to 56 px in sheets and on the welcome screen. Pressed: scales to 95%.
 - **Quiet main** (`button-go-quiet`): same shape in Enseigne.
 - **Outline** (`button-outline`): 1.5 px Asphalte outline. Selected: filled Enseigne. Used for "Ma référence" and "Prix inexact ?".
-- **Round**: 44 px Papier circle with one icon (settings, close, back to my position).
+- **Round**: a circle with one icon. Over the map it is 44 px in Commande (settings, back to my position); inside a sheet or the panel of a wide screen it lies flat on Papier 2 (close, settings).
 - **Back to my position**: the round button on the map, with a target icon and no word. Its icon is its state, as in any maps app: the target with its centre filled in while the map is on the person, the bare outline of the target once the map was moved away. The centre pops in with the spring when the map comes back.
 - **Focus**: 2 px Cône outline, 2 px offset, on every control.
 
 ### Chips and switches
 
-- **Chip** (`chip`): a Papier pill, 40 px tall, holding what is chosen and a small down arrow in Gravier. It opens the choice.
+- **Chip** (`chip`): a Commande pill, 40 px tall, holding what is chosen and a small down arrow in Gravier. It opens the choice. In the panel of a wide screen it lies flat on Papier 2 instead.
 - **Place chip**: pin or target icon in orange, the place name. Opens the place search.
 - **Fill-up chip** (phone): a pump icon in Gravier, the fuel, a thin upright line, then the litres written as the stepper writes them (the number in Big Shoulders, a quiet "L"). Its arrow turns over while its menu is open. When the fuel changes the chip takes its new width with a spring and the new word rises into place; the litres roll.
 - **Fill-up menu** (phone): a Papier panel with 28 px corners, 238 px wide, hanging 8 px under the fill-up chip, its right edge on the chip's. Two Papier 2 tracks, 6 px apart: the fuel switch, and under it the litres stepper. It grows out of the chip (from 86%, with a quick spring) and its two rows arrive in turn, 0.05 s apart; it leaves faster than it came (0.14 s). It opens with its values in place: nothing rolls until the person changes something.

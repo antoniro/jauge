@@ -1155,7 +1155,24 @@ test.describe('the map', () => {
     await zoomOutTo('region')
     await expect(page.locator('.area-bubble.region:not(.mini)').first()).toBeVisible()
     await expect(towns).toHaveCount(0)
-    await expect(page.locator('.price-sign span').first()).toHaveCSS('opacity', '0') // station signs step back
+    // station signs step back, all but the best fill-up's: it is always on the map
+    const best = page.locator('.price-sign.best')
+    await expect(page.locator('.price-sign:not(.best) span').first()).toHaveCSS('opacity', '0')
+    await expect(best.locator('span')).toHaveCSS('opacity', '1')
+    await expect(best).not.toHaveClass(/gone|mini/)
+    // and no region's bubble is on it: one that would be has moved aside or stepped back
+    await mapAtRest(page)
+    await page.waitForTimeout(300)
+    const sign = (await best.locator('span').boundingBox())!
+    for (const bubble of await page.locator('.area-bubble.region:not(.mini) > span').all()) {
+      const box = (await bubble.boundingBox())!
+      const apart =
+        box.x >= sign.x + sign.width - 1 ||
+        box.x + box.width <= sign.x + 1 ||
+        box.y >= sign.y + sign.height - 1 ||
+        box.y + box.height <= sign.y + 1
+      expect(apart).toBe(true)
+    }
   })
 
   test('a screen made bigger shows what that view shows, as if the map had just been put there', async ({
@@ -1504,6 +1521,116 @@ test.describe('the map', () => {
         Math.abs(bubble.y - credits.y) >= (bubble.height + credits.height) / 2
       expect(apart).toBe(true)
     }
+  })
+
+  test("the best fill-up's sign stays on the map when the station right beside it is selected", async ({
+    page,
+  }, info) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await mapAtRest(page) // before the first tap (see mapAtRest)
+    const best = page.locator('.price-sign.best')
+    const price = await best.innerText()
+    // the second best station is at the same crossing, a few steps from the best one
+    await openList(page, info.project.name === 'wide')
+    await page.getByRole('button', { name: /^2\. / }).click()
+    await expect(page.getByRole('button', { name: 'Revenir au meilleur plein' })).toBeVisible()
+    await mapAtRest(page)
+    await page.waitForTimeout(400)
+    const selected = page.locator('.price-sign.on')
+    const middle = (sign: typeof best) =>
+      sign.evaluate((el) => {
+        const { left, width, bottom } = el.getBoundingClientRect()
+        return { x: left + width / 2, y: bottom }
+      })
+    const [bestAt, selectedAt] = [await middle(best), await middle(selected)]
+    expect(Math.hypot(bestAt.x - selectedAt.x, bestAt.y - selectedAt.y)).toBeLessThan(30)
+    // the orange sign is whole, with its price, and it is what the person sees there: nothing is drawn over it
+    await expect(best).not.toHaveClass(/mini|gone/)
+    await expect(best.locator('span')).toHaveText(price)
+    const onTop = await best.locator('span').evaluate((span) => {
+      const { left, top, width, height } = span.getBoundingClientRect()
+      return [0.2, 0.5, 0.8].every((across) =>
+        span.contains(span.ownerDocument.elementFromPoint(left + width * across, top + height / 2)),
+      )
+    })
+    expect(onTop).toBe(true)
+    // the selected station still shows its price, on another side of its station, clear of the orange sign
+    await expect(selected).not.toHaveClass(/mini|gone/)
+    await expect(selected).toHaveAttribute('data-side', /below|right|left/)
+    const box = (sign: typeof best) => sign.locator('span').evaluate((el) => el.getBoundingClientRect().toJSON())
+    const [a, b] = [await box(best), await box(selected)]
+    const apart = a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1
+    expect(apart).toBe(true)
+  })
+
+  test('a station with a card keeps its dot on the map, under its sign', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await mapAtRest(page)
+    await page.waitForTimeout(400)
+    /**
+     * How much of the 16 px square around a point is the grey of a station's dot (the text colour, see-through,
+     * on the bare map of the tests), in px. A dot is 60 to 90 px, less what the orange line covers of it; a sign's
+     * black pointer or the line alone is none.
+     */
+    const dotGrey = async ({ x, y }: { x: number; y: number }) => {
+      const shot = await page.screenshot({ clip: { x: x - 8, y: y - 8, width: 16, height: 16 } })
+      return page.locator('.station-map').evaluate(async (map, png) => {
+        const page = map.ownerDocument
+        const picture = new page.defaultView!.Image()
+        picture.src = `data:image/png;base64,${png}`
+        await picture.decode()
+        const canvas = page.createElement('canvas')
+        canvas.width = picture.width
+        canvas.height = picture.height
+        const pen = canvas.getContext('2d')!
+        pen.drawImage(picture, 0, 0)
+        const data: Uint8ClampedArray = pen.getImageData(0, 0, picture.width, picture.height).data
+        const colour = (name: string): number[] =>
+          page
+            .defaultView!.getComputedStyle(page.documentElement)
+            .getPropertyValue(name)
+            .trim()
+            .match(/[0-9a-f]{2}/gi)!
+            .map((part: string) => parseInt(part, 16))
+        const [ink, land] = [colour('--ink'), colour('--map-land')]
+        // the dot: the text colour at 42 % over the map's land
+        const grey = ink.map((part, i) => 0.42 * part + 0.58 * land[i])
+        let alike = 0
+        for (let i = 0; i < data.length; i += 4) {
+          if (grey.every((part, channel) => Math.abs(data[i + channel] - part) <= 14)) alike++
+        }
+        return alike / (picture.width / 16) ** 2
+      }, shot.toString('base64'))
+    }
+    // where a sign's station is: the foot of its marker, which MapLibre pins there
+    const stationOf = (sign: ReturnType<Page['locator']>) =>
+      sign.evaluate((el) => {
+        const { left, width, bottom } = el.getBoundingClientRect()
+        return { x: left + width / 2, y: bottom }
+      })
+    // the best fill-up's sign stands on its station's dot
+    const best = page.locator('.price-sign.best')
+    await expect(best).not.toHaveClass(/mini|gone/)
+    const bestAt = await stationOf(best)
+    expect(await dotGrey(bestAt)).toBeGreaterThan(12)
+    // lifted off it: the sign ends above the dot
+    const foot = (await best.locator('span').boundingBox())!
+    expect(bestAt.y - (foot.y + foot.height)).toBeGreaterThanOrEqual(9)
+    // and so do the other whole signs: at least one of them has its dot in the clear (one right under another sign
+    // is left out, like any dot)
+    const { width, height } = page.viewportSize()!
+    const others = await page.locator('.price-sign:not(.quiet):not(.mini):not(.best):not(.ref)').all()
+    let withDot = 0
+    for (const sign of others) {
+      const at = await stationOf(sign)
+      if (at.x < 8 || at.y < 8 || at.x > width - 8 || at.y > height - 8) continue
+      if ((await dotGrey(at)) > 12) withDot++
+    }
+    expect(withDot).toBeGreaterThan(0)
+    // a bare patch of map has no such grey: the count above is the dots'
+    expect(await dotGrey({ x: bestAt.x, y: bestAt.y + 40 })).toBe(0)
   })
 
   test('from further out than a town, only the signs that stand out are left', async ({ page }, info) => {
@@ -1959,6 +2086,34 @@ test.describe('how it looks', () => {
 
   test.describe('in the dark', () => {
     test.use({ colorScheme: 'dark' })
+    test('the controls over the map stand out from it', async ({ page }, info) => {
+      await openWithPosition(page)
+      await expect(frontCard(page)).toContainText('Le meilleur plein')
+      // how much lighter one colour is than another, as a contrast ratio (1: the same; 21: white on black)
+      const contrast = (control: ReturnType<Page['locator']>) =>
+        control.evaluate((el) => {
+          const light = (colour: string) => {
+            const parts = colour
+              .match(/[\d.]+/g)!
+              .slice(0, 3)
+              .map(Number)
+            const [r, g, b] = parts.map((part) =>
+              part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4,
+            )
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+          }
+          const styleOf = (of: unknown) => el.ownerDocument.defaultView!.getComputedStyle(of)
+          const map = styleOf(el.ownerDocument.querySelector('.station-map')).backgroundColor
+          return (light(styleOf(el).backgroundColor) + 0.05) / (light(map) + 0.05)
+        })
+      // the controls that float over the map: on a wide screen only the button back to the person does
+      const floating =
+        info.project.name === 'phone' ? ['.place-chip', '.fuel-chip', '.settings-button', '.recentre'] : ['.recentre']
+      for (const control of floating) {
+        await expect(page.locator(control)).toBeVisible()
+        expect(await contrast(page.locator(control)), control).toBeGreaterThan(1.5)
+      }
+    })
     test('the main screen', async ({ page }) => {
       await openWithPosition(page)
       await expect(frontCard(page)).toContainText('Le meilleur plein')

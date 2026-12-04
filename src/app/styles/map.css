@@ -50,9 +50,13 @@
   font: 700 15px/1 var(--font-num);
   letter-spacing: 0.02em;
   box-shadow: var(--shadow-map);
+  /* every station keeps its small dot: the sign is lifted until its pointer ends on top of the dot
+     (--dot-lift, set by PriceMap: the dot grows as the map comes closer) */
+  translate: 0 calc(-1 * var(--dot-lift, 0px));
   transform-origin: 50% 130%;
   transition:
     transform 0.28s var(--spring),
+    translate 0.28s var(--spring),
     background 0.2s,
     opacity 0.2s;
   animation: sign-drop 0.5s var(--spring) backwards;
@@ -109,28 +113,31 @@
 .price-sign.ref span::after {
   box-shadow: inset -2px -2px 0 var(--ink);
 }
-/* The reference sign stays readable: when the place above its station is taken, it hangs under the station or
-   sits beside it, and further away (--push) when those are taken too: data-side and --push, set by PriceMap.
-   Its pointer still points to the station. It glides there. */
+/* The reference sign and the selected one stay readable: when the place above their station is taken, they hang
+   under the station or sit beside it, and further away (--push) when those are taken too: data-side and --push,
+   set by PriceMap. The pointer still points to the station, and the selected sign still grows from it. The sign
+   glides there. */
 .price-sign[data-side]::before {
   content: none;
 }
 .price-sign[data-side='above'] span {
-  transform: translateY(calc(-1 * var(--push, 0px)));
+  translate: 0 calc(-1 * (var(--dot-lift, 0px) + var(--push, 0px)));
 }
 .price-sign[data-side='below'] span {
-  transform: translateY(calc(100% + 12px + var(--push, 0px)));
+  translate: 0 calc(100% + 12px + var(--dot-lift, 0px) + var(--push, 0px));
+  transform-origin: 50% -30%;
 }
 .price-sign[data-side='below'] span::after {
   top: -4px;
   bottom: auto;
-  box-shadow: inset 2px 2px 0 var(--ink);
 }
 .price-sign[data-side='right'] span {
-  transform: translate(calc(50% + 6px + var(--push, 0px)), calc(50% + 6px));
+  translate: calc(50% + 6px + var(--dot-lift, 0px) + var(--push, 0px)) calc(50% + 6px);
+  transform-origin: -7px 50%;
 }
 .price-sign[data-side='left'] span {
-  transform: translate(calc(-50% - 6px - var(--push, 0px)), calc(50% + 6px));
+  translate: calc(-50% - 6px - var(--dot-lift, 0px) - var(--push, 0px)) calc(50% + 6px);
+  transform-origin: calc(100% + 7px) 50%;
 }
 .price-sign[data-side='right'] span::after,
 .price-sign[data-side='left'] span::after {
@@ -141,19 +148,28 @@
 .price-sign[data-side='right'] span::after {
   left: -4px;
   margin-left: 0;
-  box-shadow: inset 2px -2px 0 var(--ink);
 }
 .price-sign[data-side='left'] span::after {
   left: auto;
   right: -4px;
   margin-left: 0;
+}
+/* the reference's outline follows its pointer round */
+.price-sign.ref[data-side='below'] span::after {
+  box-shadow: inset 2px 2px 0 var(--ink);
+}
+.price-sign.ref[data-side='right'] span::after {
+  box-shadow: inset 2px -2px 0 var(--ink);
+}
+.price-sign.ref[data-side='left'] span::after {
   box-shadow: inset -2px 2px 0 var(--ink);
 }
-/* a sign that would cover a more important one shrinks to a dot (a quiet tag just fades out instead) */
-.price-sign.mini:not(.on)::before {
+/* a sign that would cover a more important one shrinks to a dot (a quiet tag just fades out instead). The dot
+   stands on the station itself, in the place of the station's small dot. */
+.price-sign.mini::before {
   inset: -16px;
 }
-.price-sign.mini:not(.on):not(.quiet) span {
+.price-sign.mini:not(.quiet) span {
   width: 12px;
   height: 12px;
   padding: 0;
@@ -161,13 +177,18 @@
   border-radius: 50%;
   font-size: 0;
   box-shadow: 0 0 0 2px var(--surface);
+  translate: none;
 }
-.price-sign.mini:not(.on):not(.quiet) span::before,
-.price-sign.mini:not(.on):not(.quiet) span::after {
+.price-sign.mini:not(.quiet) span::before,
+.price-sign.mini:not(.quiet) span::after {
   content: none;
 }
-.price-sign.ref.mini:not(.on) span {
+.price-sign.ref.mini span {
   min-width: 0;
+}
+/* the selected sign always finds a place beside the best one; were it ever to shrink, it is a dot like the others */
+.price-sign.on.mini:not(.gone) span {
+  transform: none;
 }
 /* from far out, a sign that does not stand out leaves the map altogether; so does one that is no longer wanted */
 .price-sign.gone,
@@ -188,6 +209,8 @@
   inset: -9px -4px -12px;
 }
 .price-sign.quiet span {
+  /* its marker is already pinned above the dot */
+  translate: none;
   margin: 0;
   padding: 4px 7px 5px;
   border-radius: 8px;
@@ -352,9 +375,10 @@
 [data-band='area'] .price-sign.quiet span {
   opacity: 0;
 }
-[data-band='region'] .price-sign {
+/* over the whole province the best fill-up's sign is the one sign left: it is always on the map */
+[data-band='region'] .price-sign:not(.best) {
   pointer-events: none;
 }
-[data-band='region'] .price-sign span {
+[data-band='region'] .price-sign:not(.best) span {
   opacity: 0;
 }

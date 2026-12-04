@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { Box } from './declutter'
 import {
-  REFERENCE_PLACES,
+  SIGN_PLACES,
   asideFrom,
   claim,
   claimEach,
   clearDots,
   dotBody,
   dotBox,
+  dotOrder,
   free,
+  liftOver,
   nameLines,
+  placeSigns,
   positionBox,
   regionLabel,
   signBox,
@@ -441,7 +444,7 @@ describe('the dot a sign shrinks to', () => {
 describe('the reference sign', () => {
   const taken = (boxes: Box[]) => [...boxes]
   const placeFor = (x: number, y: number, others: Box[]) =>
-    REFERENCE_PLACES.find(({ side, push }) => free(taken(others), signBox(x, y, false, true, side, push)))
+    SIGN_PLACES.find(({ side, push }) => free(taken(others), signBox(x, y, false, true, side, push)))
 
   it('stands on its station when nothing is in the way', () => {
     expect(placeFor(100, 100, [])).toEqual({ side: 'above', push: 0 })
@@ -466,9 +469,157 @@ describe('the reference sign', () => {
     expect(place.push).toBeLessThanOrEqual(48)
   })
   it('keeps the same size wherever it goes', () => {
-    for (const { side, push } of REFERENCE_PLACES) {
+    for (const { side, push } of SIGN_PLACES) {
       expect(signBox(0, 0, false, true, side, push)).toMatchObject({ width: 74, height: 52 })
     }
+  })
+})
+
+describe("the best fill-up's sign", () => {
+  const overlap = (a: Box, b: Box) =>
+    a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+  /** the room of a sign that was placed whole */
+  const roomOf = (
+    sign: Parameters<typeof placeSigns>[0][number],
+    place: { side: 'above' | 'below' | 'right' | 'left'; push: number },
+    lift = 0,
+  ) => signBox(sign.x, sign.y, !!sign.selected, !!sign.reference, place.side, place.push + lift)
+
+  it('stands on its station whatever is selected right beside it: the selected sign makes way', () => {
+    // the selected station is 8 px from the best one (two stations at one crossing): its wide sign would cover it
+    const best = { x: 200, y: 200, best: true }
+    const selected = { x: 208, y: 202, selected: true }
+    const { placed } = placeSigns([best, selected])
+    expect(placed[0].place).toEqual({ side: 'above', push: 0 })
+    // the selected one is still whole, on another side of its station, clear of the best sign
+    const aside = placed[1].place!
+    expect(aside).not.toBeNull()
+    expect(aside.side).not.toBe('above')
+    expect(overlap(roomOf(best, placed[0].place!), roomOf(selected, aside))).toBe(false)
+  })
+  it('keeps its place wherever the selected station is around it, and the selected sign stays whole', () => {
+    const best = { x: 200, y: 200, best: true }
+    for (let dx = -120; dx <= 120; dx += 8) {
+      for (let dy = -120; dy <= 120; dy += 8) {
+        const selected = { x: 200 + dx, y: 200 + dy, selected: true }
+        // whatever the order they come in
+        for (const signs of [
+          [best, selected],
+          [selected, best],
+        ]) {
+          const { placed } = placeSigns(signs, 6)
+          const [bestPlace, selectedPlace] = signs[0] === best ? placed : [placed[1], placed[0]]
+          expect(bestPlace.place).toEqual({ side: 'above', push: 0 })
+          expect(selectedPlace.place).not.toBeNull()
+          expect(overlap(roomOf(best, bestPlace.place!, 6), roomOf(selected, selectedPlace.place!, 6))).toBe(false)
+        }
+      }
+    }
+  })
+  it('keeps its place when the reference is selected right beside it', () => {
+    const best = { x: 200, y: 200, best: true }
+    const reference = { x: 196, y: 204, selected: true, reference: true }
+    const { placed } = placeSigns([best, reference])
+    expect(placed[0].place).toEqual({ side: 'above', push: 0 })
+    expect(overlap(roomOf(best, placed[0].place!), roomOf(reference, placed[1].place!))).toBe(false)
+  })
+  it('comes before every other sign: a plain one in its way shrinks to a dot, even one ranked before it', () => {
+    // in a place nothing is ranked yet and the lowest price is orange: it may not be the first of the signs
+    const { placed } = placeSigns([
+      { x: 210, y: 200 },
+      { x: 200, y: 200, best: true },
+      { x: 400, y: 200 },
+    ])
+    expect(placed.map(({ place }) => place != null)).toEqual([false, true, true])
+    expect(placed[0].gone).toBe(false)
+    expect(placed.map(({ rank }) => rank)).toEqual([3, 0, 3])
+  })
+  it('is the one sign left over the whole province; from further out than a town, those that stand out', () => {
+    const signs = [
+      { x: 200, y: 200, best: true },
+      { x: 204, y: 200, selected: true },
+      { x: 196, y: 200, reference: true },
+      { x: 600, y: 200 },
+    ]
+    const whole = (keep: 'all' | 'standouts' | 'best') => placeSigns(signs, 3, keep).placed.map((s) => s.place != null)
+    expect(whole('all')).toEqual([true, true, true, true])
+    expect(whole('standouts')).toEqual([true, true, true, false])
+    expect(whole('best')).toEqual([true, false, false, false])
+    // those the map does not show at that zoom are off it, not shrunk to a dot, and take no room
+    const province = placeSigns(signs, 3, 'best')
+    expect(province.placed.map((s) => s.gone)).toEqual([false, true, true, true])
+    expect(province.taken).toHaveLength(1)
+  })
+  it('wears the look of the reference when it is the reference too, and still does not move', () => {
+    const both = { x: 200, y: 200, best: true, reference: true }
+    const { placed } = placeSigns([{ x: 204, y: 198, selected: true }, both])
+    expect(placed[1]).toMatchObject({ rank: 0, place: { side: 'above', push: 0 } })
+  })
+})
+
+describe('the small dot of a station with a card', () => {
+  /** a small dot 5 px from its middle to its outer edge, and the room it needs to be drawn whole */
+  const REACH = 5
+  const dotAt = (x: number, y: number) => ({ x, y })
+
+  it('is clear of its own sign, on whichever side the sign went: the sign is lifted off it', () => {
+    const lift = liftOver(REACH)
+    for (const { side, push } of SIGN_PLACES) {
+      for (const [selected, reference] of [
+        [false, false],
+        [true, false],
+        [false, true],
+        [true, true],
+      ]) {
+        const sign = signBox(100, 100, selected, reference, side, push + lift)
+        expect(clearDots([dotAt(100, 100)], REACH, [sign])).toEqual([true])
+      }
+    }
+    // without the lift, the sign stands on the dot and the dot is left out
+    expect(clearDots([dotAt(100, 100)], REACH, [signBox(100, 100, false, false)])).toEqual([false])
+  })
+  it('is lifted by whole pixels, never less than the dot reaches', () => {
+    expect(liftOver(6.9)).toBe(7)
+    expect(liftOver(7)).toBe(7)
+    expect(liftOver(4.2)).toBe(5)
+  })
+  it('is kept when the dot of a cheaper station without a card would touch it', () => {
+    const stations = [
+      { id: 'cheap', price: 130, x: 104, y: 100 },
+      { id: 'ranked', price: 140, x: 100, y: 100 },
+      { id: 'best', price: 135, x: 300, y: 100 },
+      { id: 'dear', price: 150, x: 304, y: 100 },
+    ]
+    const order = dotOrder(stations, ['best', 'ranked'], (s) => s.price)
+    expect(order.map((s) => s.id)).toEqual(['best', 'ranked', 'cheap', 'dear'])
+    const drawn = clearDots(order, REACH, [])
+    expect(Object.fromEntries(order.map((s, i) => [s.id, drawn[i]]))).toEqual({
+      best: true,
+      ranked: true,
+      cheap: false,
+      dear: false,
+    })
+  })
+  it('comes in the same order every time: the cheapest first among the others, then by name', () => {
+    const stations = [
+      { id: 'b', price: 140 },
+      { id: 'c', price: 139 },
+      { id: 'a', price: 140 },
+    ]
+    expect(dotOrder(stations, [], (s) => s.price).map((s) => s.id)).toEqual(['c', 'a', 'b'])
+    expect(dotOrder(stations.toReversed(), [], (s) => s.price).map((s) => s.id)).toEqual(['c', 'a', 'b'])
+  })
+  it('is still left out under the sign of another station: no dot peeks out from under a sign', () => {
+    const lift = liftOver(REACH)
+    const { taken } = placeSigns(
+      [
+        { x: 100, y: 100, best: true },
+        { x: 110, y: 80 },
+      ],
+      lift,
+    )
+    // the second station is under the best sign: it has no sign, and its small dot is not drawn either
+    expect(clearDots([dotAt(100, 100), dotAt(110, 80)], REACH, taken)).toEqual([true, false])
   })
 })
 

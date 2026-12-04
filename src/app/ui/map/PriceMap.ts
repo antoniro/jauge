@@ -7,7 +7,9 @@
 //   area    dots and one bubble per town with its lowest price (per named part of a big town, several towns
 //           together from further out), plus the solid signs: all of them up close, from further out only the
 //           best, the reference and the selected one
-//   region  the whole province: one bubble per administrative region with its lowest price
+//   region  the whole province: one bubble per administrative region with its lowest price, and the best sign
+// Every station selling the fuel has a small dot where it is, at every zoom; the best fill-up's sign is always
+// on the map, and everything else makes way for it.
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
@@ -30,18 +32,20 @@ import { TOWN_PARTS } from '../../domain/townParts'
 import type { Box } from './declutter'
 import {
   QUIET_LIFT,
-  REFERENCE_PLACES,
+  asideFrom,
   bubbleBox,
   claim,
   claimEach,
   clearDots,
   dotBody,
   dotBox,
+  dotOrder,
   free,
+  liftOver,
+  placeSigns,
   positionBox,
   quietBox,
   regionLabel,
-  signBox,
   sureBubbleBox,
 } from './declutter'
 import type { LabelLayer } from './labels'
@@ -121,7 +125,7 @@ const OVERVIEW_ZOOM = 13.2
 /** While the map moves, what it shows (which bubbles, which tags) is worked out again this often, in ms. */
 const REDRAW_MS = 100
 
-/** How big the small dot of a station without a sign is, in px from its middle, at a few zooms: in between, in proportion. */
+/** How big the small dot of a station is, in px from its middle, at a few zooms: in between, in proportion. */
 const DOT_RADIUS: [zoom: number, radius: number][] = [
   [6, 1.5],
   [12, 4.5],
@@ -220,7 +224,7 @@ export class PriceMap {
   /** the middle of the stations: the latitude town bubbles are sized for, and where regions are counted from */
   private middle: Point = { lat: 0, lon: 0 }
   private fuel: Fuel = 'R'
-  /** the stations with a small dot (they sell the fuel and have no solid sign), the cheapest first */
+  /** the stations with a small dot (all that sell the fuel): those with a card first, then the cheapest first */
   private dotted: Station[] = []
   /** how much of each small dot is drawn, from 0 to 1, and what it is going to; those not listed are drawn whole */
   private readonly dotFades = new Map<string, { now: number; to: number }>()
@@ -241,6 +245,8 @@ export class PriceMap {
   /** where the button for the map's credits is, on the map: bubbles and tags keep clear of it */
   private credits: Box | null = null
   private drawnAt = 0
+  /** how far the signs are lifted off their stations, in px: clear of the stations' small dots at this zoom */
+  private lift = 0
   private readonly regionBubbles = new Map<string, Tag>()
   private position: Point | null = null
   private positionDot: maplibregl.Marker | null = null
@@ -452,14 +458,6 @@ export class PriceMap {
     map.on('resize', findCredits)
     this.measureCredits()
 
-    map.addSource('route', { type: 'geojson', data: NO_FEATURES })
-    map.addLayer({
-      id: 'route-line',
-      type: 'line',
-      source: 'route',
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': cssColour('--accent'), 'line-width': 4, 'line-dasharray': [0.1, 1.9] },
-    })
     map.addSource('stations', { type: 'geojson', data: NO_FEATURES, promoteId: 'id' })
     map.addLayer({
       id: 'station-dots',
@@ -474,6 +472,15 @@ export class PriceMap {
         'circle-stroke-color': cssColour('--map-land'),
         'circle-stroke-opacity': ['coalesce', ['feature-state', 'drawn'], 1],
       },
+    })
+    // the dotted line to the selected station, over the dots: it ends on that station's dot, and stays orange there
+    map.addSource('route', { type: 'geojson', data: NO_FEATURES })
+    map.addLayer({
+      id: 'route-line',
+      type: 'line',
+      source: 'route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': cssColour('--accent'), 'line-width': 4, 'line-dasharray': [0.1, 1.9] },
     })
 
     map.on('click', 'station-dots', (e) => {
@@ -674,13 +681,17 @@ export class PriceMap {
       p.lon >= northWest.lng && p.lon <= southEast.lng && p.lat <= northWest.lat && p.lat >= southEast.lat
   }
 
-  /** A dot for every station selling the fuel that has no solid sign. */
+  /**
+   * A dot for every station selling the fuel, where the station is: under a light tag, under a solid sign (which
+   * is lifted clear of it, `settleSigns`) or alone.
+   */
   private drawDots() {
     const { fuel } = this
-    const signed = new Set(this.signed)
-    this.dotted = this.stations
-      .filter((s) => s.prices[fuel] != null && !signed.has(s.id))
-      .sort((a, b) => a.prices[fuel]! - b.prices[fuel]! || (a.id < b.id ? -1 : 1))
+    this.dotted = dotOrder(
+      this.stations.filter((s) => s.prices[fuel] != null),
+      this.signed,
+      (s) => s.prices[fuel]!,
+    )
     // other dots: what was left out of the last ones no longer counts
     this.dotFades.clear()
     this.map.removeFeatureState({ source: 'stations' })
@@ -696,8 +707,9 @@ export class PriceMap {
 
   /**
    * Leaves out the small dots that would not be drawn whole and alone: one that reaches under a sign, a bubble or
-   * a bigger dot (`covers`), or that would touch the dot of a cheaper station. Two stations side by side are one
-   * dot until the map is close enough to tell them apart, not a dark smudge.
+   * a bigger dot (`covers`), or that would touch the dot of a station that comes before it (one with a card, or
+   * a cheaper one). Two stations side by side are one dot until the map is close enough to tell them apart, not a
+   * dark smudge.
    */
   private sortOutDots(covers: Box[]) {
     const inView = this.inView(DOT_MARGIN)
@@ -853,30 +865,31 @@ export class PriceMap {
   }
 
   /**
-   * Gives the solid signs their room, the most important first, and says what they took (`signs`; `taken` is
-   * that and the button for the map's credits, which is drawn over bubbles and tags) and which of them are left
-   * with a dot to place.
+   * Gives the solid signs their room (`placeSigns`: the best fill-up first, which nothing ever hides), and says
+   * what they took (`signs`; `taken` is that and the button for the map's credits, which is drawn over bubbles and
+   * tags) and which of them are left with a dot to place. Every sign is lifted clear of its station's small dot.
    */
   private settleSigns() {
-    const taken: Box[] = []
     const { selectedId, bestId, referenceId } = this.marks
-    const importance = (id: string) => (id === selectedId ? 0 : id === bestId ? 1 : id === referenceId ? 2 : 3)
-    // from far out the person's stations are all on one spot: only the ones that stand out keep their sign
-    const far = this.map.getZoom() < LOCAL_FROM_ZOOM
-    const signs = this.signed.filter((id) => this.signs.has(id)).sort((a, b) => importance(a) - importance(b))
-    const dots: { tag: Tag; x: number; y: number }[] = []
-    for (const id of signs) {
-      const tag = this.signs.get(id)!
-      const rank = importance(id)
+    const zoom = this.map.getZoom()
+    // the sign's pointer ends on the outer edge of the dot, which grows as the map comes closer
+    const lift = liftOver(dotRadiusAt(zoom) + DOT_OUTLINE)
+    if (lift !== this.lift) {
+      this.lift = lift
+      this.box.style.setProperty('--dot-lift', `${lift}px`)
+    }
+    const tags = this.signed.filter((id) => this.signs.has(id)).map((id) => ({ id, tag: this.signs.get(id)! }))
+    const at = tags.map(({ id, tag }) => {
       const { x, y } = this.map.project(tag.marker.getLngLat())
-      // the reference sign may go under or beside its station to stay readable; the others only stand on theirs
-      const places = id === referenceId && id !== selectedId ? REFERENCE_PLACES : REFERENCE_PLACES.slice(0, 1)
-      const place =
-        far && rank === 3
-          ? undefined
-          : places.find(({ side, push }) =>
-              claim(taken, signBox(x, y, id === selectedId, id === referenceId, side, push)),
-            )
+      return { x, y, best: id === bestId, selected: id === selectedId, reference: id === referenceId }
+    })
+    // over the whole province only the best sign is left; from further out than a town, where the person's
+    // stations are all on one spot, only the ones that stand out
+    const keep = this.band === 'region' ? 'best' : zoom < LOCAL_FROM_ZOOM ? 'standouts' : 'all'
+    const { placed, taken } = placeSigns(at, lift, keep)
+    const dots: { tag: Tag; x: number; y: number; rank: number }[] = []
+    tags.forEach(({ tag }, i) => {
+      const { place, rank, gone } = placed[i]
       const whole = place != null
       if (place && (place.side !== 'above' || place.push)) {
         tag.el.dataset.side = place.side
@@ -886,9 +899,11 @@ export class PriceMap {
       // a whole sign is above every dot and every bubble, the most important one above the others
       tag.el.style.zIndex = whole ? String(6 - rank) : '1'
       if (whole) tag.el.classList.remove('gone')
-      else if (far && rank === 3) tag.el.classList.add('gone')
-      else dots.push({ tag, x, y })
-    }
+      else if (gone) tag.el.classList.add('gone')
+      else dots.push({ tag, ...at[i], rank })
+    })
+    // the most important first, like the signs
+    dots.sort((a, b) => a.rank - b.rank)
     const signBoxes = [...taken]
     if (this.credits) taken.push(this.credits)
     return { taken, signs: signBoxes, dots }
@@ -896,10 +911,11 @@ export class PriceMap {
 
   /**
    * Whatever would sit on top of something more important steps back: a sign shrinks to a dot ("mini"), a tag or
-   * a bubble hides. A dot is drawn whole and alone, or not at all: one that would reach under a sign or a bubble,
-   * or touch another dot (the person's own included), is taken off the map ("gone" for a sign's dot, faded away
-   * for a small one). The sign beside it stands for both stations: several on one spot are one sign and a dot or
-   * two, not a black heap. Bubbles and tags also keep clear of the button for the map's credits, drawn over them.
+   * a bubble hides. The best fill-up's sign is the most important thing on the map: it never steps back. A dot is
+   * drawn whole and alone, or not at all: one that would reach under a sign or a bubble, or touch another dot (the
+   * person's own included), is taken off the map ("gone" for a sign's dot, faded away for a small one). The sign
+   * beside it stands for both stations: several on one spot are one sign and a dot or two, not a black heap.
+   * Bubbles and tags also keep clear of the button for the map's credits, drawn over them.
    */
   private declutter() {
     const taken: Box[] = []
@@ -917,17 +933,24 @@ export class PriceMap {
     const byPrice = (tags: Map<string, Tag>) => [...tags.values()].sort(cheapestFirst)
 
     if (this.band === 'region') {
-      if (this.credits) taken.push(this.credits)
+      // the best sign is still there, and nothing covers it: a region's bubble moves aside for it like a town's
+      const { taken: signAndCredits, signs } = this.settleSigns()
+      taken.push(...signAndCredits)
       // the regions closest to the person keep their bubble
       const from = this.start ?? this.middle
       const far = ({ marker }: Tag) => {
         const { lng, lat } = marker.getLngLat()
         return (lng - from.lon) ** 2 + ((lat - from.lat) * 1.4) ** 2
       }
-      settle(
-        [...this.regionBubbles.values()].sort((a, b) => far(a) - far(b)),
-        bubble,
-      )
+      for (const tag of [...this.regionBubbles.values()].sort((a, b) => far(a) - far(b))) {
+        const { x, y } = this.map.project(tag.marker.getLngLat())
+        const own = bubble(tag, x, y)
+        const aside = asideFrom(signs, own, BUBBLE_ASIDE)
+        const room = aside && claim(taken, { ...own, x: own.x + aside.dx, y: own.y + aside.dy })
+        tag.el.classList.toggle('mini', !room)
+        // one with no room keeps the place it had while it goes
+        if (aside && room) tag.el.style.translate = aside.dx || aside.dy ? `${aside.dx}px ${aside.dy}px` : ''
+      }
       this.sortOutDots(taken)
       return
     }
@@ -959,7 +982,8 @@ export class PriceMap {
       if (aside) tag.el.style.translate = aside.dx || aside.dy ? `${aside.dx}px ${aside.dy}px` : ''
     }
     // then the dots, each drawn whole or not at all: the person's own first, then those of the signs that had no
-    // room, clear of every sign and bubble and of each other, then the small ones of the other stations
+    // room, clear of every sign and bubble and of each other, then the small ones of every station (a whole sign
+    // stands clear of its own)
     const dotted: Box[] = []
     if (this.position) {
       const { x, y } = this.map.project(lngLat(this.position))

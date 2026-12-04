@@ -149,8 +149,8 @@ export type Side = 'above' | 'below' | 'right' | 'left'
 const POINTER = 6
 
 /**
- * A solid sign for the station at (x, y), on one side of it, `push` px further from it than it would normally
- * be. The selected one is wider, the reference one taller.
+ * A solid sign for the station at (x, y), on one side of it, `push` px further from it than its pointer alone
+ * would put it. The selected one is wider, the reference one taller.
  */
 export function signBox(
   x: number,
@@ -169,14 +169,78 @@ export function signBox(
 }
 
 /**
- * The places the reference sign tries, in order, until one is free. It must stay readable: when the place above
- * its station is taken (the best station's sign, often, from far out) it hangs under the station or sits beside
- * it, and when those are taken too (the two stations are on one spot at that zoom) it moves away a step at a
- * time, until it clears the other sign: right under it, usually.
+ * The places a sign that may leave the top of its station tries, in order, until one is free: the reference's and
+ * the selected one's. It must stay readable: when the place above its station is taken (the best station's sign,
+ * often, from far out) it hangs under the station or sits beside it, and when those are taken too (the two
+ * stations are on one spot at that zoom) it moves away a step at a time, until it clears the other sign: right
+ * under it, usually.
  */
-export const REFERENCE_PLACES: { side: Side; push: number }[] = [0, 12, 24, 36, 48].flatMap((push) =>
+export const SIGN_PLACES: { side: Side; push: number }[] = [0, 12, 24, 36, 48].flatMap((push) =>
   (['above', 'below', 'right', 'left'] as const).map((side) => ({ side, push })),
 )
+
+/** A solid sign to place: where its station is on screen, in px, and what makes it stand out. */
+export interface SignAt {
+  x: number
+  y: number
+  best?: boolean
+  selected?: boolean
+  reference?: boolean
+}
+
+/** What became of a sign: how much it counts (0, the best fill-up, to 3, a plain one) and where it went. */
+export interface SignPlaced {
+  rank: number
+  /** whole, on that side of its station; null when it is not shown whole */
+  place: { side: Side; push: number } | null
+  /** not on the map at this zoom at all; otherwise a sign that is not whole shrinks to a dot */
+  gone: boolean
+}
+
+/**
+ * How far a sign is lifted off its station, in whole px: every station keeps its small dot, `reach` px from its
+ * middle to its outer edge, and the sign's pointer ends on top of it.
+ */
+export const liftOver = (reach: number) => Math.ceil(reach)
+
+/**
+ * Gives the solid signs their room, and says where each one went (in the order they came in, their rank order)
+ * and what they took (`taken`).
+ *
+ * The best fill-up comes first and stands on its station: nothing ever takes its room, so it is always on the
+ * map. Then the selected one and the reference, which hang under their station or sit beside it when the place
+ * above is taken (`SIGN_PLACES`). Then the others in the order they came, which only stand on their station: one
+ * with no room is not whole.
+ *
+ * `keep` says which signs the map shows at its zoom: all of them up close, only those that stand out from
+ * further out, where the person's stations are all on one spot, and the best alone over the whole province.
+ * `lift` is how far every sign is from its station, clear of the station's dot (`liftOver`).
+ */
+export function placeSigns(
+  signs: SignAt[],
+  lift = 0,
+  keep: 'all' | 'standouts' | 'best' = 'all',
+): { placed: SignPlaced[]; taken: Box[] } {
+  const rankOf = (sign: SignAt) => (sign.best ? 0 : sign.selected ? 1 : sign.reference ? 2 : 3)
+  const kept = keep === 'all' ? 3 : keep === 'standouts' ? 2 : 0
+  const taken: Box[] = []
+  const placed: SignPlaced[] = signs.map((sign) => ({ rank: rankOf(sign), place: null, gone: false }))
+  const mostImportantFirst = signs.map((_sign, i) => i).sort((a, b) => placed[a].rank - placed[b].rank || a - b)
+  for (const i of mostImportantFirst) {
+    const sign = signs[i]
+    const { rank } = placed[i]
+    if (rank > kept) {
+      placed[i].gone = true
+      continue
+    }
+    const places = rank === 1 || rank === 2 ? SIGN_PLACES : SIGN_PLACES.slice(0, 1)
+    placed[i].place =
+      places.find(({ side, push }) =>
+        claim(taken, signBox(sign.x, sign.y, !!sign.selected, !!sign.reference, side, push + lift)),
+      ) ?? null
+  }
+  return { placed, taken }
+}
 
 /** A sign with no room shrinks to a dot that stands on its station at (x, y): 12 px, and the 2 px ring around it. */
 export function dotBox(x: number, y: number): Box {
@@ -197,6 +261,19 @@ export function positionBox(x: number, y: number): Box {
 export interface Dot {
   x: number
   y: number
+}
+
+/**
+ * The order the small dots are sorted out in (`clearDots`): the stations with a card first, as they are ranked,
+ * then the others, the cheapest first and always in the same order. Of two dots that would touch, a station
+ * with a card keeps its own.
+ */
+export function dotOrder<T extends { id: string }>(stations: T[], ranked: string[], priceOf: (station: T) => number) {
+  const rank = new Map(ranked.map((id, i) => [id, i]))
+  const rankOf = (station: T) => rank.get(station.id) ?? ranked.length
+  return [...stations].sort(
+    (a, b) => rankOf(a) - rankOf(b) || priceOf(a) - priceOf(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  )
 }
 
 /**
