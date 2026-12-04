@@ -64,8 +64,8 @@ const LOCAL_FROM_ZOOM = 9.3
 const EVERY_PRICE_FROM_ZOOM = 12.2
 /**
  * Between those two zooms, every station shows its price as soon as the screen holds few enough of them to read
- * (a phone screen, or the countryside), and goes back to town bubbles only once it holds clearly more, so the
- * map doesn't flicker between the two at the edge.
+ * (a phone screen, or the countryside). While the person moves the map, it goes back to town bubbles only once
+ * the screen holds clearly more, so the map doesn't flicker between the two at the edge (`updateBand`).
  */
 const EVERY_PRICE_UP_TO = 55
 const AREA_FROM = 70
@@ -627,7 +627,10 @@ export class PriceMap {
   }
 
   private updateBand() {
-    const band = bandAt(this.map.getZoom(), this.pricedInView(), this.band)
+    // Only while the person moves the map themselves does what it showed before count (no flicker at the edge).
+    // When we moved it, what it shows is decided by where it is now: the same view always looks the same, whatever
+    // it showed before (the map loading before or after a tap, say).
+    const band = bandAt(this.map.getZoom(), this.pricedInView(), this.movedByHand ? this.band : null)
     if (band === this.band) return
     this.band = band
     this.box.dataset.band = band
