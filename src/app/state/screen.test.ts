@@ -456,3 +456,32 @@ describe('the person moving', () => {
     expect(on.move(screen, north(2), around(stations))).toBe(screen)
   })
 })
+
+describe('waiting for road distances', () => {
+  const position = { lat: 45.46, lon: -73.46 }
+  const moved = { lat: 45.47, lon: -73.46 }
+  const place = { name: 'Brossard', lat: 45.45, lon: -73.46, bounds: [-73.5, 45.4, -73.4, 45.5] as Place['bounds'] }
+
+  it('keeps ranking from where the person was, with what they picked since', () => {
+    const now: Looking = { at: 'position', position: moved, referenceId: 'b' }
+    expect(on.holding(now, { at: 'position', position, referenceId: null })).toEqual({ ...now, position })
+  })
+
+  it('ranks nothing yet when nothing was ranked', () => {
+    expect(on.holding({ at: 'position', position, referenceId: null }, { at: 'nowhere' })).toEqual({
+      at: 'nowhere',
+    })
+  })
+
+  it('keeps the overview of a place while the station tapped there waits', () => {
+    const now: Looking = { at: 'place', place, startId: 'a' }
+    expect(on.holding(now, { at: 'place', place, startId: null })).toEqual({ ...now, startId: null })
+  })
+
+  it('holds nothing for another kind of starting point, or another place', () => {
+    const inPlace: Looking = { at: 'place', place, startId: 'a' }
+    expect(on.holding(inPlace, { at: 'position', position, referenceId: null })).toBe(inPlace)
+    const elsewhere: Looking = { at: 'place', place: { ...place, name: 'Laval' }, startId: 'a' }
+    expect(on.holding(elsewhere, { at: 'place', place, startId: null })).toBe(elsewhere)
+  })
+})

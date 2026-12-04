@@ -232,3 +232,17 @@ export function closeTopLayer(screen: Screen): Screen {
   if (screen.listOpen) return { ...screen, listOpen: false }
   return screen
 }
+
+/**
+ * While a new starting point waits for its road distances (useScreen), the ranking stays on the one before: what the
+ * person is looking at now, with the starting point of what was ranked last (`ranked`). From no ranking at all
+ * (nowhere), nothing is ranked yet; in a place, its overview stays. Returns `looking` itself when there is nothing to
+ * hold: another kind of starting point, or another place.
+ */
+export function holding(looking: Looking, ranked: Looking): Looking {
+  if (looking.at === 'position' && ranked.at === 'position') return { ...looking, position: ranked.position }
+  if (looking.at === 'position' && ranked.at === 'nowhere') return ranked
+  if (looking.at === 'place' && ranked.at === 'place' && ranked.place === looking.place)
+    return { ...looking, startId: ranked.startId }
+  return looking
+}
