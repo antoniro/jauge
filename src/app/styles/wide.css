@@ -367,9 +367,6 @@
 
 /* ================= the column: the stations, as cards or as a list ================= */
 .column {
-  /* how tall the head is right now: as set (WideLayout: a row more for a picked reference), or, with the second
-     treatment of the edges, a step shorter once stations pass under it */
-  --head-now: var(--column-head);
   position: absolute;
   z-index: 8;
   top: var(--wide-edge);
@@ -424,7 +421,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 5px;
-  height: var(--head-now);
+  height: var(--column-head);
   padding: 0 12px 2px 18px;
   border-radius: 26px 26px 0 0;
   background: var(--bg) var(--relief) top center / 100% 340px no-repeat;
@@ -456,11 +453,6 @@
 .column:not([data-view='list']) .column-head {
   border-radius: 26px;
 }
-/* as cards pass under it, the head lifts a little, and its lower corners tighten so that little of them shows */
-.column[data-view='cards'][data-scrolled] .column-head {
-  border-radius: 26px 26px 16px 16px;
-  box-shadow: var(--shadow-1);
-}
 .column-head > div:first-child {
   display: flex;
   align-items: center;
@@ -469,12 +461,7 @@
   min-height: 36px;
 }
 .column-count {
-  max-height: 20px;
   margin: 0;
-  transition:
-    opacity 0.16s,
-    max-height 0.24s cubic-bezier(0.25, 0.4, 0.2, 1),
-    margin 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -493,17 +480,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Second treatment of the edges (`?edges=b`, preview only): once stations pass under it, the head folds its count
-   away and lets them have the room; back at the top it opens again */
-.column[data-edges='b'][data-scrolled]:not([data-morph]) {
-  --head-now: calc(var(--column-head) - 23px);
-}
-.column[data-edges='b'][data-scrolled]:not([data-morph]) .column-count {
-  max-height: 0;
-  margin-top: -5px;
-  opacity: 0;
-}
-
 /* ---------- the reference the person picked: named in the head, always in view. The chip leads to it, its × lets
    it go. Outlined, as the reference is everywhere ---------- */
 .ref-chip {
@@ -683,11 +659,11 @@
 /* ---------- the list: the phone's rows, at the phone's size ---------- */
 .column-list {
   position: absolute;
-  top: var(--head-now);
+  top: var(--column-head);
   left: 0;
   right: 0;
   /* as tall as the open list, whatever the panel is doing: the rows are in place before it unrolls */
-  height: calc(100dvh - 2 * var(--wide-edge) - var(--head-now) - var(--column-foot));
+  height: calc(100dvh - 2 * var(--wide-edge) - var(--column-head) - var(--column-foot));
   transition:
     top 0.24s cubic-bezier(0.25, 0.4, 0.2, 1),
     height 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
@@ -1250,18 +1226,162 @@
   will-change: auto;
 }
 
+/* ================= PREVIEW ONLY, to settle before merging: two treatments of the column's top and bottom edges
+   (WideLayout, `data-edges`). Nothing may show past the head's or the foot's corners ================= */
+
+/* ---------- 1: the head and the foot slip away while the stations scroll down, and come back on a scroll up, as a
+   phone browser's bars do (WideLayout, `data-tucked`). The cards run to the window's top and bottom edges. Mid-way
+   the head hangs from the window's top edge, square below, and the foot stands on its bottom edge, square above:
+   what passes under them is cut along a straight line. At the top of the cards, and at their end, they float as
+   before. Only transform and opacity move ---------- */
+.column[data-edges='1'] .column-head,
+.column[data-edges='1'] .column-foot {
+  will-change: transform;
+  transition:
+    transform 0.34s cubic-bezier(0.2, 0.85, 0.25, 1),
+    opacity 0.22s,
+    box-shadow 0.2s,
+    border-radius 0.3s,
+    height 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
+}
+.column[data-edges='1'][data-tucked] .column-head {
+  transform: translateY(calc(-1 * (var(--column-head) + var(--wide-edge) + 24px)));
+}
+.column[data-edges='1'][data-tucked] .column-foot {
+  transform: translateY(calc(var(--column-foot) + var(--wide-edge) + 24px));
+}
+/* the list's head and foot are its panel's top and bottom: they fade as they go, rather than cross the map */
+.column[data-edges='1'][data-view='list'][data-tucked] .column-head,
+.column[data-edges='1'][data-view='list'][data-tucked] .column-foot {
+  opacity: 0;
+}
+/* the strips that close the gap to the window's edges, while the head hangs from it and the foot stands on it */
+.column[data-edges='1'] .column-head::before,
+.column[data-edges='1'] .column-foot::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--wide-edge);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.column[data-edges='1'] .column-head::before {
+  bottom: 100%;
+  background: var(--bg) var(--relief) top center / 100% 340px no-repeat;
+}
+.column[data-edges='1'] .column-foot::before {
+  top: 100%;
+  background: var(--floor);
+}
+.column[data-edges='1'][data-view='cards'][data-scrolled] .column-head {
+  border-radius: 0;
+  /* its relief goes on from the strip above it */
+  background-position: center calc(-1 * var(--wide-edge));
+  box-shadow:
+    0 1px 0 var(--line),
+    0 8px 14px -10px rgba(20, 23, 28, 0.35);
+}
+.column[data-edges='1'][data-view='cards'][data-more] .column-foot {
+  border-radius: 0;
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 -8px 14px -10px rgba(20, 23, 28, 0.3);
+}
+.column[data-edges='1'][data-view='cards'][data-scrolled] .column-head::before,
+.column[data-edges='1'][data-view='cards'][data-more] .column-foot::before {
+  opacity: 1;
+}
+.column[data-edges='1'][data-view='cards'][data-scrolled] .column-head::after {
+  opacity: 0;
+}
+.column[data-edges='1'] .column-rail {
+  top: calc(-1 * var(--wide-edge));
+  bottom: calc(-1 * var(--wide-edge));
+  padding-top: calc(var(--wide-edge) + var(--column-head) + var(--rail-top));
+  padding-bottom: calc(var(--wide-edge) + var(--column-foot) + 16px);
+  scroll-padding: calc(var(--wide-edge) + var(--column-head)) 0 calc(var(--wide-edge) + var(--column-foot));
+}
+/* the rows run the panel's whole height, under the head and the foot */
+.column[data-edges='1'] .column-list {
+  top: 0;
+  height: calc(100dvh - 2 * var(--wide-edge));
+  padding: var(--column-head) 0 var(--column-foot);
+  scroll-padding: var(--column-head) 0 var(--column-foot);
+}
+/* the mouse up at the window's top edge brings the head back */
+.column-reveal {
+  display: none;
+}
+.column[data-edges='1'][data-tucked] .column-reveal {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  top: calc(-1 * var(--wide-edge));
+  left: 0;
+  right: 0;
+  height: calc(var(--wide-edge) + 8px);
+}
+
+/* ---------- 3: one solid panel, in both views. The head is its top and the foot its bottom, both with a straight
+   edge; the cards scroll between them, on the panel's floor, and are cut along those edges. A hairline and a short
+   shadow show under the head only once stations pass under it, and above the foot while more wait below ---------- */
+.column[data-edges='3'] .column-head {
+  border-radius: 26px 26px 0 0;
+}
+.column[data-edges='3'][data-scrolled] .column-head {
+  box-shadow:
+    0 1px 0 var(--line),
+    0 8px 14px -10px rgba(20, 23, 28, 0.35);
+}
+.column[data-edges='3'] .column-foot {
+  border-radius: 0 0 26px 26px;
+  box-shadow: none;
+}
+.column[data-edges='3'][data-more] .column-foot {
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 -8px 14px -10px rgba(20, 23, 28, 0.3);
+}
+.column[data-edges='3'] .column-rail {
+  top: var(--column-head);
+  bottom: var(--column-foot);
+  left: 0;
+  right: 0;
+  padding: var(--rail-top) 10px 16px;
+}
+.column[data-edges='3'] .column-slot {
+  margin: -18px -10px -30px;
+  padding: 18px 10px 30px;
+}
+.column[data-edges='3'] .column-morph {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  clip-path: inset(var(--column-head) 0 var(--column-foot) 0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .edge-tag,
   .map-tip,
   .ref-chip {
     animation: none;
   }
-  /* the head grows for a picked reference, or folds its count away, at once */
+  /* the head grows for a picked reference at once */
   .column-head,
-  .column-count,
   .column-list,
   .column-rail {
     transition: none;
+  }
+  /* the head and the foot do not slide away and back: they fade where they are */
+  .column[data-edges='1'] .column-head,
+  .column[data-edges='1'] .column-foot {
+    transition: opacity 0.16s;
+  }
+  .column[data-edges='1'][data-tucked] .column-head,
+  .column[data-edges='1'][data-tucked] .column-foot {
+    opacity: 0;
   }
   /* details do not unfold: they are there, and fade in; they go at once */
   .unfold,

@@ -55,13 +55,32 @@ const CARDS_FROM = 3
  * height. The panel only slides: up inside a frame that cuts it at the top of the column, the list sliding down in it
  * as much, so that the list stays where it is and is only uncovered (styles/wide.css).
  */
-const rolledUp = (full: number, v: number) => (full - WIDE.head) * (1 - clamp(v, 0, 1.02))
+const rolledUp = (full: number, v: number) => (EDGES === '3' ? 0 : (full - WIDE.head) * (1 - clamp(v, 0, 1.02)))
 
 /**
- * PREVIEW ONLY, to be removed before merging: `?edges=b` shows the second way of treating the column's top and bottom
- * edges, to compare with the first (styles/wide.css, `data-edges`).
+ * PREVIEW ONLY, to be removed before merging: two ways of treating the column's top and bottom edges, to compare
+ * (styles/wide.css, `data-edges`).
+ *   - `?edges=1`: the head and the foot slip away while the stations scroll down, and come back on a scroll up, as a
+ *     phone browser's bars do. The cards run to the window's top and bottom edges.
+ *   - `?edges=3`: the column is one solid panel in both views; the head and the foot are its top and its bottom, and
+ *     the cards scroll between them, on the panel.
  */
-const EDGES = typeof location !== 'undefined' && new URLSearchParams(location.search).get('edges') === 'b' ? 'b' : 'a'
+const EDGES: '1' | '3' =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).get('edges') === '3' ? '3' : '1'
+
+/**
+ * How much of what scrolls is under the head (`top`) and under the foot (`bottom`), past the room the head and the
+ * foot take anyway: the cards and the rows go under them with the first treatment (the cards from the window's very
+ * edges), not with the second (styles/wide.css).
+ */
+function underEdges(listed: boolean, head: number) {
+  if (EDGES === '3') return { top: 0, bottom: 0 }
+  return listed ? { top: head, bottom: WIDE.foot } : { top: WIDE.edge + head, bottom: WIDE.edge + WIDE.foot }
+}
+
+/** How far a scroll goes one way before the head and the foot follow: a scroll, not a twitch of the wheel. */
+const TUCK_DOWN = 10
+const TUCK_UP = 6
 
 function chosenView(): View | null {
   const kept = recall<unknown>(VIEW_KEY)
@@ -89,10 +108,14 @@ function useLitFromMap(column: RefObject<HTMLElement | null>) {
 
 /**
  * Whether stations have gone up under the column's head (`data-scrolled`) and wait down under its foot
- * (`data-more`): the head and the foot show an edge then, and only then. Set by hand on the column: scrolling draws
- * nothing again.
+ * (`data-more`): the head and the foot show an edge then, and only then. With the first treatment of the edges, also
+ * whether the head and the foot have slipped away (`data-tucked`): a scroll down sends them, a scroll up brings them
+ * back, and so does reaching either end, the keyboard going into them, or the mouse at the window's top edge. Set by
+ * hand on the column: scrolling draws nothing again.
  */
 function useEdges(column: RefObject<HTMLElement | null>, box: RefObject<HTMLElement | null>) {
+  /** where the last scroll left the column, and how far it has gone one way since it last turned */
+  const went = useRef({ at: 0, run: 0 })
   // after every drawing of the column: what it shows, and which view, may have changed
   useLayoutEffect(() => {
     const scroller = box.current
@@ -101,11 +124,30 @@ function useEdges(column: RefObject<HTMLElement | null>, box: RefObject<HTMLElem
     if (!scroller) {
       el.removeAttribute('data-scrolled')
       el.removeAttribute('data-more')
+      el.removeAttribute('data-tucked')
       return
     }
+    const show = () => {
+      el.removeAttribute('data-tucked')
+      went.current.run = 0
+    }
+    went.current.at = scroller.scrollTop
     const mark = () => {
-      el.toggleAttribute('data-scrolled', scroller.scrollTop > 1)
-      el.toggleAttribute('data-more', scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1)
+      const at = scroller.scrollTop
+      const more = at + scroller.clientHeight < scroller.scrollHeight - 1
+      el.toggleAttribute('data-scrolled', at > 1)
+      el.toggleAttribute('data-more', more)
+      if (EDGES !== '1') return
+      const step = at - went.current.at
+      went.current.at = at
+      // at either end the head and the foot are there
+      if (at < 4 || !more) return show()
+      if (!step) return
+      // a turn starts the count again
+      const { run } = went.current
+      went.current.run = Math.sign(step) === Math.sign(run) ? run + step : step
+      if (went.current.run > TUCK_DOWN) el.setAttribute('data-tucked', '')
+      else if (went.current.run < -TUCK_UP) show()
     }
     mark()
     scroller.addEventListener('scroll', mark, { passive: true })
@@ -113,9 +155,17 @@ function useEdges(column: RefObject<HTMLElement | null>, box: RefObject<HTMLElem
     const grows = new ResizeObserver(mark)
     grows.observe(scroller)
     for (const child of scroller.children) grows.observe(child)
+    // the keyboard going into the head or the foot, or the mouse up at the window's top edge, brings them back
+    const into = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('.column-head, .column-foot, .column-reveal')) show()
+    }
+    el.addEventListener('focusin', into)
+    el.addEventListener('pointerover', into)
     return () => {
       scroller.removeEventListener('scroll', mark)
       grows.disconnect()
+      el.removeEventListener('focusin', into)
+      el.removeEventListener('pointerover', into)
     }
   })
 }
@@ -204,9 +254,9 @@ export function WideLayout(props: WideProps) {
     } else if (cards) {
       const card = find(cards, 'data-slot')?.querySelector<HTMLElement>('.station-card')
       const top = card ? topIn(cards, card) : 0
-      // (the cards go on under the foot, to the column's bottom edge)
-      const hidden = top + (card?.offsetHeight ?? 0) > cards.clientHeight - WIDE.foot - 24
-      cards.scrollTop = hidden ? top - head - WIDE.railTop : 0
+      const under = underEdges(false, head)
+      const hidden = top + (card?.offsetHeight ?? 0) > cards.clientHeight - under.bottom - 24
+      cards.scrollTop = hidden ? top - under.top - WIDE.railTop : 0
     }
     // (otherwise the panel is where its style puts it)
     if (!plays || !rows || !cards || !copies || !box || !roll) return
@@ -247,6 +297,7 @@ export function WideLayout(props: WideProps) {
         ? (listed ? listedIn(ranking) : ranking.cards).map((ranked) => ranked.station.id)
         : []
   const escaped = activeId ? CSS.escape(activeId) : ''
+  const under = underEdges(listed, head)
   useFollow({
     box: listed ? list : rail,
     selector: !activeId ? null : listed ? `[data-row="${escaped}"]` : `[data-slot="${escaped}"] > .station-card`,
@@ -255,10 +306,9 @@ export function WideLayout(props: WideProps) {
     activeId,
     openId,
     place: activeId ? ids.indexOf(activeId) : -1,
-    // the cards pass under the column's head, so "in view" is the part under it
-    above: listed ? 6 : head + WIDE.railTop,
-    // the cards also pass under the foot, down to the column's bottom edge
-    below: listed ? 8 : WIDE.foot + WIDE.railBottom + 12,
+    // what passes under the column's head and foot is not in view
+    above: under.top + (listed ? 6 : WIDE.railTop),
+    below: under.bottom + (listed ? 8 : WIDE.railBottom + 12),
     still,
     paused: morphing,
   })
@@ -328,7 +378,6 @@ export function WideLayout(props: WideProps) {
         aria-label="Stations"
         data-view={view}
         data-edges={EDGES}
-        data-ref-row={picked ? '' : undefined}
         style={{ '--column-head': `${head}px` } as React.CSSProperties}
       >
         {/* first in the column: the keyboard reaches the two views before the stations they show */}
@@ -385,6 +434,8 @@ export function WideLayout(props: WideProps) {
         {/* the copies that play the cards turning into rows (viewMorph): over the panel, under the head */}
         <div ref={layer} className="column-morph" aria-hidden inert />
         <SourceLine className="column-foot" outOfDateSince={outOfDateSince} />
+        {/* with the first treatment of the edges: the mouse up here brings the head back */}
+        {EDGES === '1' && <div className="column-reveal" aria-hidden />}
       </aside>
 
       <MapHints shown={shown} stations={stations} fuel={settings.fuel} />
