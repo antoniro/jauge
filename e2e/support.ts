@@ -163,6 +163,11 @@ export async function openWithPosition(page: Page, options: Parameters<typeof pr
  * camera on what it shows only once it has (unless the person moved the map first). Stopped means its signs,
  * bubbles and dots are there and have not moved for a few frames, each on whole pixels: MapLibre rounds where it
  * puts them only once the map stops, so one still between two pixels means the map has not finished moving.
+ *
+ * A test that taps something and then takes a picture waits for this first. Otherwise the picture depends on
+ * whether the map loaded before the tap or after it: what the map shows depends on where it was before (price tags
+ * or town bubbles at the same zoom, `bandAt`; a station tapped in a place keeps any closer zoom), and which came
+ * first changes with how busy the machine is.
  */
 export async function mapAtRest(page: Page) {
   const atRest = () =>
