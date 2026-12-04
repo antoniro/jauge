@@ -20,13 +20,13 @@ export interface Roads {
 }
 
 /** What a question asked: from where, how far, which stations. */
-interface Asked {
+export interface Asked {
   from: string
   km: number
   ids: ReadonlySet<string>
 }
 
-interface Answered {
+export interface Answered {
   roads: RoadDistances | null
   /** what it answers; null once it is worth asking again */
   asked: Asked | null
@@ -36,6 +36,40 @@ interface Answered {
 }
 
 const keyOf = (p: Point) => `${p.lat},${p.lon}`
+
+/**
+ * What is known once the worker answers `question`. When the tiles could not all be had, the road distances already
+ * measured from that very point stay (they are right): the stations they miss stay estimated until it is asked again,
+ * instead of every card going back to its estimate.
+ */
+export function received(before: Answered, question: Asked, reply: MeasureAnswer): Answered {
+  const byId =
+    reply.distances &&
+    new Map<string, RoadDistance>(reply.distances.map(([id, km, highwayKm]) => [id, { km, highwayKm }]))
+  const kept = reply.retry && byId && before.roads && keyOf(before.roads.from) === question.from ? before.roads : null
+  return {
+    roads: kept ?? (byId && { from: reply.from, byId }),
+    asked: question,
+    unavailable: byId == null,
+    retry: reply.retry,
+  }
+}
+
+/**
+ * Where the question for `fromKey`, `km` around it, these stations, stands. Covered: answered, nothing to ask now.
+ * Measuring: its distances are still to come, also while the tiles that could not be had wait to be asked again (what
+ * is shown meanwhile is not final). Unavailable: there are no tiles to measure on.
+ */
+export function progress(answered: Answered, fromKey: string | null, km: number, near: Station[]) {
+  const done = answered.asked
+  // a wider answer from the same point covers a narrower question, and new prices for the same stations need none
+  const covered = done != null && done.from === fromKey && done.km >= km && near.every((s) => done.ids.has(s.id))
+  return {
+    covered,
+    measuring: fromKey != null && (!covered || (answered.retry && !answered.unavailable)),
+    unavailable: covered && answered.unavailable,
+  }
+}
 
 /**
  * Asks for the road distance of every station within `radiusKm` of `from` (a straight line: no station is closer by
@@ -50,9 +84,7 @@ export function useRoadDistances(from: Point | null, stations: Station[], radius
   const km = Math.min(MOST_KM, radiusKm)
   const near = useMemo(() => (from ? stations.filter((s) => straightKm(from, s) <= km) : []), [from, stations, km])
   const fromKey = from && keyOf(from)
-  // a wider answer from the same point covers a narrower question, and new prices for the same stations need none
-  const done = answered.asked
-  const covered = done != null && done.from === fromKey && done.km >= km && near.every((s) => done.ids.has(s.id))
+  const { covered, measuring, unavailable } = progress(answered, fromKey, km, near)
   // an answer for a starting point left behind is of no use: the ranking only uses distances from its own
   const current = useRef(fromKey)
   useEffect(() => {
@@ -83,15 +115,7 @@ export function useRoadDistances(from: Point | null, stations: Station[], radius
         // questions asked before it were skipped by the worker: only the latest is answered
         for (const id of asked.current.keys()) if (id <= data.id) asked.current.delete(id)
         if (!question || question.from !== current.current) return
-        const byId =
-          data.distances &&
-          new Map<string, RoadDistance>(data.distances.map(([id, km, highwayKm]) => [id, { km, highwayKm }]))
-        setAnswered({
-          roads: byId && { from: data.from, byId },
-          asked: question,
-          unavailable: byId == null,
-          retry: data.retry,
-        })
+        setAnswered((before) => received(before, question, data))
       }
     }
     const id = ++lastId.current
@@ -106,5 +130,5 @@ export function useRoadDistances(from: Point | null, stations: Station[], radius
     worker.current.postMessage(ask)
   }, [from, near, km, covered])
 
-  return { roads: answered.roads, measuring: from != null && !covered, unavailable: covered && answered.unavailable }
+  return { roads: answered.roads, measuring, unavailable }
 }

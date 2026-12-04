@@ -185,10 +185,19 @@ function area<T extends { station: Station; km: number }>(
   return { ref, radiusKm, limitKm }
 }
 
-/** How far `rank` compares stations (its `radiusKm`), without comparing them. Null when no station sells the fuel. */
+/**
+ * How far `rank` compares stations (its `radiusKm`), without comparing them: as far as road distances are needed.
+ * A picked reference whose estimate is past the limit of a reference may still be within it by road, if its straight
+ * line is: the area then reaches it, so that its road distance is measured before the ranking lets it go. Null when
+ * no station sells the fuel.
+ */
 export function areaKm(input: Pick<RankInput, 'stations' | 'from' | 'fuel' | 'radiusKm' | 'referenceId' | 'roads'>) {
   const sorted = selling(input)
-  return sorted.length ? area(sorted, input.radiusKm, input.referenceId).radiusKm : null
+  if (!sorted.length) return null
+  const { radiusKm, limitKm } = area(sorted, input.radiusKm, input.referenceId)
+  const picked = sorted.find((x) => x.estimated && x.station.id === input.referenceId)
+  const straight = picked ? straightKm(input.from, picked.station) : Infinity
+  return straight <= limitKm ? Math.max(radiusKm, Math.ceil(straight)) : radiusKm
 }
 
 /** Null when no station sells the fuel. */

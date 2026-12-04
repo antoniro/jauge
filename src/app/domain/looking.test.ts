@@ -132,4 +132,18 @@ describe('how far road distances are needed', () => {
     expect(reachOf(five, atPosition(), choices, { from: HERE, byId })).toBe(25)
     expect(reachOf(five, atPosition(), choices)).toBe(10)
   })
+  it('out to a picked reference that may be within reach by road, though not by its estimate', () => {
+    // 45 km in a straight line: ≈ 58,5 km by the estimate, past the 50 km a reference can be; by road, maybe not
+    const picked = station('picked', 45 / 111.2, 140)
+    expect(reachOf([...five, picked], atPosition('picked'), choices)).toBeGreaterThanOrEqual(45)
+    // measured: 49 km by road, within reach, and compared as far as its own area goes
+    const byId = new Map([
+      ...five.map((s) => [s.id, { km: 3, highwayKm: 0 }] as const),
+      ['picked', { km: 49, highwayKm: 40 }],
+    ])
+    expect(reachOf([...five, picked], atPosition('picked'), choices, { from: HERE, byId })).toBe(50)
+    // 55 km in a straight line: past the limit whatever the road
+    const far = station('far', 55 / 111.2, 140)
+    expect(reachOf([...five, far], atPosition('far'), choices)).toBe(10)
+  })
 })
