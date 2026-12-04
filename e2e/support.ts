@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
 /** Thursday 26 November 2026, 16:30 in Quebec. */
-const NOW = new Date('2026-11-26T21:30:00Z')
+export const NOW = new Date('2026-11-26T21:30:00Z')
 const stations = readFileSync(new URL('./fixtures/stations.json', import.meta.url), 'utf8')
 /** Every station gets the same short history: first seen on the 24th, two changes since. `{R}` is its current price. */
 const history = (price: (fuel: string) => string) =>

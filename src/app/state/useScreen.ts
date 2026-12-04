@@ -77,8 +77,12 @@ export function useScreen(stations: Station[], choices: Choices) {
     [stations, screen.looking, choices, ownRoads],
   )
   if (reachKm !== measuredKm) setMeasuredKm(reachKm)
-  /** the road distances from `p` are in, for every station asked for now */
-  const measuredFrom = (p: Point | null) => p != null && !measuring && roads != null && keyOf(roads.from) === keyOf(p)
+  /**
+   * the road distances from `p` are in, for every station needed now: also once the area needed grew (Auto widened to
+   * 25 km, by the estimates or by the road distances themselves) and the wider question is not asked yet
+   */
+  const measuredFrom = (p: Point | null) =>
+    p != null && !measuring && reachKm <= measuredKm && roads != null && keyOf(roads.from) === keyOf(p)
 
   // A new starting point waits for its road distances, up to WAIT_FOR_ROADS_MS: meanwhile the ranking stays as it
   // was. Past that it shows with estimates, and the distances come in when they arrive.
@@ -95,6 +99,9 @@ export function useScreen(stations: Station[], choices: Choices) {
     const held = screens.holding(screen.looking, rankedFrom.looking)
     if (ready || held === screen.looking) setRankedFrom({ key: startKey, looking: screen.looking })
     else ranked = held
+  } else if (rankedFrom.looking !== screen.looking) {
+    // the same starting point, or still none (nowhere, then a place, then another): what is held next is this
+    setRankedFrom({ key: startKey, looking: screen.looking })
   }
   const held = ranked !== screen.looking
   useEffect(() => {
@@ -112,8 +119,12 @@ export function useScreen(stations: Station[], choices: Choices) {
     key: null,
     frontId: null,
   })
+  // The pin lasts while nothing else is selected: unfolding the pinned card, or reporting its price, keeps it.
   const [pin, setPin] = useState<{ key: string | null; id: string } | null>(null)
-  const pinned = screen.selectedId == null && pin != null && pin.key === (held ? rankedFrom.key : startKey)
+  const pinned =
+    pin != null &&
+    pin.key === (held ? rankedFrom.key : startKey) &&
+    (screen.selectedId == null || screen.selectedId === pin.id)
   const selectedId = screen.selectedId ?? (pinned ? pin.id : null)
 
   const shown = useMemo(
@@ -122,19 +133,28 @@ export function useScreen(stations: Station[], choices: Choices) {
   )
   const front = screens.frontCard(shown, selectedId)
   const frontId = shown.kind === 'ranking' ? (shown.cards[front]?.station.id ?? null) : null
-  if (pin && !pinned) setPin(null)
+  // let go once another station is selected, or once the final ranking puts another card in front (the pinned one
+  // lost its price, say)
+  if (pin && (!pinned || (final && frontId !== pin.id))) setPin(null)
+  // the distances that just arrived would take away the card in front (selected or unfolded too): it is pinned
+  const pinning =
+    estimated.key != null &&
+    estimated.key === startKey &&
+    final &&
+    !pinned &&
+    estimated.frontId != null &&
+    estimated.frontId !== frontId
   if (!held && shown.kind === 'ranking' && !measuredFrom(start)) {
     if (estimated.key !== startKey || estimated.frontId !== frontId) setEstimated({ key: startKey, frontId })
   } else if (estimated.key != null) {
-    if (estimated.key === startKey && final && !pinned && estimated.frontId && estimated.frontId !== frontId)
-      setPin({ key: startKey, id: estimated.frontId })
+    if (pinning) setPin({ key: startKey, id: estimated.frontId! })
     setEstimated({ key: null, frontId: null })
   }
 
   // Once the ranking is final: a picked reference the ranking ignores is forgotten, and so is a selected station that
-  // lost its card; a price report about a station that lost its price for this fuel closes. (React redraws before
-  // anything is shown.)
-  let next = final ? screens.forgetHiddenSelection(screens.forgetIgnoredPick(screen, shown), shown) : screen
+  // lost its card (not one being pinned now: it keeps its card, open or not); a price report about a station that
+  // lost its price for this fuel closes. (React redraws before anything is shown.)
+  let next = final && !pinning ? screens.forgetHiddenSelection(screens.forgetIgnoredPick(screen, shown), shown) : screen
   const report = screens.reported(next, stations, choices.fuel)
   if (next.sheet === 'report' && report == null) next = { ...next, sheet: null }
   if (next !== screen) setScreen(next)
@@ -254,7 +274,8 @@ export function useScreen(stations: Station[], choices: Choices) {
       wander: (away: Place | null) => setScreen((s) => screens.wander(s, away)),
       pick: (id: string) => {
         showOnMap()
-        setPin(null)
+        // the pinned card tapped stays pinned: it is the one selected
+        setPin((now) => (now?.id === id ? now : null))
         setScreen((s) => screens.pick(s, shown, id, around))
       },
       select: (id: string) => {

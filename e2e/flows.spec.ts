@@ -5,6 +5,7 @@ import {
   FEED,
   feedAsOf,
   mapAtRest,
+  NOW,
   openAtBrossard,
   openFromFurtherOut,
   openWithPosition,
@@ -1550,6 +1551,64 @@ test.describe('road distances', () => {
     const seen: string[] = await page.evaluate('window.seen')
     expect(seen.length).toBeGreaterThan(0)
     expect(seen.filter((km) => km.startsWith('≈'))).toEqual([])
+  })
+
+  test('when they widen the area, the wider area is waited for too: no estimate shows meanwhile', async ({ page }) => {
+    // the most estimates shown at once, on the cards and in the list
+    await page.addInitScript(`
+      window.most = 0
+      new MutationObserver(() => {
+        const shown = [...document.querySelectorAll('article .go-button small, .list-row-main small span')]
+        window.most = Math.max(window.most, shown.filter((km) => km.textContent.startsWith('≈')).length)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    `)
+    // south of Brossard: eight stations within 10 km by the estimates, three by road, so the area reaches 25 km
+    // the page's clock stands still: the half-second wait never runs out, only the road distances end it
+    await prepare(page, { roads: true, timers: true })
+    await page.clock.pauseAt(new Date(NOW.getTime() + 1000))
+    await page.context().grantPermissions(['geolocation'])
+    await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
+    await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
+    await page.goto('/')
+    await expect(page.getByText('à moins de 25 km').first()).toBeVisible()
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
+    await page.waitForTimeout(1000)
+    const shown = page.locator('article .go-button small, .list-row-main small span')
+    const left = (await shown.allTextContents()).filter((km) => km.startsWith('≈')).length
+    expect(await page.evaluate('window.most')).toBe(left)
+  })
+
+  test('a station tapped in a place chosen from nowhere waits for them too', async ({ page }, info) => {
+    // the most estimates shown at once, on the cards and in the list
+    await page.addInitScript(`
+      window.most = 0
+      new MutationObserver(() => {
+        const shown = [...document.querySelectorAll('article .go-button small, .list-row-main small span')]
+        window.most = Math.max(window.most, shown.filter((km) => km.textContent.startsWith('≈')).length)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    `)
+    await prepare(page, { roads: true, timers: true })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Choisir un endroit' }).click()
+    await page.getByPlaceholder('Ville ou village').fill('bross')
+    await page.getByRole('button', { name: /Brossard/ }).click()
+    await expect(page.getByText('autour de Brossard').first()).toBeVisible()
+    await expect(page.locator('.welcome')).toHaveCount(0)
+    await openList(page, info.project.name === 'wide')
+    // from the tap until the ranking shows, the page's clock stands still: the half-second wait never runs out, only
+    // the road distances end it
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await page
+      .getByRole('button', { name: /Partir de cette station/ })
+      .nth(3)
+      .click()
+    await expect(page.getByText(/à moins de \d+ km/).first()).toBeVisible()
+    await page.clock.resume()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await page.waitForTimeout(1000)
+    const shown = page.locator('article .go-button small, .list-row-main small span')
+    const left = (await shown.allTextContents()).filter((km) => km.startsWith('≈')).length
+    expect(await page.evaluate('window.most')).toBe(left)
   })
 
   test('arriving late, they replace the estimates without taking away the card in front', async ({ page }, info) => {
