@@ -1563,6 +1563,24 @@ test.describe('road distances', () => {
     const after = await page.locator('.station-list .list-row-main b').allInnerTexts()
     expect(after).not.toEqual(before)
   })
+
+  test('the card kept in front when they arrived late lets go at the next starting point', async ({ page }) => {
+    // a little cheaper, Marie-Victorin is the best fill-up by the estimates, but much farther by road
+    const prices = (stations: Saved[]) => {
+      stations.find((s) => s.a.startsWith('7825 boul. Marie-Victorin'))!.p.R = 135
+    }
+    await openWithPosition(page, { roads: true, roadsAfterMs: 2500, prices })
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(frontCard(page)).toContainText('7825 boul. Marie-Victorin')
+    // the road distances make another station the best fill-up, but the card in front stays
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/, { timeout: 10_000 })
+    await expect(frontCard(page)).toContainText('7825 boul. Marie-Victorin')
+    await expect(frontCard(page)).not.toContainText('Le meilleur plein')
+    // three kilometres north: the best fill-up from there is in front
+    await page.context().setGeolocation({ latitude: 45.4844, longitude: -73.4645 })
+    await expect(frontCard(page)).toContainText('Le meilleur plein', { timeout: 10_000 })
+  })
 })
 
 test.describe('settings', () => {

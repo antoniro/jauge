@@ -68,6 +68,8 @@ export interface RankInput {
   referenceId: string | null
   /** a station to compare even beyond the area (the one in front, just released as the reference) */
   keepId?: string | null
+  /** ...and even past the limit of a reference: the card in front when road distances moved it there (useScreen) */
+  keepPastLimit?: boolean
   /** road distances, when they were measured from `from`; otherwise every distance is the estimate */
   roads?: RoadDistances | null
 }
@@ -149,36 +151,56 @@ export function tooFarToDriveFor(position: Point, station: Station, { stations, 
  */
 export const toCents = (cents: number) => Math.sign(cents) * Math.floor(Math.abs(cents) + 0.5 + 1e-6) || 0
 
-/** Null when no station sells the fuel. */
-export function rank(input: RankInput): Ranking | null {
-  const { fuel, fillLitres } = input
-  const use = consumptionOf({ consumption: input.consumption, consumptionSplit: input.consumptionSplit ?? null })
-  const byId = measuredFrom(input.roads, input.from)
-  const selling = input.stations
+/** The stations selling the fuel, closest first, with their trip from the starting point. */
+function selling({ stations, from, fuel, roads }: Pick<RankInput, 'stations' | 'from' | 'fuel' | 'roads'>) {
+  const byId = measuredFrom(roads, from)
+  return stations
     .filter((s) => s.prices[fuel] != null)
     .map((station) => {
-      const trip = tripTo(input.from, station, byId)
+      const trip = tripTo(from, station, byId)
       return { station, price: station.prices[fuel]!, km: trip.km, trip, estimated: trip.highwayKm == null }
     })
     .sort((a, b) => a.km - b.km)
-  if (!selling.length) return null
+}
 
-  const kms = selling.map((x) => x.km)
-  let radiusKm = searchRadiusKm(kms, input.radiusKm)
+/** The reference, how far stations are compared, and how far a reference can be, among stations closest first. */
+function area<T extends { station: Station; km: number }>(
+  sorted: T[],
+  radiusSet: number | null,
+  referenceId: string | null,
+) {
+  const kms = sorted.map((x) => x.km)
+  let radiusKm = searchRadiusKm(kms, radiusSet)
   const limitKm = reachKm(kms, radiusKm)
-  const asked = input.referenceId ? selling.find((x) => x.station.id === input.referenceId) : undefined
+  const asked = referenceId ? sorted.find((x) => x.station.id === referenceId) : undefined
   // a reference too far to drive for (tooFarToDriveFor) is no longer where the person would go
   const picked = asked && asked.km <= limitKm ? asked : undefined
-  const ref = picked ?? selling[0]
+  const ref = picked ?? sorted[0]
   // The person would drive to the reference anyway: every station on this side of it, and the ones around it,
   // can be the better fill-up. So for a picked reference, or one beyond the radius (in the countryside), the area
   // reaches past the reference by the search radius. Whole km, so "à moins de 37 km" is true both ways.
   // It stops at the limit of a reference: a station past it is too far to drive for, so it gets no card, and
   // tapping it or "Ma référence" on it do the same thing (it becomes the starting point).
   if (picked || ref.km > radiusKm) radiusKm = Math.max(radiusKm, Math.min(limitKm, Math.ceil(ref.km + radiusKm)))
-  const inside = selling.filter((x) => x.km <= radiusKm)
+  return { ref, radiusKm, limitKm }
+}
 
-  const compare = ({ trip, ...x }: (typeof selling)[number]): Ranked => {
+/** How far `rank` compares stations (its `radiusKm`), without comparing them. Null when no station sells the fuel. */
+export function areaKm(input: Pick<RankInput, 'stations' | 'from' | 'fuel' | 'radiusKm' | 'referenceId' | 'roads'>) {
+  const sorted = selling(input)
+  return sorted.length ? area(sorted, input.radiusKm, input.referenceId).radiusKm : null
+}
+
+/** Null when no station sells the fuel. */
+export function rank(input: RankInput): Ranking | null {
+  const { fillLitres } = input
+  const use = consumptionOf({ consumption: input.consumption, consumptionSplit: input.consumptionSplit ?? null })
+  const sorted = selling(input)
+  if (!sorted.length) return null
+  const { ref, radiusKm, limitKm } = area(sorted, input.radiusKm, input.referenceId)
+  const inside = sorted.filter((x) => x.km <= radiusKm)
+
+  const compare = ({ trip, ...x }: (typeof sorted)[number]): Ranked => {
     // the reference is where the person would have gone anyway, so a closer station saves the driving in between
     const extraKm = (x.km - ref.km) * 2
     // the litres burned there and back (or not burned), each road at its own consumption, at the reference's price
@@ -200,7 +222,9 @@ export function rank(input: RankInput): Ranking | null {
   // on equal cents the reference comes first: a station that saves nothing is not a better fill-up than it
   list.sort((a, b) => b.realCents - a.realCents || +b.isReference - +a.isReference || a.km - b.km)
   const keep = input.keepId && !list.some((r) => r.station.id === input.keepId)
-  const kept = keep ? selling.find((x) => x.station.id === input.keepId && x.km <= limitKm) : undefined
+  const kept = keep
+    ? sorted.find((x) => x.station.id === input.keepId && (input.keepPastLimit || x.km <= limitKm))
+    : undefined
   return kept ? { list, reference, radiusKm, kept: compare(kept) } : { list, reference, radiusKm }
 }
 

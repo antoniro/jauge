@@ -6,7 +6,7 @@ import type { CityHighway } from './fuel'
 import type { Place } from './places'
 import { around } from './places'
 import type { Ranked, Ranking, RoadDistances } from './ranking'
-import { rank } from './ranking'
+import { areaKm, rank } from './ranking'
 import type { Fuel, Point, Station } from './station'
 
 export type Looking =
@@ -71,9 +71,17 @@ export function startOf(stations: Station[], looking: Looking, fuel: Fuel): Poin
   return station?.prices[fuel] == null ? null : station
 }
 
+/** The starting point and the reference to rank from; null when there is nothing to rank. */
+function rankedFrom(stations: Station[], looking: Looking, fuel: Fuel) {
+  if (looking.at === 'position') return { start: looking.position, referenceId: looking.referenceId }
+  const start = startOf(stations, looking, fuel)
+  return start && looking.at === 'place' ? { start, referenceId: looking.startId } : null
+}
+
 /**
  * `roads` are the road distances measured last: they count only if they were measured from the starting point
- * (ranking.ts); otherwise distances are estimated.
+ * (ranking.ts); otherwise distances are estimated. `pinned`: the selected station keeps its card even past the
+ * limit of a reference (the card in front when road distances arrived, useScreen).
  */
 export function show(
   stations: Station[],
@@ -81,30 +89,26 @@ export function show(
   choices: Choices,
   selectedId: string | null = null,
   roads: RoadDistances | null = null,
+  pinned = false,
 ): Shown {
   if (looking.at === 'nowhere' || !stations.length) return NOTHING
-
-  let start: Point
-  let referenceId: string | null
-  if (looking.at === 'position') {
-    start = looking.position
-    referenceId = looking.referenceId
-  } else {
-    const station = stations.find((s) => s.id === looking.startId)
-    // no starting point yet, or one that does not sell this fuel
-    if (station?.prices[choices.fuel] == null) {
-      const reachKm = choices.radiusKm ?? OVERVIEW_KM
-      return {
-        kind: 'overview',
-        place: looking.place,
-        stations: around(stations, looking.place, choices.fuel, reachKm),
-      }
-    }
-    start = station
-    referenceId = station.id
+  const from = rankedFrom(stations, looking, choices.fuel)
+  if (!from) {
+    // a place with no starting point yet, or one that does not sell this fuel
+    const reachKm = choices.radiusKm ?? OVERVIEW_KM
+    if (looking.at !== 'place') return NOTHING
+    return { kind: 'overview', place: looking.place, stations: around(stations, looking.place, choices.fuel, reachKm) }
   }
-
-  const ranking = rank({ stations, from: start, ...choices, referenceId, keepId: selectedId, roads })
+  const { start, referenceId } = from
+  const ranking = rank({
+    stations,
+    from: start,
+    ...choices,
+    referenceId,
+    keepId: selectedId,
+    keepPastLimit: pinned,
+    roads,
+  })
   if (!ranking) return NOTHING
   const referencePicked = ranking.reference.station.id === referenceId
   return {
@@ -115,6 +119,25 @@ export function show(
     best: ranking.list[0],
     cards: cardsOf(ranking, referencePicked, selectedId),
   }
+}
+
+/**
+ * How far `show` compares stations, worked out without comparing them, with these road distances: as far as road
+ * distances are needed. For an overview, or nothing ranked, the radius set (10 km in Auto).
+ */
+export function reachOf(stations: Station[], looking: Looking, choices: Choices, roads: RoadDistances | null = null) {
+  const from = rankedFrom(stations, looking, choices.fuel)
+  const km =
+    from &&
+    areaKm({
+      stations,
+      from: from.start,
+      fuel: choices.fuel,
+      radiusKm: choices.radiusKm,
+      referenceId: from.referenceId,
+      roads,
+    })
+  return km ?? choices.radiusKm ?? OVERVIEW_KM
 }
 
 /**

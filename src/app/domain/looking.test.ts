@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HERE, station } from '../testing/stations'
 import type { Choices, Looking, RankingShown } from './looking'
-import { placeName, show, signsOf } from './looking'
+import { placeName, reachOf, show, signsOf } from './looking'
 import type { Place } from './places'
 
 const choices: Choices = { fuel: 'R', fillLitres: 50, consumption: 8, consumptionSplit: null, radiusKm: null }
@@ -118,5 +118,18 @@ describe('the name of where the person is looking', () => {
     expect(placeName(atPosition())).toBe('Ma position')
     expect(placeName(atPlace())).toBe('Brossard')
     expect(placeName({ at: 'nowhere' })).toBe('Où ?')
+  })
+})
+
+describe('how far road distances are needed', () => {
+  const five = [1, 2, 3, 4, 5].map((n) => station(`s${n}`, n / 100, 150))
+  it('as far as the ranking compares stations: in Auto, 10 km with five stations that close', () => {
+    expect(reachOf(five, atPosition(), choices)).toBe(10)
+    expect(reachOf(five, atPlace(), choices)).toBe(10)
+  })
+  it('wider when the road distances leave fewer than five within 10 km: the ranking then reaches 25 km', () => {
+    const byId = new Map(five.map((s, i) => [s.id, { km: i < 2 ? 2 : 15, highwayKm: 0 }]))
+    expect(reachOf(five, atPosition(), choices, { from: HERE, byId })).toBe(25)
+    expect(reachOf(five, atPosition(), choices)).toBe(10)
   })
 })
