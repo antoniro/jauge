@@ -4,9 +4,10 @@
 // Usage: node scripts/roads/build.mjs <read_osm.py's folder> <extract outline .poly> <stations.json> <out folder>
 // Writes into <out folder>: index.json, one <x>_<y>.bin.gz per tile, stations.json (where each station meets its
 // road), LICENSE.txt and README.txt (the tiles are OpenStreetMap data, under the ODbL).
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
-import { assemble, snap } from '../../src/app/roads/network.ts'
+import { OFF_ROAD_M, assemble, snap } from '../../src/app/roads/network.ts'
 import { FORMAT, TILE_DEG, decodeTile } from '../../src/app/roads/tile.ts'
 import { buildGraph, insideRings, parsePoly } from './graph.mjs'
 import { cutTiles } from './tiles.mjs'
@@ -20,8 +21,6 @@ const t0 = performance.now()
 const seconds = () => ((performance.now() - t0) / 1000).toFixed(0) + ' s'
 
 const meta = JSON.parse(readFileSync(`${rawDir}/meta.json`, 'utf8'))
-/** The tiles are named after the day the OpenStreetMap data dates from. */
-const version = meta.timestamp.slice(0, 10)
 const lines = (path) =>
   readFileSync(path, 'utf8')
     .split('\n')
@@ -54,7 +53,9 @@ mkdirSync(outDir, { recursive: true })
 const index = {}
 let total = 0
 const decoded = []
+const hash = createHash('sha256')
 for (const [key, t] of tiles) {
+  hash.update(key).update(t.bytes)
   const gz = gzipSync(t.bytes, { level: 9 })
   writeFileSync(`${outDir}/${key}.bin.gz`, gz)
   index[key] = gz.length
@@ -64,7 +65,8 @@ for (const [key, t] of tiles) {
 console.log(`${tiles.size} tiles, ${(total / 1048576).toFixed(2)} MB compressed (${seconds()})`)
 
 // Every station is put on its road now, once, on the whole network: the app only has to look it up. A station
-// added since, or moved, is put on its road by the app itself.
+// added since, or moved, is put on its road by the app itself; one too far from any road is left to the app too,
+// which keeps its estimate.
 const net = assemble(decoded)
 const firsts = [...net.firstEdge].sort((a, b) => a[1] - b[1])
 const tileOfEdge = (e) => {
@@ -82,7 +84,7 @@ const matched = {}
 const far = []
 for (const s of stations) {
   const at = snap(net, s)
-  if (!at) {
+  if (!at || at.offM > OFF_ROAD_M) {
     far.push(s)
     continue
   }
@@ -90,6 +92,11 @@ for (const s of stations) {
   matched[s.id] = [key, at.e - first, Math.round(at.t * 1000) / 1000, s.lat, s.lon]
   if (at.offM > 500) far.push(s)
 }
+/**
+ * The day the OpenStreetMap data dates from, and a fingerprint of what was built: the same data built again with
+ * other stations or other rules is another version, in its own folder, so a phone never mixes tiles of two builds.
+ */
+const version = `${meta.timestamp.slice(0, 10)}-${hash.update(JSON.stringify(matched)).digest('hex').slice(0, 8)}`
 writeFileSync(`${outDir}/stations.json`, JSON.stringify({ version, stations: matched }))
 console.log(
   `${Object.keys(matched).length} of ${stations.length} stations put on a road; ${far.length} more than 500 m from one`,

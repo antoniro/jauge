@@ -11,8 +11,8 @@ Jauge measures how far each station is by road from where the person starts, on 
 1. Downloads Geofabrik's extract of Quebec (`quebec-latest.osm.pbf`, about 1,2 GB) and its outline (`quebec.poly`), and the latest stations from the `data` branch. Geofabrik turns some of GitHub's machines away; the job then takes OpenStreetMap France's extract of the same map, with its own outline.
 2. `read_osm.py` (Python, [pyosmium](https://osmcode.org/pyosmium/)) reads every road a car could use, its nodes and the tags the rules need, and the nodes that are barriers or traffic lights. About a minute, 4,3 GB of memory.
 3. `build.mjs` (Node) builds the network, cuts it into tiles, puts each station on its road, and writes the folder below. About 20 seconds.
-4. The folder is published as a release of this repository, `roads-<date of the OpenStreetMap data>`, with one file, `roads-<date>.tar.gz`.
-5. The job starts the checks on `main`, whose last step puts the newest release's tiles on the site, under `roads/<date>/`, with a copy of its `index.json` as `roads/latest.json`.
+4. The folder is published as a release of this repository, `roads-<version>`, with one file, `roads-<version>.tar.gz`. The version is the date of the OpenStreetMap data and a fingerprint of the tiles and station matches (`2026-12-03-1a2b3c4d`): the same map built again with other stations or other rules is a new version in its own folder, so a phone never mixes the tiles of two builds. A release is never replaced; a run that builds the very same tiles publishes nothing.
+5. The job starts the checks on `main`, whose last step puts the newest release's tiles on the site, under `roads/<version>/`, with a copy of its `index.json` as `roads/latest.json`.
 
 So the site always serves the tiles of the newest release; the app reads `roads/latest.json` to know which.
 
@@ -47,13 +47,13 @@ The extract stops at its outline of Quebec, a little past the border. Roads that
 
 ## Files
 
-`roads/<date>/`:
+`roads/<version>/`:
 
 | File | What it holds |
 |---|---|
 | `index.json` | `{ format, version, tileDeg, osm, tiles: { "<x>_<y>": compressed size } }`: the tiles that exist (others are water or outside Quebec) |
 | `<x>_<y>.bin.gz` | One tile, gzipped. `x` and `y` are the longitude and latitude divided by 0,25° and rounded down: `-296_185.bin.gz` covers 46,25° to 46,5° N, 74° to 73,75° W |
-| `stations.json` | Where each station meets its road: `{ version, stations: { "<id>": [tile, edge in that tile, how far along it (0 to 1), lat, lon] } }`. A station added or moved since is put on its road by the app |
+| `stations.json` | Where each station meets its road: `{ version, stations: { "<id>": [tile, edge in that tile, how far along it (0 to 1), lat, lon] } }`. A station added or moved since is put on its road by the app; one more than 2 km from any road is not in it, and keeps its estimate |
 | `LICENSE.txt`, `README.txt` | The licence (below) and where the tiles come from |
 
 Quebec is about 1 300 tiles, 3,3 MB in all; around Montréal, a 10 km search needs about 0,7 MB, 25 km about 0,85 MB.

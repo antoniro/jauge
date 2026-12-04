@@ -137,6 +137,8 @@ export interface Snap {
 
 /** How far from a street a person or a station can be for a motorway beside them to be ignored. */
 export const STREET_WITHIN_M = 150
+/** A point farther than this from any road is not on the network: its distance stays estimated. */
+export const OFF_ROAD_M = 2000
 
 /**
  * The nearest road to a point, on the straight chord of its edges. Motorways and expressways only when no other road
