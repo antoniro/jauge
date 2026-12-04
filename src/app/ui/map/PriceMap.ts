@@ -40,6 +40,7 @@ import {
   free,
   positionBox,
   quietBox,
+  regionLabel,
   signBox,
   sureBubbleBox,
 } from './declutter'
@@ -97,11 +98,6 @@ const AREA_MARGIN = 90
 const BUBBLE_ASIDE = 48
 /** And light tags this far: a tag stands above its station, so it would otherwise appear already inside the screen. */
 const QUIET_MARGIN = 40
-const SHORT_REGION: Record<string, string> = {
-  'Gaspésie-Îles-de-la-Madeleine': 'Gaspésie',
-  'Saguenay-Lac-Saint-Jean': 'Saguenay',
-  'Abitibi-Témiscamingue': 'Abitibi',
-}
 
 /** "Chercher ici" is offered once the starting point is off screen and at least this far from the middle of the map. */
 const AWAY_KM = 1.5
@@ -830,7 +826,8 @@ export class PriceMap {
           // close enough for the towns of the region to show
           if (region) this.stepInto(region, REGIONS_BELOW_ZOOM + 0.6)
         }
-        return this.pin(areaBubble('region', SHORT_REGION[name] ?? name, name, price, zoomIn), { lat, lon }, 'center')
+        const label = regionLabel(name, this.nameWidth)
+        return this.pin(areaBubble('region', label, name, price, zoomIn), { lat, lon }, 'center')
       },
       (el, region) => repriceBubble(el, region.name, region.price),
     )

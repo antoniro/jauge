@@ -250,6 +250,20 @@ export function nameLines(name: string, widthOf: (text: string) => number = abou
 }
 
 /**
+ * The name a region bubble writes: the whole name, on two lines when it needs them ("Saguenay–Lac-" over
+ * "Saint-Jean"); only when even two lines cannot hold it, what comes before its first hyphen ("Gaspésie" for
+ * "Gaspésie–Îles-de-la-Madeleine"). `widthOf` measures a piece of text, in px.
+ */
+export function regionLabel(name: string, widthOf: (text: string) => number = aboutAsWide) {
+  if (widthOf(name) <= BUBBLE.widest) return name
+  const onTwoLines = [...name.matchAll(/[-–\s]/g)].some(({ index }) => {
+    const cut = index + 1
+    return Math.max(widthOf(name.slice(0, cut).trimEnd()), widthOf(name.slice(cut))) <= BUBBLE.widest
+  })
+  return onTwoLines ? name : name.split(/[-–]/)[0]
+}
+
+/**
  * The room a town bubble will take, worked out before it is drawn: its text and the air kept around it. Two
  * bubbles whose rooms overlap could not both be shown, so the less important one is not put on the map at all.
  */

@@ -11,6 +11,7 @@ import {
   free,
   nameLines,
   positionBox,
+  regionLabel,
   signBox,
   sureBubbleBox,
 } from './declutter'
@@ -468,5 +469,18 @@ describe('the reference sign', () => {
     for (const { side, push } of REFERENCE_PLACES) {
       expect(signBox(0, 0, false, true, side, push)).toMatchObject({ width: 74, height: 52 })
     }
+  })
+})
+
+describe('the name on a region bubble', () => {
+  it('is the whole name, on one line or two', () => {
+    expect(regionLabel('Estrie')).toBe('Estrie')
+    expect(regionLabel('Capitale-Nationale')).toBe('Capitale-Nationale')
+    expect(regionLabel('Saguenay-Lac-Saint-Jean')).toBe('Saguenay-Lac-Saint-Jean')
+    expect(regionLabel('Abitibi-Témiscamingue')).toBe('Abitibi-Témiscamingue')
+  })
+  it('is cut before its first hyphen only when even two lines cannot hold it', () => {
+    expect(regionLabel('Gaspésie-Îles-de-la-Madeleine')).toBe('Gaspésie')
+    expect(regionLabel('Gaspésie–Îles-de-la-Madeleine')).toBe('Gaspésie')
   })
 })

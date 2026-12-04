@@ -305,7 +305,8 @@
   border-radius: 11px;
 }
 /* a long name takes two lines of about the same length, cut where it has a hyphen or a space; never more */
-.area-bubble.town small {
+.area-bubble.town small,
+.area-bubble.region small {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
