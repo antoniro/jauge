@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import type { Bounds, Place } from '../../domain/places'
 import type { Fuel, Point, Station } from '../../domain/station'
+import { pointed, spot } from '../../state/pointed'
 import type { MapRequest } from '../../state/useScreen'
 import { PriceMap } from './PriceMap'
 
@@ -48,7 +49,16 @@ function ThemedMap(props: Props) {
   useEffect(() => {
     const created = new PriceMap(box.current!, dark)
     map.current = created
-    return () => created.destroy()
+    // the station pointed at lights up on the map, and the map says which price the mouse is on, and where
+    created.onPointed = (id) => pointed.set(id ? { id, from: 'map' } : null)
+    created.onSpot = spot.set
+    const unhear = pointed.subscribe(() => created.pointAt(pointed.get()))
+    return () => {
+      unhear()
+      pointed.set(null)
+      spot.set(null)
+      created.destroy()
+    }
   }, [dark])
   useEffect(() => {
     map.current!.onPick = onPick
