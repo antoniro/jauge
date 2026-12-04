@@ -1,6 +1,8 @@
 // The settings sheet: the fill-up (fuel and litres, the same two as at the top of the screen), the car and what it
 // consumes, the search radius, the maps app for directions, the theme.
 import { FUEL_LABEL } from '../domain/format'
+import type { CityHighway } from '../domain/fuel'
+import { averageOf, splitAverage } from '../domain/fuel'
 import type { Fuel } from '../domain/station'
 import { FUELS } from '../domain/station'
 import type { ChangeSettings, Settings as SettingsType } from '../state/settings'
@@ -18,7 +20,7 @@ const CARS = [
 const MIN_CONSUMPTION = 3
 const MAX_CONSUMPTION = 20
 const STEP = 0.5
-const oneDecimal = new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1 })
+const oneDecimal = new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 interface Props {
   settings: SettingsType
@@ -27,13 +29,48 @@ interface Props {
   onFuel: (fuel: Fuel) => void
 }
 
+/** One more or one less step of consumption, on the half litre. */
+const stepped = (value: number, by: number) =>
+  clamp(Math.round((value + by) / STEP) * STEP, MIN_CONSUMPTION, MAX_CONSUMPTION)
+
+/** − 8,0 L / 100 km +, with what the number is for after it when there are two ("en ville", "sur la route"). */
+function ConsumptionStepper({
+  value,
+  what,
+  onChange,
+}: {
+  value: number
+  what?: string
+  onChange: (n: number) => void
+}) {
+  return (
+    <div className="settings-stepper" role="group" aria-label={what ? `Consommation ${what}` : 'Consommation moyenne'}>
+      <button
+        onClick={() => onChange(stepped(value, -STEP))}
+        disabled={value <= MIN_CONSUMPTION}
+        aria-label={`Consomme moins${what ? ` ${what}` : ''}`}
+      >
+        <IconMinus />
+      </button>
+      <span aria-live="polite">
+        <b>{oneDecimal.format(value)}</b> L / 100 km{what && <>&nbsp;{what}</>}
+      </span>
+      <button
+        onClick={() => onChange(stepped(value, STEP))}
+        disabled={value >= MAX_CONSUMPTION}
+        aria-label={`Consomme plus${what ? ` ${what}` : ''}`}
+      >
+        <IconPlus />
+      </button>
+    </div>
+  )
+}
+
 export function Settings({ settings, onChange, onFuel }: Props) {
-  const { consumption } = settings
+  const { consumption, consumptionSplit: split } = settings
   const car = CARS.find((c) => consumption <= c.upTo)
-  const step = (by: number) => {
-    const halves = Math.round((consumption + by) / STEP) * STEP
-    onChange({ consumption: clamp(halves, MIN_CONSUMPTION, MAX_CONSUMPTION) })
-  }
+  /** the town and highway pair the person set: the average follows it, weighted as the ratings are */
+  const setSplit = (pair: CityHighway) => onChange({ consumptionSplit: pair, consumption: averageOf(pair) })
   return (
     <div className="settings">
       <h2>Réglages</h2>
@@ -58,23 +95,34 @@ export function Settings({ settings, onChange, onFuel }: Props) {
               role="radio"
               aria-checked={c === car}
               aria-label={c.name}
-              onClick={() => onChange({ consumption: c.typical })}
+              onClick={() => onChange({ consumption: c.typical, consumptionSplit: split && splitAverage(c.typical) })}
             >
               <c.Icon />
             </button>
           ))}
         </div>
-        <div className="settings-stepper">
-          <button onClick={() => step(-STEP)} disabled={consumption <= MIN_CONSUMPTION} aria-label="Consomme moins">
-            <IconMinus />
-          </button>
-          <span aria-live="polite">
-            <b>{oneDecimal.format(consumption)}</b> L / 100 km
-          </span>
-          <button onClick={() => step(STEP)} disabled={consumption >= MAX_CONSUMPTION} aria-label="Consomme plus">
-            <IconPlus />
-          </button>
-        </div>
+        {/* one average; or, for a car whose town and highway figures are far from the usual (a hybrid), both */}
+        <Segmented
+          label="Consommation"
+          value={split ? 'split' : 'average'}
+          onChange={(how) => onChange({ consumptionSplit: how === 'split' ? splitAverage(consumption) : null })}
+          options={[
+            { value: 'average', label: 'Moyenne' },
+            { value: 'split', label: 'Ville et route' },
+          ]}
+        />
+        {split ? (
+          <>
+            <ConsumptionStepper value={split.city} what="en ville" onChange={(city) => setSplit({ ...split, city })} />
+            <ConsumptionStepper
+              value={split.highway}
+              what="sur la route"
+              onChange={(highway) => setSplit({ ...split, highway })}
+            />
+          </>
+        ) : (
+          <ConsumptionStepper value={consumption} onChange={(n) => onChange({ consumption: n })} />
+        )}
       </section>
 
       <section>

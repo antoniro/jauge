@@ -1598,6 +1598,28 @@ test.describe('settings', () => {
     await expect(settings.getByRole('radio', { name: 'VUS ou camion' })).toBeChecked()
   })
 
+  test('the consumption can be given for town and highway, starting from the average, and is remembered', async ({
+    page,
+  }) => {
+    await openWithPosition(page)
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    // 8 L/100 km on average is 9,0 in town and 6,8 on the highway for a regular car
+    await expect(settings.getByRole('group', { name: 'Consommation en ville' })).toContainText('9,0')
+    await expect(settings.getByRole('group', { name: 'Consommation sur la route' })).toContainText('6,8')
+    await settings.getByRole('button', { name: 'Consomme moins en ville' }).click()
+    await expect(settings.getByRole('group', { name: 'Consommation en ville' })).toContainText('8,5')
+    await page.reload()
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await expect(
+      page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'Ville et route' }),
+    ).toBeChecked()
+    await expect(
+      page.getByRole('dialog', { name: 'Réglages' }).getByRole('group', { name: 'Consommation en ville' }),
+    ).toContainText('8,5')
+  })
+
   test('"Y aller" opens the maps app chosen in the settings', async ({ page }) => {
     await openWithPosition(page)
     const go = frontCard(page).getByRole('link', { name: /Y aller/ })
