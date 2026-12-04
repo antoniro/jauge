@@ -2,7 +2,7 @@
 // of the one before and of the one after peeking in on each side. Drag it sideways to change station.
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import type { MotionValue } from 'motion/react'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { RankingShown } from '../domain/looking'
 import type { Settings } from '../state/settings'
 import type { Actions } from '../state/useScreen'
@@ -52,13 +52,24 @@ export function CardRail({
   const x = useMotionValue(0)
   const draggedAt = useRef(0)
   const slidBy = useRef(pitch)
-  useEffect(() => {
-    // another card in front slides in; when the screen changes width (the phone is turned), the row just follows
+  const frontId = cards[front]?.station.id
+  const inFront = useRef(frontId)
+  // before the screen is painted, so the card in front is never seen anywhere else
+  useLayoutEffect(() => {
+    // another card in front slides in; when the screen changes width (the phone is turned), the row just follows;
+    // and when the same card is still in front but the others moved around it (road distances came in and the
+    // ranking changed), the row follows it at once: the card being looked at does not move
     const resized = slidBy.current !== pitch
+    const reordered = inFront.current === frontId
     slidBy.current = pitch
-    const sliding = animate(x, -front * pitch, resized ? STILL : spring)
+    inFront.current = frontId
+    if (resized || reordered) {
+      x.jump(-front * pitch)
+      return
+    }
+    const sliding = animate(x, -front * pitch, spring)
     return () => sliding.stop()
-  }, [x, front, pitch, spring])
+  }, [x, front, frontId, pitch, spring])
   const y = useTransform(listY, (v) => v - closedY)
   const opacity = useTransform(listY, [closedY, closedY - FADE_OVER], [1, 0])
   return (

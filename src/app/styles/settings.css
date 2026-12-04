@@ -107,3 +107,11 @@
   margin-right: 3px;
   font-size: 18px;
 }
+
+/* the car drawings, then how the consumption is given (one average, or town and highway), then its stepper(s) */
+.car-sizes + .segmented {
+  margin-top: 8px;
+}
+.settings-stepper + .settings-stepper {
+  margin-top: 8px;
+}

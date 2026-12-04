@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { HERE, station } from '../testing/stations'
 import type { Choices, Looking, RankingShown } from './looking'
-import { placeName, show, signsOf } from './looking'
+import { placeName, reachOf, show, signsOf } from './looking'
 import type { Place } from './places'
 
-const choices: Choices = { fuel: 'R', fillLitres: 50, consumption: 8, radiusKm: null }
+const choices: Choices = { fuel: 'R', fillLitres: 50, consumption: 8, consumptionSplit: null, radiusKm: null }
 const near = station('near', 0.001, 150)
 const cheap = station('cheap', 0.01, 147)
 const dear = station('dear', 0.002, 155)
@@ -118,5 +118,32 @@ describe('the name of where the person is looking', () => {
     expect(placeName(atPosition())).toBe('Ma position')
     expect(placeName(atPlace())).toBe('Brossard')
     expect(placeName({ at: 'nowhere' })).toBe('Où ?')
+  })
+})
+
+describe('how far road distances are needed', () => {
+  const five = [1, 2, 3, 4, 5].map((n) => station(`s${n}`, n / 100, 150))
+  it('as far as the ranking compares stations: in Auto, 10 km with five stations that close', () => {
+    expect(reachOf(five, atPosition(), choices)).toBe(10)
+    expect(reachOf(five, atPlace(), choices)).toBe(10)
+  })
+  it('wider when the road distances leave fewer than five within 10 km: the ranking then reaches 25 km', () => {
+    const byId = new Map(five.map((s, i) => [s.id, { km: i < 2 ? 2 : 15, highwayKm: 0 }]))
+    expect(reachOf(five, atPosition(), choices, { from: HERE, byId })).toBe(25)
+    expect(reachOf(five, atPosition(), choices)).toBe(10)
+  })
+  it('out to a picked reference that may be within reach by road, though not by its estimate', () => {
+    // 45 km in a straight line: ≈ 58,5 km by the estimate, past the 50 km a reference can be; by road, maybe not
+    const picked = station('picked', 45 / 111.2, 140)
+    expect(reachOf([...five, picked], atPosition('picked'), choices)).toBeGreaterThanOrEqual(45)
+    // measured: 49 km by road, within reach, and compared as far as its own area goes
+    const byId = new Map([
+      ...five.map((s) => [s.id, { km: 3, highwayKm: 0 }] as const),
+      ['picked', { km: 49, highwayKm: 40 }],
+    ])
+    expect(reachOf([...five, picked], atPosition('picked'), choices, { from: HERE, byId })).toBe(50)
+    // 55 km in a straight line: past the limit whatever the road
+    const far = station('far', 55 / 111.2, 140)
+    expect(reachOf([...five, far], atPosition('far'), choices)).toBe(10)
   })
 })

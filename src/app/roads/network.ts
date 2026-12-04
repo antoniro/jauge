@@ -212,7 +212,8 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
   const heap = new Heap()
   const isFast = (e: number) => (flags[e] & HIGHWAY ? 1 : 0)
 
-  // leaving the start along its edge: forward, and backward unless it is one-way
+  // leaving the start along its edge: forward, and backward unless it is one-way, or put at its very start (then
+  // the junction itself, with every road from it)
   const s = start.e
   const seed = (v: number, part: number) => {
     const c = time(s) * part
@@ -224,7 +225,7 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
     }
   }
   seed(ev[s], 1 - start.t)
-  if (!(flags[s] & ONEWAY)) seed(eu[s], start.t)
+  if (!(flags[s] & ONEWAY) || start.t === 0) seed(eu[s], start.t)
 
   // stop once both ends of every target's edge are settled
   const wanted = new Set<number>()
@@ -255,23 +256,26 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
     }
   }
 
+  // The soonest a route could come back into the area at each border junction `c`, having left it at another one
+  // `b` it reached: out there it is counted at the fastest speed there is, in a straight line. Out and straight back
+  // in (the other side of a divided road) is a U-turn, not a way around.
+  const back = Array.from(net.border, (c) => {
+    let soonest = Infinity
+    for (const b of borders) {
+      const outM = chordM(net.lat[b], net.lon[b], net.lat[c], net.lon[c])
+      if (outM >= U_TURN_M) soonest = Math.min(soonest, cost[b] + outM / TOP_KMH)
+    }
+    return soonest
+  })
   /**
-   * Could a route that leaves the area at border junction `b`, comes back in at another one `c`, and drives on to
-   * junction `at`, beat `best`? Out there it is counted at the fastest speed there is, in a straight line; back in,
-   * at least what our own route gains between `c` and `at` (or the straight line, whichever is longer).
+   * Could a route that comes back in at a border junction and drives on to junction `at` beat `best`? From there,
+   * at least what our own route gains between that junction and `at` (or the straight line, whichever is longer).
    */
-  const outsideFaster = (best: number, at: number) => {
-    for (const b of borders)
-      for (const c of net.border) {
-        const outM = chordM(net.lat[b], net.lon[b], net.lat[c], net.lon[c])
-        // out and straight back in (the other side of a divided road) is a U-turn, not a way around
-        if (outM < U_TURN_M) continue
-        const out = outM / TOP_KMH
-        const back = Math.max(chordM(net.lat[c], net.lon[c], net.lat[at], net.lon[at]) / TOP_KMH, best - cost[c])
-        if (cost[b] + out + back < best) return true
-      }
-    return false
-  }
+  const outsideFaster = (best: number, at: number) =>
+    net.border.some((c, i) => {
+      const on = Math.max(chordM(net.lat[c], net.lon[c], net.lat[at], net.lon[at]) / TOP_KMH, best - cost[c])
+      return back[i] + on < best
+    })
 
   return targets.map((target) => {
     if (!target) return null
@@ -283,7 +287,8 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
       if (c < best.cost) best = { cost: c, m: dist[v] + len[e] * part, fastM: fast[v] + len[e] * part * isFast(e) }
     }
     via(eu[e], target.t)
-    if (twoWay) via(ev[e], 1 - target.t)
+    // against a one-way only from its very end: the station is at that junction
+    if (twoWay || target.t === 1) via(ev[e], 1 - target.t)
     // on the start's own edge: straight along it, when its direction allows
     if (e === s && (target.t >= start.t || twoWay)) {
       const part = Math.abs(target.t - start.t)
@@ -294,6 +299,36 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
     if (outsideFaster(best.cost, net.eu[e])) return null
     return { km: best.m / 1000, highwayKm: best.fastM / 1000 }
   })
+}
+
+/** Where each station meets its road, worked out when the tiles were built: [tile, edge in it, along, lat, lon]. */
+export type Matches = Record<string, [string, number, number, number, number]>
+
+/**
+ * The road distance of each station from `from`, or null when `from` is off the roads. A station is put on the road
+ * it was matched to when the tiles were built, if it has not moved since and that road is all there, else on the
+ * nearest road; farther than OFF_ROAD_M from any, it has no road distance. Starting at a station (in a place), the
+ * start is put where that station is: its distance to itself is 0, and it is the reference every other is compared to.
+ */
+export function measureFrom(
+  net: Network,
+  from: LatLon,
+  stations: { id: string; lat: number; lon: number }[],
+  matches: Matches | null,
+): (Reached | null)[] | null {
+  const targets = stations.map(({ id, lat, lon }): Snap | null => {
+    const match = matches?.[id]
+    if (match && match[3] === lat && match[4] === lon) {
+      const first = net.firstEdge.get(match[0])
+      if (first != null && net.ev[first + match[1]] >= 0) return { e: first + match[1], t: match[2], offM: 0 }
+    }
+    const at = snap(net, { lat, lon })
+    return at && at.offM <= OFF_ROAD_M ? at : null
+  })
+  const own = stations.findIndex((s) => s.lat === from.lat && s.lon === from.lon)
+  const start = targets[own] ?? snap(net, from)
+  if (!start || start.offM > OFF_ROAD_M) return null
+  return measure(net, start, targets)
 }
 
 /** A binary min-heap of junctions by cost. */

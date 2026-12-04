@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RawTile } from './tile.ts'
-import { HIGHWAY, ONEWAY } from './tile.ts'
-import { assemble, measure, snap } from './network.ts'
+import { HIGHWAY, ONEWAY, tileKey } from './tile.ts'
+import { assemble, measure, measureFrom, snap } from './network.ts'
 
 // Small hand-made networks in one tile, around 46.1, -71.9. Positions are given in metres east and north of a corner.
 const LAT0 = 46.1
@@ -12,7 +12,12 @@ const place = (east: number, north: number) => ({
   lon: LON0 + east / KX / 1e5,
 })
 
-type Road = [from: number, to: number, opts?: { cls?: number; kmh?: number; oneway?: boolean; highway?: boolean }]
+type Road = [
+  from: number,
+  to: number,
+  /** `east`: its other end is junction `to` of the tile east, which is not loaded */
+  opts?: { cls?: number; kmh?: number; oneway?: boolean; highway?: boolean; east?: boolean },
+]
 
 /** A network from junctions (metres east, north) and roads between them, all in one tile. */
 function network(junctions: [number, number][], roads: Road[], border: number[] = []) {
@@ -24,7 +29,7 @@ function network(junctions: [number, number][], roads: Road[], border: number[] 
     lon: Int32Array.from(at, (p) => Math.round(p.lon * 1e5)),
     border: Uint32Array.from(border),
     from: Uint32Array.from(roads, ([u]) => u),
-    toTile: Int8Array.from(roads, () => -1),
+    toTile: Int8Array.from(roads, ([, , o = {}]) => (o.east ? 5 : -1)),
     to: Uint32Array.from(roads, ([, v]) => v),
     flags: Uint8Array.from(
       roads,
@@ -33,7 +38,7 @@ function network(junctions: [number, number][], roads: Road[], border: number[] 
     rate: Uint8Array.from(roads, ([, , o = {}]) => o.kmh ?? 30),
     extra: new Uint32Array(roads.length),
   }
-  return { net: assemble([tile]), at }
+  return { net: assemble([tile]), at, key: tileKey(tile.x, tile.y) }
 }
 
 describe('the fastest route', () => {
@@ -189,5 +194,82 @@ describe('roads leaving the area covered', () => {
     const { net } = network(junctions, roads, [0, 3])
     const [near] = measure(net, snap(net, place(4000, 0))!, [snap(net, place(5000, 0))])
     expect(near!.km).toBeCloseTo(1, 2)
+  })
+})
+
+describe('starting and arriving at a junction', () => {
+  //   0 ---> 1        a one-way east, 1 km
+  //   |      |
+  //   2 ---- 3        two-way streets round the block
+  const block: [number, number][] = [
+    [0, 0],
+    [1000, 0],
+    [0, -300],
+    [1000, -300],
+  ]
+  const roads: Road[] = [
+    [0, 1, { oneway: true }],
+    [0, 2],
+    [2, 3],
+    [3, 1],
+  ]
+
+  it('can leave a junction by any road, even when put at the start of a one-way', () => {
+    const { net } = network(block, roads)
+    // standing at 0, put on the one-way at its very start: the street south is right there
+    const [south] = measure(net, { e: 0, t: 0, offM: 0 }, [{ e: 1, t: 0.5, offM: 0 }])
+    expect(south!.km).toBeCloseTo(0.15, 2)
+  })
+
+  it('can reach a station at the far end of a one-way from the other roads there', () => {
+    const { net } = network(block, roads)
+    // from the middle of 3-1, to a station at 1, put on the one-way 0 -> 1 at its end
+    const [there] = measure(net, { e: 3, t: 0.5, offM: 0 }, [{ e: 0, t: 1, offM: 0 }])
+    expect(there!.km).toBeCloseTo(0.15, 2)
+  })
+})
+
+describe('the stations, as the app measures them', () => {
+  it('a station is 0 km from itself when it is the starting point, on a one-way too', () => {
+    //   0 ---> 1    a one-way east, and back round the block
+    //   |      |
+    //   2 ---- 3
+    const { net, key } = network(
+      [
+        [0, 0],
+        [1000, 0],
+        [0, -300],
+        [1000, -300],
+      ],
+      [
+        [0, 1, { oneway: true }],
+        [0, 2],
+        [2, 3],
+        [3, 1],
+      ],
+    )
+    // matched when the tiles were built at 0.4 along the one-way (rounded), and really a little farther
+    const station = { id: 's', ...place(400.4, 0) }
+    const [itself] = measureFrom(net, station, [station], { s: [key, 0, 0.4, station.lat, station.lon] })!
+    expect(itself!.km).toBe(0)
+  })
+
+  it('a station matched to a road that leaves the tiles loaded is put on the nearest road there is', () => {
+    //   1
+    //   |      the station is matched to 0 -> (the tile east, not loaded)
+    //   0 ---------->
+    const { net, key } = network(
+      [
+        [0, 0],
+        [0, 1000],
+      ],
+      [
+        [0, 1],
+        [0, 0, { east: true }],
+      ],
+    )
+    const station = { id: 's', ...place(300, 500) }
+    const [there] = measureFrom(net, place(0, 1000), [station], { s: [key, 1, 0.3, station.lat, station.lon] })!
+    expect(there!.km).toBeCloseTo(0.5, 2)
   })
 })

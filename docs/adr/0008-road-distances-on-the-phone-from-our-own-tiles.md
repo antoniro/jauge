@@ -9,7 +9,7 @@ The project owner decided (December 2026) that distances are real road distances
 - The route is the **fastest** one, as a GPS app picks it, because "Y aller" opens Google Maps or Waze and people follow it: our kilometres have to match theirs. The rules (speeds by road type, posted limits, access, one-ways, barriers, traffic lights) are those of OSRM's car profile, a well-tested open-source router, rather than speeds of our own.
 - Where there is no road distance (tiles still loading or missing, a station no road reaches, a route that might be faster through Ontario, New Brunswick or the United States), the app shows the estimate as before, with "≈". Only estimates carry "≈".
 
-Measured on the 69 trips: median error 0,6 % (was 10 %), 58 of the 67 measured within 5 % (was 21 of 69). The trips we miss are ferries, which we leave out (the Lévis–Québec ferry is 10 km where the bridges are 35), and two Gatineau trips given the estimate because a way through Ottawa might be faster.
+Measured on the 69 trips with the tiles published on 4 December 2026: median error 0,6 % (was 10 %), 59 of the 68 measured within 5 % (was 21 of 69). The trips we miss most are ferries, which we leave out (the Lévis–Québec ferry is 10 km where the bridges are 35); one Gatineau trip is given the estimate because a way through Ottawa might be faster.
 
 ## Considered options
 

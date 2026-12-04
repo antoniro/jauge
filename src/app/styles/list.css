@@ -259,3 +259,12 @@
   font-size: 13px;
   font-weight: 650;
 }
+
+/* under the list, when distances are by road: the credit OpenStreetMap's licence asks for, set like the source line */
+.list-credit {
+  margin-top: -16px;
+  padding: 0 16px 20px;
+}
+.list-credit a {
+  color: inherit;
+}

@@ -32,18 +32,18 @@ The route measured is the **fastest** one, the one Google Maps or Waze picks whe
 
 Left out on purpose:
 
-- **Turn costs and turn restrictions.** They need a search over turns rather than junctions, a bigger and slower network on the phone. Against 69 trips measured by OSRM itself, our distances are already within 5 % for 58 of the 67 we measure, and the trips we miss are ferries (below).
+- **Turn costs and turn restrictions.** They need a search over turns rather than junctions, a bigger and slower network on the phone. Against 69 trips measured by OSRM itself, our distances are within 5 % for 59 of the 68 we measure (median error 0,6 %), and the trips we miss most are ferries (below).
 - **Parking aisles, driveways and drive-throughs.** They make the tiles much bigger and a route does not pass through them; a person or a station is put on the street next to them.
 - **Ferries.** The Lévis–Québec ferry is 10 km where the bridges are 35: a person going for gas takes the bridge.
 - **Roads used only to start or end a route** (OSRM's "restricted": private, delivery, customers) are left out; "destination" (no through traffic) is kept.
 
 ## Highway driving
 
-Each road is also marked as highway driving or not, for the fuel the car burns there (a car burns less per km on the highway than in town): a road driven at **60 km/h or more** by the rules above, that is a posted 80 km/h or more, or a motorway, expressway or main road with no posted limit. Natural Resources Canada rates cars on two tests: a city test of stop-and-go traffic at 34 km/h on average, and a highway test that is "a mixture of open highway and rural road driving" at 78 km/h on average ([fuel consumption testing](https://natural-resources.canada.ca/energy-efficiency/transportation-energy-efficiency/fuel-consumption-testing)). A road at 60 km/h and more is driven like the highway test, rural roads at 90 km/h included; streets at 50 km/h and under, with their stops, like the city test. Ramps count as city driving: they are short, and the car speeds up on them.
+Each road is also marked as highway driving or not, for the fuel the car burns there ([ADR 0009](adr/0009-fuel-by-road-type.md)): a road driven at **60 km/h or more** by the rules above, that is a posted 80 km/h or more, or a motorway, expressway or main road with no posted limit. Natural Resources Canada rates cars on two tests: a city test of stop-and-go traffic at 34 km/h on average, and a highway test that is "a mixture of open highway and rural road driving" at 78 km/h on average ([fuel consumption testing](https://natural-resources.canada.ca/energy-efficiency/transportation-energy-efficiency/fuel-consumption-testing)). A road at 60 km/h and more is driven like the highway test, rural roads at 90 km/h included; streets at 50 km/h and under, with their stops, like the city test. Ramps usually count as city driving (20 to 45 km/h when no limit is posted): they are short, and the car speeds up on them; like any road, one posted at 80 km/h or more counts as highway.
 
 ## Where roads leave Quebec
 
-The extract stops at its outline of Quebec, a little past the border. Roads that cross it are cut there, and the junction where one leaves is marked in its tile. When a route out there and back in could be faster than ours (counted at 120 km/h in a straight line out there, so it is never underestimated), the app does not give a road distance for that station: it shows its estimate, with "≈". In Gatineau that is about a third of the stations near the Ottawa River.
+The extract stops at its outline of Quebec, a little past the border. Roads that cross it are cut there, and the junction where one leaves is marked in its tile. When a route out there and back in could be faster than ours (counted at 120 km/h in a straight line out there, so it is never underestimated), the app does not give a road distance for that station: it shows its estimate, with "≈". How often that happens depends on the outline: OpenStreetMap France's (the tiles of 3 December 2026) reaches far enough into Ottawa that every Gatineau station is measured; with Geofabrik's tighter one, about a third of the stations near the Ottawa River kept their estimate.
 
 ## Files
 
@@ -56,7 +56,7 @@ The extract stops at its outline of Quebec, a little past the border. Roads that
 | `stations.json` | Where each station meets its road: `{ version, stations: { "<id>": [tile, edge in that tile, how far along it (0 to 1), lat, lon] } }`. A station added or moved since is put on its road by the app; one more than 2 km from any road is not in it, and keeps its estimate |
 | `LICENSE.txt`, `README.txt` | The licence (below) and where the tiles come from |
 
-Quebec is about 1 300 tiles, 3,3 MB in all; around Montréal, a 10 km search needs about 0,7 MB, 25 km about 0,85 MB.
+Quebec is about 1 300 tiles, 3,4 MB in all. Around Montréal a 10 km search downloads about 0,8 MB, around Québec City 0,2 MB, in the Beauce 0,05 MB; the browser keeps them for the next visit.
 
 ### A tile
 

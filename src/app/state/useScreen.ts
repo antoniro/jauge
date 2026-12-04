@@ -2,13 +2,14 @@
 // The rules themselves are in screen.ts and in domain/looking.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { REFUSED, devicePosition, followDevicePosition } from '../data/position'
-import type { Choices } from '../domain/looking'
-import { show } from '../domain/looking'
+import type { Choices, Looking } from '../domain/looking'
+import { reachOf, show, startOf } from '../domain/looking'
 import type { Place } from '../domain/places'
-import type { Fuel, Station } from '../domain/station'
+import type { Fuel, Point, Station } from '../domain/station'
 import { keep, recall } from './kept'
 import type { Screen, Sheet } from './screen'
 import * as screens from './screen'
+import { useRoadDistances } from './useRoadDistances'
 
 /** Where the person chose to look, for the next visit. A position is asked again from the device each time. */
 type Remembered = { at: 'position' } | { at: 'place'; place: Place }
@@ -35,6 +36,10 @@ export interface MapRequest {
 
 /** Long enough to read a two-line message. */
 const NOTICE_MS = 6000
+/** How long a new ranking waits for its road distances before it shows with estimates (docs/design/behaviour.md). */
+export const WAIT_FOR_ROADS_MS = 500
+
+const keyOf = (p: Point | null) => (p ? `${p.lat},${p.lon}` : null)
 
 export function useScreen(stations: Station[], choices: Choices) {
   const [returning] = useState(remembered)
@@ -49,24 +54,122 @@ export function useScreen(stations: Station[], choices: Choices) {
   const [notice, setNotice] = useState<string | null>(null)
   /** Counts what the person asked for. A position that arrives after they asked for something else is dropped. */
   const asked = useRef(0)
-  /** What decides how far a reference can be (ranking.ts), as it is now: for a position the device reports later. */
   const { fuel, radiusKm } = choices
-  const around = useMemo(() => ({ stations, fuel, radiusKm }), [stations, fuel, radiusKm])
-  const latest = useRef(around)
+
+  // Road distances from the starting point; in an overview, from the middle of the place, so that the tiles are
+  // there when a station is tapped. As far as the stations compared reach, with the estimates and with the road
+  // distances from there once they are in (they can widen it; a reference picked far away stretches it).
+  const start = startOf(stations, screen.looking, fuel)
+  const startKey = keyOf(start)
+  const [measuredKm, setMeasuredKm] = useState(0)
+  const { roads, measuring, unavailable } = useRoadDistances(
+    start ?? (screen.looking.at === 'place' ? screen.looking.place : null),
+    stations,
+    measuredKm,
+  )
+  const ownRoads = start != null && roads != null && keyOf(roads.from) === startKey ? roads : null
+  const reachKm = useMemo(
+    () =>
+      Math.max(
+        reachOf(stations, screen.looking, choices),
+        ownRoads ? reachOf(stations, screen.looking, choices, ownRoads) : 0,
+      ),
+    [stations, screen.looking, choices, ownRoads],
+  )
+  if (reachKm !== measuredKm) setMeasuredKm(reachKm)
+  /**
+   * the road distances from `p` are in, for every station needed now: also once the area needed grew (Auto widened to
+   * 25 km, by the estimates or by the road distances themselves) and the wider question is not asked yet
+   */
+  const measuredFrom = (p: Point | null) =>
+    p != null && !measuring && reachKm <= measuredKm && roads != null && keyOf(roads.from) === keyOf(p)
+
+  // A new starting point waits for its road distances, up to WAIT_FOR_ROADS_MS: meanwhile the ranking stays as it
+  // was. Past that it shows with estimates, and the distances come in when they arrive.
+  const [rankedFrom, setRankedFrom] = useState<{ key: string | null; looking: Looking }>(() => ({
+    key: startKey,
+    looking: screen.looking,
+  }))
+  const [waited, setWaited] = useState<string | null>(null)
+  // the wait starts once there is something to rank: the prices may arrive after the position
+  const canRank = stations.length > 0
+  const ready = start == null || unavailable || (canRank && (measuredFrom(start) || waited === startKey))
+  let ranked = screen.looking
+  if (rankedFrom.key !== startKey) {
+    const held = screens.holding(screen.looking, rankedFrom.looking)
+    if (ready || held === screen.looking) setRankedFrom({ key: startKey, looking: screen.looking })
+    else ranked = held
+  } else if (rankedFrom.looking !== screen.looking) {
+    // the same starting point, or still none (nowhere, then a place, then another): what is held next is this
+    setRankedFrom({ key: startKey, looking: screen.looking })
+  }
+  const held = ranked !== screen.looking
   useEffect(() => {
-    latest.current = around
-  }, [around])
+    if (!held || !canRank) return
+    const timer = setTimeout(() => setWaited(startKey), WAIT_FOR_ROADS_MS)
+    return () => clearTimeout(timer)
+  }, [held, canRank, startKey])
+  /** what is ranked is final: from the starting point itself, with its road distances (or all there will be) */
+  const final = !held && (start == null || unavailable || measuredFrom(start))
+
+  // Road distances that arrive once the estimates are on screen reorder the cards and the list, but never take
+  // away the card the person is looking at: the one in front then is pinned there, as a selected one would be, until
+  // the next starting point or until the person changes what is in front. So do the first of two answers, when that
+  // one widens the area (Auto from 10 to 25 km) and the wider one is still to come.
+  const [estimated, setEstimated] = useState<{
+    key: string | null
+    frontId: string | null
+    roads: typeof roads
+  }>({ key: null, frontId: null, roads: null })
+  // The pin lasts while nothing else is selected: unfolding the pinned card, or reporting its price, keeps it. It ends
+  // at once when new prices take away the station's price for the fuel: its card is gone, and when the price comes
+  // back before the road distances it does not take the front again.
+  const [pin, setPin] = useState<{ key: string | null; id: string } | null>(null)
+  const priced = (id: string) => stations.find((s) => s.id === id)?.prices[fuel] != null
+  const pinned =
+    pin != null &&
+    pin.key === (held ? rankedFrom.key : startKey) &&
+    (screen.selectedId == null || screen.selectedId === pin.id) &&
+    priced(pin.id)
+  const selectedId = screen.selectedId ?? (pinned ? pin.id : null)
 
   const shown = useMemo(
-    () => show(stations, screen.looking, choices, screen.selectedId),
-    [stations, screen.looking, choices, screen.selectedId],
+    () => show(stations, ranked, choices, selectedId, roads, pinned),
+    [stations, ranked, choices, selectedId, roads, pinned],
   )
-  // a picked reference the ranking ignores is forgotten at once, and so is a selected station that lost its card
-  // (React redraws before anything is shown)
-  const settled = screens.forgetHiddenSelection(screens.forgetIgnoredPick(screen, shown), shown)
-  if (settled !== screen) setScreen(settled)
-  const front = screens.frontCard(shown, screen.selectedId)
+  const front = screens.frontCard(shown, selectedId)
   const frontId = shown.kind === 'ranking' ? (shown.cards[front]?.station.id ?? null) : null
+  // let go once another station is selected, or once the final ranking puts another card in front (the pinned one
+  // lost its price, say)
+  if (pin && (!pinned || (final && frontId !== pin.id))) setPin(null)
+  // the distances that just arrived would take away the card in front (selected or unfolded too): it is pinned
+  const pinning =
+    estimated.key != null &&
+    estimated.key === startKey &&
+    estimated.roads !== roads &&
+    !pinned &&
+    estimated.frontId != null &&
+    estimated.frontId !== frontId &&
+    priced(estimated.frontId)
+  if (pinning) setPin({ key: startKey, id: estimated.frontId! })
+  if (!held && shown.kind === 'ranking' && !measuredFrom(start)) {
+    // still waiting for (more of) them: the card in front now is the one to keep when they arrive
+    const now = pinning ? estimated.frontId : frontId
+    if (estimated.key !== startKey || estimated.frontId !== now || estimated.roads !== roads)
+      setEstimated({ key: startKey, frontId: now, roads })
+  } else if (estimated.key != null) setEstimated({ key: null, frontId: null, roads: null })
+
+  // A picked reference or a selected station without a price for this fuel is forgotten at once. Once the ranking is
+  // final: a picked reference the ranking ignores is forgotten, and so is a selected station that lost its card (not
+  // one being pinned now: it keeps its card, open or not); a price report about a station that lost its price for
+  // this fuel closes. (React redraws before anything is shown.)
+  let next = screens.forgetUnpricedSelection(screens.forgetUnpricedPick(screen, stations, fuel), stations, fuel)
+  if (final && !pinning) next = screens.forgetHiddenSelection(screens.forgetIgnoredPick(next, shown), shown)
+  const report = screens.reported(next, stations, choices.fuel)
+  if (next.sheet === 'report' && report == null) next = { ...next, sheet: null }
+  if (next !== screen) setScreen(next)
+  const around = useMemo(() => ({ stations, fuel, radiusKm, roads }), [stations, fuel, radiusKm, roads])
+
   /**
    * What the person last asked of the map. The map moves on a new request, and at no other time: not when they
    * drive on, not with new prices, not when the litres, the fuel or a setting change what is in front.
@@ -76,9 +179,6 @@ export function useScreen(stations: Station[], choices: Choices) {
   const showOnMap = () => askMap('frame')
 
   const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, frontId))
-  const report = screens.reported(screen, stations, choices.fuel)
-  // the reported station lost its price for this fuel: there is nothing left to report (React redraws at once)
-  if (screen.sheet === 'report' && report == null) setScreen({ ...screen, sheet: null })
 
   /** Asks the device where the person is. When it cannot say, the place search opens: the app never guesses. */
   const askDevice = useCallback(() => {
@@ -89,7 +189,7 @@ export function useScreen(stations: Station[], choices: Choices) {
         setLocating(false)
         askMap('frame')
         keep(KEY, { at: 'position' } satisfies Remembered)
-        setScreen((s) => screens.locate(s, position, latest.current))
+        setScreen((s) => screens.locate(s, position))
       },
       (why: string) => {
         if (mine !== asked.current) return
@@ -118,7 +218,7 @@ export function useScreen(stations: Station[], choices: Choices) {
       stop = document.hidden
         ? null
         : followDevicePosition(
-            (position) => setScreen((s) => screens.move(s, position, latest.current)),
+            (position) => setScreen((s) => screens.move(s, position)),
             (why) => {
               asked.current++
               setLocating(false)
@@ -160,6 +260,8 @@ export function useScreen(stations: Station[], choices: Choices) {
   return {
     screen,
     shown,
+    /** a new starting point is waiting for its road distances: the map waits too, so it frames the answer */
+    held,
     /** index of the card in front, -1 when there are no cards */
     front,
     /** the station the open price report is about */
@@ -182,6 +284,8 @@ export function useScreen(stations: Station[], choices: Choices) {
       wander: (away: Place | null) => setScreen((s) => screens.wander(s, away)),
       pick: (id: string) => {
         showOnMap()
+        // the pinned card tapped stays pinned: it is the one selected
+        setPin((now) => (now?.id === id ? now : null))
         setScreen((s) => screens.pick(s, shown, id, around))
       },
       select: (id: string) => {
@@ -197,6 +301,7 @@ export function useScreen(stations: Station[], choices: Choices) {
         // a station too far to drive for becomes the starting point in its town: the map goes there. Otherwise
         // the station was already in front, and the map has nothing new to show
         if (screens.makeReference(screen, id, around).looking.at !== screen.looking.at) showOnMap()
+        setPin(null)
         setScreen((s) => screens.makeReference(s, id, around))
       },
       dropReference: () => {
@@ -205,8 +310,9 @@ export function useScreen(stations: Station[], choices: Choices) {
       },
       /** Call with the new fuel as it is chosen. */
       changeFuel: (fuel: Fuel) => {
-        const next = show(stations, screen.looking, { ...choices, fuel })
-        setScreen((s) => screens.changeFuel(s, next.kind === 'ranking' ? next.cards[0].station.id : null))
+        const after = show(stations, ranked, { ...choices, fuel }, null, roads)
+        setPin(null)
+        setScreen((s) => screens.changeFuel(s, after.kind === 'ranking' ? after.cards[0].station.id : null))
       },
       unfold: () => {
         showOnMap()

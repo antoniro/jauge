@@ -7,7 +7,7 @@ import { HERE, station } from '../testing/stations'
 import type { Screen } from './screen'
 import * as on from './screen'
 
-const choices = { fuel: 'R' as const, fillLitres: 50, consumption: 8, radiusKm: null }
+const choices = { fuel: 'R' as const, fillLitres: 50, consumption: 8, consumptionSplit: null, radiusKm: null }
 const many = Array.from({ length: 14 }, (_, i) => station(`s${i}`, 0.002 + i * 0.0001, 140 + i))
 const stations = [station('near', 0.001, 150), ...many]
 const place: Place = { name: 'Brossard', ...HERE, bounds: [-73.6, 45.4, -73.4, 45.6] }
@@ -161,6 +161,32 @@ describe('a station in the countryside, where the closest one is already more th
     expect(on.forgetIgnoredPick(picked, shown).looking).toEqual(atPosition)
   })
 
+  it('picked, is forgotten at once, without waiting for the ranking, once a fuel it does not sell is chosen', () => {
+    const picked = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
+    const diesel = all.map((s) => (s.id === 'saintRaymond' ? s : { ...s, prices: { ...s.prices, D: 160 } }))
+    expect(on.forgetUnpricedPick(picked, diesel, 'D').looking).toEqual(atPosition)
+    // nor once new prices come without it
+    expect(
+      on.forgetUnpricedPick(
+        picked,
+        diesel.filter((s) => s.id !== 'saintRaymond'),
+        'R',
+      ).looking,
+    ).toEqual(atPosition)
+    // with a price, it waits for the ranking: only that one knows whether it is too far to drive for
+    expect(on.forgetUnpricedPick(picked, diesel, 'R')).toBe(picked)
+    // and before any price has arrived, there is nothing to judge it by
+    expect(on.forgetUnpricedPick(picked, [], 'D')).toBe(picked)
+  })
+
+  it('selected, is let go at once, without waiting for the ranking, once new prices come without its price', () => {
+    const selected = { ...on.select(screenAt(atPosition), 'saintRaymond'), unfolded: true }
+    const without = all.map((s) => (s.id === 'saintRaymond' ? { ...s, prices: {} } : s))
+    expect(on.forgetUnpricedSelection(selected, without, 'R')).toMatchObject({ selectedId: null, unfolded: false })
+    expect(on.forgetUnpricedSelection(selected, all, 'R')).toBe(selected)
+    expect(on.forgetUnpricedSelection(selected, [], 'R')).toBe(selected)
+  })
+
   it('picked, is forgotten as well when nothing can be ranked: a fuel nobody sells shows no ranking at all', () => {
     const picked = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
     const shown = show(all, picked.looking, { ...choices, fuel: 'D' })
@@ -273,16 +299,16 @@ describe('the station being read', () => {
   it('changes with the position while nothing is open', () => {
     const screen = screenAt(southOfHere)
     expect(inFront(screen)).toBe('southern')
-    expect(inFront(on.move(screen, twoHundredMetresNorth, around(all)))).toBe('northern')
+    expect(inFront(on.move(screen, twoHundredMetresNorth))).toBe('northern')
   })
   it('stays in front once its details are open', () => {
     const screen = on.unfold(screenAt(southOfHere), 'southern')
-    expect(inFront(on.move(screen, twoHundredMetresNorth, around(all)))).toBe('southern')
+    expect(inFront(on.move(screen, twoHundredMetresNorth))).toBe('southern')
   })
   it('stays in front once its price report is open', () => {
     const screen = on.openSheet(screenAt(southOfHere), 'report', 'southern')
     expect(screen.sheet).toBe('report')
-    expect(inFront(on.move(screen, twoHundredMetresNorth, around(all)))).toBe('southern')
+    expect(inFront(on.move(screen, twoHundredMetresNorth))).toBe('southern')
   })
   it('stays in front once another fuel is chosen with the details open', () => {
     // the same two stations on either side for super
@@ -297,7 +323,7 @@ describe('the station being read', () => {
     const first = show(both, southOfHere, superChoices)
     const switched = on.changeFuel(opened, first.kind === 'ranking' ? first.cards[0].station.id : null)
     expect(inFrontForSuper(switched)).toBe('southern')
-    expect(inFrontForSuper(on.move(switched, twoHundredMetresNorth, around(both)))).toBe('southern')
+    expect(inFrontForSuper(on.move(switched, twoHundredMetresNorth))).toBe('southern')
   })
   it('is what the price report stays about, whatever comes in front since', () => {
     const screen = on.openSheet(screenAt(southOfHere), 'report', 'southern')
@@ -394,18 +420,18 @@ describe('the person moving', () => {
   const north = (km: number) => ({ lat: HERE.lat + km / 111.195, lon: HERE.lon })
 
   it('moves the starting point once they have gone far enough', () => {
-    const moved = on.move(screenAt(atPosition), north(2), around(stations))
+    const moved = on.move(screenAt(atPosition), north(2))
     expect(moved.looking).toEqual({ ...atPosition, position: north(2) })
   })
 
   it('ignores the small wobble of a position under 150 m', () => {
     const screen = screenAt(atPosition)
-    expect(on.move(screen, north(0.1), around(stations))).toBe(screen)
+    expect(on.move(screen, north(0.1))).toBe(screen)
   })
 
   it('never drops the reference they picked, nor the card in front or what is open', () => {
     const screen = screenAt({ ...atPosition, referenceId: 's5' }, { selectedId: 's3', unfolded: true, listOpen: true })
-    const moved = on.move(screen, north(2), around(stations))
+    const moved = on.move(screen, north(2))
     expect(moved).toEqual({ ...screen, looking: { at: 'position', position: north(2), referenceId: 's5' } })
     const shown = shownOn(moved)
     expect(shown.kind === 'ranking' && shown.reference.station.id).toBe('s5')
@@ -417,7 +443,7 @@ describe('the person moving', () => {
     expect(shownBefore.kind === 'ranking' && shownBefore.referencePicked).toBe(true)
     // 60 km north, a new town with its own stations
     const there = [station('there', 60 / 111.195 + 0.001, 150), station('cheaper', 60 / 111.195 + 0.01, 147)]
-    const moved = on.move(screen, north(60), around(stations))
+    const moved = on.move(screen, north(60))
     const shown = show([...stations, ...there], moved.looking, choices)
     if (shown.kind !== 'ranking') throw new Error('nothing ranked')
     expect(shown.referencePicked).toBe(false)
@@ -426,13 +452,14 @@ describe('the person moving', () => {
   })
 
   it('drops it for good: driving back toward it does not bring it back', () => {
-    // picked 49 km away by road, it is past 50 km once they go 1 km the other way
+    // picked 49 km away by road, it is past 50 km once they go 1 km the other way: the ranking from there drops it
     const far = station('far', 49 / 1.3 / 111.195, 140)
     const all = [...stations, far]
     const picked = screenAt({ ...atPosition, referenceId: 'far' })
-    const away = on.move(picked, north(-1), around(all))
+    const moved = on.move(picked, north(-1))
+    const away = on.forgetIgnoredPick(moved, show(all, moved.looking, choices))
     expect(away.looking).toEqual({ ...atPosition, position: north(-1), referenceId: null })
-    const back = on.move(away, HERE, around(all))
+    const back = on.move(away, HERE)
     expect(back.looking).toEqual(atPosition)
     const shown = show(all, back.looking, choices)
     expect(shown.kind === 'ranking' && shown.reference.station.id).toBe('near')
@@ -442,17 +469,54 @@ describe('the person moving', () => {
     const far = station('far', 49 / 1.3 / 111.195, 140)
     const all = [...stations, far]
     const picked = screenAt({ ...atPosition, referenceId: 'far' }, { sheet: 'place' })
-    expect(on.locate(picked, north(0.5), around(all))).toEqual({
+    expect(on.locate(picked, north(0.5))).toEqual({
       ...picked,
       looking: { ...atPosition, position: north(0.5), referenceId: 'far' },
       sheet: null,
     })
-    expect(on.locate(picked, north(-1), around(all)).looking).toMatchObject({ referenceId: null })
-    expect(on.locate(screenAt(atPlace), HERE, around(all))).toEqual(on.lookAt(atPosition))
+    const located = on.locate(picked, north(-1))
+    expect(on.forgetIgnoredPick(located, show(all, located.looking, choices)).looking).toMatchObject({
+      referenceId: null,
+    })
+    expect(on.locate(screenAt(atPlace), HERE)).toEqual(on.lookAt(atPosition))
   })
 
   it('changes nothing in a place chosen by hand', () => {
     const screen = screenAt({ ...atPlace, startId: 's2' })
-    expect(on.move(screen, north(2), around(stations))).toBe(screen)
+    expect(on.move(screen, north(2))).toBe(screen)
+  })
+})
+
+describe('waiting for road distances', () => {
+  const position = { lat: 45.46, lon: -73.46 }
+  const moved = { lat: 45.47, lon: -73.46 }
+  const place = { name: 'Brossard', lat: 45.45, lon: -73.46, bounds: [-73.5, 45.4, -73.4, 45.5] as Place['bounds'] }
+
+  it('keeps ranking from where the person was, with what they picked since', () => {
+    const now: Looking = { at: 'position', position: moved, referenceId: 'b' }
+    expect(on.holding(now, { at: 'position', position, referenceId: null })).toEqual({ ...now, position })
+  })
+
+  it('ranks nothing yet when nothing was ranked', () => {
+    expect(on.holding({ at: 'position', position, referenceId: null }, { at: 'nowhere' })).toEqual({
+      at: 'nowhere',
+    })
+  })
+
+  it('keeps the overview of a place while the station tapped there waits', () => {
+    const now: Looking = { at: 'place', place, startId: 'a' }
+    expect(on.holding(now, { at: 'place', place, startId: null })).toEqual({ ...now, startId: null })
+  })
+
+  it('keeps the place while "Ma position" waits', () => {
+    const inPlace: Looking = { at: 'place', place, startId: 'a' }
+    expect(on.holding({ at: 'position', position, referenceId: null }, inPlace)).toBe(inPlace)
+  })
+
+  it('holds nothing for a station tapped away from the position, or another place', () => {
+    const inPlace: Looking = { at: 'place', place, startId: 'a' }
+    expect(on.holding(inPlace, { at: 'position', position, referenceId: null })).toBe(inPlace)
+    const elsewhere: Looking = { at: 'place', place: { ...place, name: 'Laval' }, startId: 'a' }
+    expect(on.holding(elsewhere, { at: 'place', place, startId: null })).toBe(elsewhere)
   })
 })

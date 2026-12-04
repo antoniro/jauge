@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { HERE, station } from '../testing/stations'
 import type { RankInput } from './ranking'
 import type { Station } from './station'
-import { betterOption, rank, roadKm, toCents, tooFarToDriveFor } from './ranking'
+import { betterOption, rank, estimatedKm, toCents, tooFarToDriveFor } from './ranking'
 
 const base = { from: HERE, fuel: 'R' as const, fillLitres: 50, consumption: 8, radiusKm: null, referenceId: null }
 const ranked = (input: Partial<RankInput> & Pick<RankInput, 'stations'>) => rank({ ...base, ...input })!
@@ -10,7 +10,7 @@ const ids = (input: Partial<RankInput> & Pick<RankInput, 'stations'>) => ranked(
 
 describe('distance', () => {
   it('is the straight line times 1.3', () => {
-    expect(roadKm(HERE, { lat: 45.5 + 0.01, lon: -73.5 })).toBeCloseTo(1.112 * 1.3, 2)
+    expect(estimatedKm(HERE, { lat: 45.5 + 0.01, lon: -73.5 })).toBeCloseTo(1.112 * 1.3, 2)
   })
 })
 
@@ -30,7 +30,7 @@ describe('ranking by real savings', () => {
   it('counts the price saving on the fill minus the detour there and back', () => {
     const far = ranked({ stations: [near, cheapFar] }).list.find((r) => r.station.id === 'cheapFar')!
     expect(far.priceCents).toBe(150) // 3 cents on 50 L
-    const extra = (roadKm(HERE, cheapFar) - roadKm(HERE, near)) * 2
+    const extra = (estimatedKm(HERE, cheapFar) - estimatedKm(HERE, near)) * 2
     expect(far.extraKm).toBeCloseTo(extra, 5)
     expect(far.detourCents).toBe(Math.round(((extra * 8) / 100) * 150)) // litres burned, at the reference's price
     expect(far.realCents).toBe(150 - far.detourCents)
@@ -75,7 +75,7 @@ describe('a station closer than the reference', () => {
   it('is credited with the driving it saves, there and back', () => {
     const { list } = ranked({ stations, referenceId: 'costco' })
     const closer = list.find((r) => r.station.id === 'onTheWay')!
-    const fewerKm = (roadKm(HERE, costco) - roadKm(HERE, onTheWay)) * 2
+    const fewerKm = (estimatedKm(HERE, costco) - estimatedKm(HERE, onTheWay)) * 2
     expect(closer.extraKm).toBeCloseTo(-fewerKm, 5)
     expect(closer.detourCents).toBe(-Math.round(((fewerKm * 8) / 100) * 148.9)) // litres not burned, at the reference's price
     expect(closer.priceCents).toBe(-50) // 1 cent more on 50 L
@@ -104,7 +104,7 @@ describe('a station closer than the reference', () => {
     const { list, reference } = ranked({ stations, from: costco, referenceId: 'costco' })
     expect(reference.km).toBe(0)
     const other = list.find((r) => r.station.id === 'onTheWay')!
-    expect(other.extraKm).toBeCloseTo(roadKm(costco, onTheWay) * 2, 10)
+    expect(other.extraKm).toBeCloseTo(estimatedKm(costco, onTheWay) * 2, 10)
     expect(other.detourCents).toBeGreaterThan(0)
     expect(other.realCents).toBe(-50 - other.detourCents)
     expect(betterOption({ list, reference, radiusKm: 25 })).toBeNull()
@@ -265,7 +265,7 @@ describe('the stations compared with a picked or distant reference', () => {
     const scattered = Array.from({ length: 40 }, (_, i) => at(`s${i}`, (i * 37) % 61, 140 + (i % 7)))
     for (const referenceId of [null, 's3', 's11', 's20']) {
       const ranking = ranked({ stations: scattered, referenceId })
-      const within = scattered.filter((s) => roadKm(HERE, s) <= ranking.radiusKm).map((s) => s.id)
+      const within = scattered.filter((s) => estimatedKm(HERE, s) <= ranking.radiusKm).map((s) => s.id)
       expect(ranking.list.map((r) => r.station.id).sort()).toEqual(
         [...new Set([...within, ranking.reference.station.id])].sort(),
       )
@@ -369,5 +369,79 @@ describe('amounts in whole cents', () => {
     expect(r.extraKm).toBeCloseTo(0.047, 3)
     expect([r.priceCents, r.detourCents, r.realCents]).toEqual([50, 2, 48])
     expect(betterOption(ranking)).toBeNull() // not worth mentioning: under 50 cents
+  })
+})
+
+describe('road distances', () => {
+  const near = station('near', 0.01, 150) // straight line 1,1 km, estimated 1,45 km
+  const across = station('across', 0.03, 140) // straight line 3,3 km, estimated 4,3 km: across a river
+  const byRoad = (km: Record<string, [number, number]>, from = HERE) => ({
+    from,
+    byId: new Map(Object.entries(km).map(([id, [all, highway]]) => [id, { km: all, highwayKm: highway }])),
+  })
+
+  it('replace the estimate when they were measured from the starting point, and carry no "≈"', () => {
+    const roads = byRoad({ near: [1.6, 0], across: [21.7, 15] })
+    const { list } = ranked({ stations: [near, across], roads, radiusKm: 25 })
+    const far = list.find((r) => r.station.id === 'across')!
+    expect(far.km).toBe(21.7)
+    expect(far.estimated).toBe(false)
+    expect(far.extraEstimated).toBe(false)
+    expect(far.extraKm).toBeCloseTo((21.7 - 1.6) * 2, 10)
+  })
+
+  it('are ignored from any other point: distances there are estimated until measured', () => {
+    const roads = byRoad({ near: [1.6, 0], across: [21.7, 15] }, { lat: HERE.lat + 0.002, lon: HERE.lon })
+    const { list } = ranked({ stations: [near, across], roads, radiusKm: 25 })
+    expect(list.every((r) => r.estimated)).toBe(true)
+    expect(list.find((r) => r.station.id === 'across')!.km).toBeCloseTo(estimatedKm(HERE, across), 10)
+  })
+
+  it('leave the estimate, with its "≈", for a station they could not reach', () => {
+    const { list } = ranked({ stations: [near, across], roads: byRoad({ near: [1.6, 0] }) })
+    const far = list.find((r) => r.station.id === 'across')!
+    expect(far.estimated).toBe(true)
+    expect(far.extraEstimated).toBe(true)
+    expect(list.find((r) => r.station.id === 'near')!.estimated).toBe(false)
+  })
+
+  it('decide the search radius: a station 3,3 km away in a straight line but 21,7 km by road is not within 10 km', () => {
+    expect(ids({ stations: [near, across], radiusKm: 10 })).toContain('across')
+    expect(
+      ids({ stations: [near, across], radiusKm: 10, roads: byRoad({ near: [1.6, 0], across: [21.7, 15] }) }),
+    ).not.toContain('across')
+  })
+
+  it('decide which station is the closest, the default reference', () => {
+    const roads = byRoad({ near: [6, 0], across: [4, 1] })
+    expect(ranked({ stations: [near, across], roads }).reference.station.id).toBe('across')
+  })
+
+  it('cost the detour by road type: highway kilometres burn less than town ones', () => {
+    // 10 km more there and back by road; on the highway it costs less than in town
+    const inTown = ranked({ stations: [near, across], roads: byRoad({ near: [1, 0], across: [6, 0] }) })
+    const byHighway = ranked({ stations: [near, across], roads: byRoad({ near: [1, 0], across: [6, 5] }) })
+    const detour = (r: typeof inTown) => r.list.find((x) => x.station.id === 'across')!.detourCents
+    // 8 L/100 km on average is 8,98 in town and 6,80 on the highway; 10 km there and back at 150 cents a litre
+    expect(detour(inTown)).toBe(Math.round(((10 * 8.9796) / 100) * 150))
+    expect(detour(byHighway)).toBe(Math.round(((10 * 6.8027) / 100) * 150))
+  })
+
+  it("use the person's own town and highway consumption when they set it", () => {
+    const roads = byRoad({ near: [1, 0], across: [6, 5] })
+    const hybrid = ranked({
+      stations: [near, across],
+      roads,
+      consumption: 4.8,
+      consumptionSplit: { city: 4.5, highway: 5.2 },
+    })
+    expect(hybrid.list.find((x) => x.station.id === 'across')!.detourCents).toBe(Math.round(((10 * 5.2) / 100) * 150))
+  })
+
+  it('decide how far a reference can be picked', () => {
+    const far = station('far', 0.3, 150) // 43 km estimated
+    const around = { stations: [near, far], fuel: 'R' as const, radiusKm: null }
+    expect(tooFarToDriveFor(HERE, far, around)).toBe(false)
+    expect(tooFarToDriveFor(HERE, far, { ...around, roads: byRoad({ near: [1, 0], far: [62, 50] }) })).toBe(true)
   })
 })

@@ -24,7 +24,7 @@ import {
 } from '../../domain/areas'
 import type { Bounds, Place } from '../../domain/places'
 import { middle } from '../../domain/places'
-import { roadKm, straightKm } from '../../domain/ranking'
+import { estimatedKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import { TOWN_PARTS } from '../../domain/townParts'
 import type { Box } from './declutter'
@@ -415,7 +415,7 @@ export class PriceMap {
     const { start, selected, bounds } = view
     this.framed = subjectOf(view)
     if (start && selected) {
-      if (roadKm(start, selected) < SAME_SPOT_KM) {
+      if (estimatedKm(start, selected) < SAME_SPOT_KM) {
         // stay around it, close enough to read every price
         this.ease({ center: lngLat(selected), zoom: Math.max(this.map.getZoom(), 12.6) }, 800)
       } else {

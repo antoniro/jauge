@@ -344,7 +344,7 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 
 ![The list](docs/design/img/list.webp)
 
-Two lines per station: rank, badge, name, distance and town, price pill; under them a bar whose length is the savings, and the signed amount. The best row has a Cône rank and bar. The reference row shows an outlined "Référence" tag instead of an amount. The selected row sits on Papier 2. In an overview (see behaviour), rows are a single line with no bar and no amount.
+Two lines per station: rank, badge, name, distance and town, price pill; under them a bar whose length is the savings, and the signed amount. The best row has a Cône rank and bar. The reference row shows an outlined "Référence" tag instead of an amount. The selected row sits on Papier 2. In an overview (see behaviour), rows are a single line with no bar and no amount. Distances are written "4,2 km" when measured by road and "≈ 4,2 km" when estimated. Under the last row, when distances are by road, "Routes © les contributeurs d’OpenStreetMap" (linked to OpenStreetMap's copyright page) is set like the source line.
 
 ### Sheets and panels
 

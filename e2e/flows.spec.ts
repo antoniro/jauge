@@ -5,6 +5,7 @@ import {
   FEED,
   feedAsOf,
   mapAtRest,
+  NOW,
   openAtBrossard,
   openFromFurtherOut,
   openWithPosition,
@@ -1531,6 +1532,238 @@ test.describe('the map', () => {
   })
 })
 
+test.describe('road distances', () => {
+  /** The small line under the card in front: its distance, "4,2 km", or "≈ 4,2 km" when it is an estimate. */
+  const frontDistance = (page: Page) => frontCard(page).locator('.go-button small')
+  const credit = (page: Page) => page.getByRole('link', { name: '© les contributeurs d’OpenStreetMap' })
+
+  test('with road tiles, distances are by road: no "≈", and OpenStreetMap is credited', async ({ page }, info) => {
+    await openWithPosition(page, { roads: true })
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
+    await expect(frontCard(page).getByRole('link', { name: /^Y aller/ })).toHaveAccessibleName(/, à \d+(,\d)? km$/)
+    await openList(page, info.project.name === 'wide')
+    const kms = await page.locator('.list-row-main small span').allInnerTexts()
+    expect(kms.filter((km) => !km.startsWith('≈')).length).toBeGreaterThan(kms.length / 2)
+    await expect(credit(page)).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+    await page.locator('.station-list .list-row:not([data-ref])').first().click()
+    if (info.project.name === 'wide') await page.locator('.station-list .list-row[data-on]').click()
+    else await frontCard(page).locator('.card-head').click()
+    await expect(frontCard(page).locator('.savings-why')).toContainText(/\d+(,\d)? km de (plus|moins), aller-retour/)
+    await expect(frontCard(page).locator('.savings-why')).not.toContainText('≈')
+  })
+
+  test('without road tiles, every distance is the estimate, with "≈", and nothing is credited', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(frontDistance(page)).toHaveText(/^≈ \d+(,\d)? km$/)
+    await expect(credit(page)).toHaveCount(0)
+  })
+
+  test('arriving quickly, they are waited for: the estimates never show', async ({ page }) => {
+    // every distance the card in front shows, from the first
+    await page.addInitScript(`
+      window.seen = []
+      new MutationObserver(() => {
+        const shown = document.querySelector('article[data-on] .go-button small')?.textContent
+        if (shown && shown !== window.seen.at(-1)) window.seen.push(shown)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    `)
+    await openWithPosition(page, { roads: true })
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
+    const seen: string[] = await page.evaluate('window.seen')
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.filter((km) => km.startsWith('≈'))).toEqual([])
+  })
+
+  test('when they widen the area, the wider area is waited for too: no estimate shows meanwhile', async ({ page }) => {
+    // the most estimates shown at once, on the cards and in the list
+    await page.addInitScript(`
+      window.most = 0
+      new MutationObserver(() => {
+        const shown = [...document.querySelectorAll('article .go-button small, .list-row-main small span')]
+        window.most = Math.max(window.most, shown.filter((km) => km.textContent.startsWith('≈')).length)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    `)
+    // south of Brossard: eight stations within 10 km by the estimates, three by road, so the area reaches 25 km
+    // the page's clock stands still: the half-second wait never runs out, only the road distances end it
+    await prepare(page, { roads: true, timers: true })
+    await page.clock.pauseAt(new Date(NOW.getTime() + 1000))
+    await page.context().grantPermissions(['geolocation'])
+    await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
+    await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
+    await page.goto('/')
+    await expect(page.getByText('à moins de 25 km').first()).toBeVisible()
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
+    await page.waitForTimeout(1000)
+    const shown = page.locator('article .go-button small, .list-row-main small span')
+    const left = (await shown.allTextContents()).filter((km) => km.startsWith('≈')).length
+    expect(await page.evaluate('window.most')).toBe(left)
+  })
+
+  test('a station tapped in a place chosen from nowhere waits for them too', async ({ page }, info) => {
+    // the most estimates shown at once, on the cards and in the list
+    await page.addInitScript(`
+      window.most = 0
+      new MutationObserver(() => {
+        const shown = [...document.querySelectorAll('article .go-button small, .list-row-main small span')]
+        window.most = Math.max(window.most, shown.filter((km) => km.textContent.startsWith('≈')).length)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    `)
+    await prepare(page, { roads: true, timers: true })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Choisir un endroit' }).click()
+    await page.getByPlaceholder('Ville ou village').fill('bross')
+    await page.getByRole('button', { name: /Brossard/ }).click()
+    await expect(page.getByText('autour de Brossard').first()).toBeVisible()
+    await expect(page.locator('.welcome')).toHaveCount(0)
+    await openList(page, info.project.name === 'wide')
+    // from the tap until the ranking shows, the page's clock stands still: the half-second wait never runs out, only
+    // the road distances end it
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await page
+      .getByRole('button', { name: /Partir de cette station/ })
+      .nth(3)
+      .click()
+    await expect(page.getByText(/à moins de \d+ km/).first()).toBeVisible()
+    await page.clock.resume()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await page.waitForTimeout(1000)
+    const shown = page.locator('article .go-button small, .list-row-main small span')
+    const left = (await shown.allTextContents()).filter((km) => km.startsWith('≈')).length
+    expect(await page.evaluate('window.most')).toBe(left)
+  })
+
+  test('arriving late, they replace the estimates without taking away the card in front', async ({ page }, info) => {
+    await openWithPosition(page, { roads: true, roadsAfterMs: 2500 })
+    // past half a second, the ranking shows with its estimates
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
+    const station = await frontCard(page).getByRole('heading').innerText()
+    const where = await frontCard(page).locator('.card-where').innerText()
+    await openList(page, info.project.name === 'wide')
+    const before = await page.locator('.station-list .list-row-main b').allInnerTexts()
+    // then the road distances: the same station stays in front, the others take their new places
+    await expect(page.locator('.list-row-main small span').first()).not.toHaveText(/^≈ /, { timeout: 10_000 })
+    await expect(frontCard(page).getByRole('heading')).toHaveText(station)
+    await expect(frontCard(page).locator('.card-where')).toHaveText(where)
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
+    const after = await page.locator('.station-list .list-row-main b').allInnerTexts()
+    expect(after).not.toEqual(before)
+  })
+
+  test('arriving late in two steps, as they widen the area, neither step takes away the card in front', async ({
+    page,
+  }) => {
+    // every station the card in front shows, from the first
+    await page.addInitScript(`
+      window.seen = []
+      new MutationObserver(() => {
+        const shown = document.querySelector('article[data-on] .card-where')?.textContent
+        if (shown && shown !== window.seen.at(-1)) window.seen.push(shown)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    `)
+    // South of Brossard, the estimates put Candiac in front. The first road distances (10 km around) widen the area
+    // to 25 km, where Costco Brossard, still estimated, is the best fill-up; the second ones measure it.
+    await prepare(page, { roads: true, roadsAfterMs: 2500 })
+    await page.context().grantPermissions(['geolocation'])
+    await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
+    await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
+    await page.goto('/')
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
+    await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
+    await expect(page.getByText('à moins de 25 km').first()).toBeVisible({ timeout: 10_000 })
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/, { timeout: 10_000 })
+    await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
+    expect(await page.evaluate('window.seen')).toEqual([await frontCard(page).locator('.card-where').innerText()])
+  })
+
+  test('the card kept in front between the two steps lets go once it loses its price', async ({ page }) => {
+    // South of Brossard, as above: Costco Candiac is kept in front once the first road distances widen the area.
+    // The tiles that first answer asks for arrive 2,5 s late; those of the wider answer, only when the test says so.
+    let first = 0
+    let release = () => {}
+    const released = new Promise<void>((done) => (release = done))
+    await prepare(page, { roads: true, roadsAfterMs: 2500 })
+    await page.context().route('**/roads/**/*.bin.gz', async (r) => {
+      first ||= Date.now()
+      if (Date.now() - first > 1000) await released
+      await r.fallback()
+    })
+    await page.context().grantPermissions(['geolocation'])
+    await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
+    await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
+    await page.goto('/')
+    await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
+    await expect(page.getByText('à moins de 25 km').first()).toBeVisible({ timeout: 10_000 })
+    const pinned = await frontCard(page).locator('.card-where').innerText()
+    // new prices without its regular, then with it again, while the wider answer is still to come
+    const refresh = async (iso: string, change: (stations: Saved[]) => void = () => {}) => {
+      await page.route(`${DATA}stations.json`, (r) =>
+        r.fulfill({ contentType: 'application/json', body: stationsAsOf(iso, change) }),
+      )
+      await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    }
+    await refresh('2026-11-26T21:21:00Z', (stations) => {
+      delete stations.find((s) => s.n === 'Costco Candiac')!.p.R
+    })
+    await expect(frontCard(page).locator('.card-where')).not.toHaveText(pinned)
+    const now = await frontCard(page).locator('.card-where').innerText()
+    // back a tenth of a cent cheaper: its price is back on the map, but not its card in front
+    await refresh('2026-11-26T21:22:00Z', (stations) => {
+      stations.find((s) => s.n === 'Costco Candiac')!.p.R = 135.8
+    })
+    await expect(page.locator('[aria-label="Costco, 135,8 cents le litre"]')).toHaveCount(1)
+    await page.waitForTimeout(500)
+    await expect(frontCard(page).locator('.card-where')).toHaveText(now)
+    release()
+  })
+
+  test('while they cannot be had, a reference picked without a price for the fuel is let go at once', async ({
+    page,
+  }, info) => {
+    const wide = info.project.name === 'wide'
+    // no diesel within about 10 km
+    const prices = (stations: Saved[]) => {
+      for (const s of stations) if (Math.abs(s.lat - 45.4574) < 0.1 && Math.abs(s.lon + 73.4645) < 0.13) delete s.p.D
+    }
+    // the road tiles take longer than the test: the ranking is never final, as while the tiles cannot be had
+    await openWithPosition(page, { roads: true, roadsAfterMs: 60_000, prices })
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
+    await openList(page, wide)
+    await page.getByRole('button', { name: /^4\. / }).click()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    await frontCard(page).getByRole('button', { name: 'Ma référence' }).click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await page.keyboard.press('Escape') // folds the card
+    // diesel, which it does not sell, and back: the closest station is the reference again
+    await fuel(page, wide, 'Diesel')
+    await expect(frontCard(page)).not.toContainText('Ta référence')
+    await fuel(page, wide, 'Régulier')
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(page.getByRole('button', { name: /Ne plus prendre cette station comme référence/ })).toHaveCount(0)
+  })
+
+  test('the card kept in front when they arrived late lets go at the next starting point', async ({ page }) => {
+    // a little cheaper, Marie-Victorin is the best fill-up by the estimates, but much farther by road
+    const prices = (stations: Saved[]) => {
+      stations.find((s) => s.a.startsWith('7825 boul. Marie-Victorin'))!.p.R = 135
+    }
+    await openWithPosition(page, { roads: true, roadsAfterMs: 2500, prices })
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(frontCard(page)).toContainText('7825 boul. Marie-Victorin')
+    // the road distances make another station the best fill-up, but the card in front stays
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/, { timeout: 10_000 })
+    await expect(frontCard(page)).toContainText('7825 boul. Marie-Victorin')
+    await expect(frontCard(page)).not.toContainText('Le meilleur plein')
+    // three kilometres north: the best fill-up from there is in front
+    await page.context().setGeolocation({ latitude: 45.4844, longitude: -73.4645 })
+    await expect(frontCard(page)).toContainText('Le meilleur plein', { timeout: 10_000 })
+  })
+})
+
 test.describe('settings', () => {
   test('litres and the car change the savings, and are remembered', async ({ page }, info) => {
     const wide = info.project.name === 'wide'
@@ -1563,6 +1796,31 @@ test.describe('settings', () => {
     await expect(settings.getByRole('radio', { name: 'Voiture moyenne' })).toBeChecked()
     await settings.getByRole('button', { name: 'Consomme plus' }).click() // 10,0
     await expect(settings.getByRole('radio', { name: 'VUS ou camion' })).toBeChecked()
+  })
+
+  test('the consumption can be given for town and highway, starting from the average, and is remembered', async ({
+    page,
+  }) => {
+    await openWithPosition(page)
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    // 8 L/100 km on average is 9,0 in town and 6,8 on the highway for a regular car
+    await expect(settings.getByRole('group', { name: 'Consommation en ville' })).toContainText('9,0')
+    await expect(settings.getByRole('group', { name: 'Consommation sur la route' })).toContainText('6,8')
+    await settings.getByRole('button', { name: 'Consomme moins en ville' }).click()
+    await expect(settings.getByRole('group', { name: 'Consommation en ville' })).toContainText('8,5')
+    // choosing it again keeps the pair
+    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    await expect(settings.getByRole('group', { name: 'Consommation en ville' })).toContainText('8,5')
+    await page.reload()
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await expect(
+      page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'Ville et route' }),
+    ).toBeChecked()
+    await expect(
+      page.getByRole('dialog', { name: 'Réglages' }).getByRole('group', { name: 'Consommation en ville' }),
+    ).toContainText('8,5')
   })
 
   test('"Y aller" opens the maps app chosen in the settings', async ({ page }) => {

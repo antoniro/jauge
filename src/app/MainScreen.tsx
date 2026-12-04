@@ -57,7 +57,11 @@ export default function MainScreen({
   width,
   height,
 }: Props) {
-  const { screen, shown, front, report, locating, notice, mapAsked, actions } = useScreen(stations, settings)
+  const { screen, shown, held, front, report, locating, notice, mapAsked, actions } = useScreen(stations, settings)
+  // while a new starting point waits for its road distances, a request to the map waits with it: the map then
+  // frames what is shown once they are in, not what was shown before
+  const [asked, setAsked] = useState(mapAsked)
+  if (!held && asked !== mapAsked) setAsked(mapAsked)
   const { looking, sheet } = screen
   /** the map shows the person where it last put them (it says so itself) */
   const [centred, setCentred] = useState(false)
@@ -122,7 +126,7 @@ export default function MainScreen({
           referenceId={ranking?.reference.station.id}
           selected={selected?.station ?? null}
           position={looking.at === 'position' ? looking.position : null}
-          asked={mapAsked}
+          asked={asked}
           start={ranking?.start ?? null}
           bounds={!ranking && looking.at === 'place' ? looking.place.bounds : null}
           coverTop={cover.top}

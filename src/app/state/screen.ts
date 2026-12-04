@@ -50,23 +50,16 @@ export const lookAt = (looking: Looking): Screen => firstScreen(looking, false)
  */
 export const MOVED_ENOUGH_KM = 0.15
 
-/** Distances start from `position` now; a picked reference this puts too far to drive for is dropped for good. */
-function from(looking: Extract<Looking, { at: 'position' }>, position: Point, around: Around): Looking {
-  const picked = looking.referenceId == null ? undefined : around.stations.find((s) => s.id === looking.referenceId)
-  const dropped = picked != null && tooFarToDriveFor(position, picked, around)
-  return { ...looking, position, referenceId: dropped ? null : looking.referenceId }
-}
-
 /**
  * The device reports where the person is now. Once they have moved enough, distances and savings start from
- * there; the reference they picked, the card in front and whatever is open stay as they were. Only a picked
- * reference they have now driven too far from is dropped, the first time it is: driving back toward it does not
- * bring it back, and a reference near the limit cannot come and go with the wobble of the position.
+ * there; the reference they picked, the card in front and whatever is open stay as they were. A picked reference
+ * they have now driven too far from is dropped by the ranking itself (`forgetIgnoredPick`), once the road distances
+ * from there are in: driving back toward it does not bring it back.
  */
-export function move(screen: Screen, position: Point, around: Around): Screen {
+export function move(screen: Screen, position: Point): Screen {
   const { looking } = screen
   if (looking.at !== 'position' || straightKm(looking.position, position) < MOVED_ENOUGH_KM) return screen
-  return { ...screen, looking: from(looking, position, around) }
+  return { ...screen, looking: { ...looking, position } }
 }
 
 /**
@@ -83,6 +76,30 @@ export function forgetIgnoredPick(screen: Screen, shown: Shown): Screen {
 }
 
 /**
+ * A picked reference with no price for the fuel chosen (one it does not sell, or new prices without it) is forgotten
+ * at once, before the ranking is final: no road distance can bring it back, and switching back to its fuel then
+ * does not bring it back without a word. Only a pick that may be too far to drive for waits for the road distances.
+ */
+export function forgetUnpricedPick(screen: Screen, stations: Station[], fuel: Fuel): Screen {
+  const { looking } = screen
+  if (looking.at !== 'position' || looking.referenceId == null || stations.length === 0) return screen
+  if (stations.find((s) => s.id === looking.referenceId)?.prices[fuel] != null) return screen
+  return { ...screen, looking: { ...looking, referenceId: null } }
+}
+
+/**
+ * A selected station that lost its price for the fuel chosen (new prices without it) is let go at once, and its card
+ * folds, before the ranking is final: its card is gone, and when the price comes back it does not take the front
+ * again without a word. Only a selection a ranking may push past the limit waits for the road distances.
+ */
+export function forgetUnpricedSelection(screen: Screen, stations: Station[], fuel: Fuel): Screen {
+  const { selectedId } = screen
+  if (selectedId == null || stations.length === 0) return screen
+  if (stations.find((s) => s.id === selectedId)?.prices[fuel] != null) return screen
+  return { ...screen, selectedId: null, unfolded: false }
+}
+
+/**
  * A selected station whose card is no longer shown (a smaller radius put it past the limit, it lost its price, or
  * nothing is ranked any more) is let go, and its card folds: the card that was open does not silently become
  * another station's, and putting the setting back does not bring it back.
@@ -96,12 +113,13 @@ export function forgetHiddenSelection(screen: Screen, shown: Shown): Screen {
 
 /**
  * The device answered "Ma position". Asked again while already looking around the position, only the position
- * changes (the picked reference stays, unless it is now too far); otherwise the person starts looking around it.
+ * changes (the picked reference stays, unless the ranking finds it now too far); otherwise the person starts
+ * looking around it.
  */
-export function locate(screen: Screen, position: Point, around: Around): Screen {
+export function locate(screen: Screen, position: Point): Screen {
   const { looking } = screen
   if (looking.at !== 'position') return lookAt({ at: 'position', position, referenceId: null })
-  return { ...screen, looking: from(looking, position, around), sheet: null }
+  return { ...screen, looking: { ...looking, position }, sheet: null }
 }
 
 /**
@@ -231,4 +249,18 @@ export function closeTopLayer(screen: Screen): Screen {
   if (screen.unfolded) return fold(screen)
   if (screen.listOpen) return { ...screen, listOpen: false }
   return screen
+}
+
+/**
+ * While a new starting point waits for its road distances (useScreen), the ranking stays on the one before: what the
+ * person is looking at now, with the starting point of what was ranked last (`ranked`). From no ranking at all
+ * (nowhere), nothing is ranked yet; from a place to the position, the place stays; in a place, its overview stays.
+ * Returns `looking` itself when there is nothing to hold: another place, or a position the person left.
+ */
+export function holding(looking: Looking, ranked: Looking): Looking {
+  if (looking.at === 'position' && ranked.at === 'position') return { ...looking, position: ranked.position }
+  if (looking.at === 'position') return ranked
+  if (looking.at === 'place' && ranked.at === 'place' && ranked.place === looking.place)
+    return { ...looking, startId: ranked.startId }
+  return looking
 }
