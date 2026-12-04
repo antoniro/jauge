@@ -265,7 +265,7 @@ A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-c
 
 ## Not designed yet
 
-- Loading, empty and error screens (the mascot Gazou belongs here).
+- Empty and error screens (the mascot Gazou belongs here). Loading is the map's gauge (DESIGN.md, "Motion, in general").
 - A stale price marker (a posted price unchanged for three days or more).
 - The English wording.
 - The privacy note.

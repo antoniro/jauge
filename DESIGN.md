@@ -287,7 +287,7 @@ Three families, each with a meaning:
 - **Soft rectangles**: containers. Cards 26 px, sheets 28 px on their free corners, blocks inside a card 13 to 14 px.
 - **Signs**: map price signs, 9 px corners with a small pointer underneath, like a tag pinned to the spot: the pointer ends on top of the station's dot. Stations without a card get a smaller, pointer-less tag floating over their dot.
 
-The topographic relief (soft embossed contour lines) is the only texture. It appears behind the welcome screen and behind the list's header strip, nowhere else.
+The topographic relief (soft embossed contour lines) is the only texture. It appears behind the welcome screen, behind the list's header strip, and over the map while it loads, nowhere else.
 
 Brand badges are round: a white disc with a fine outline, in both themes. A banner whose logo we have shows it there, exactly as its owner publishes it: only scaled, and set in the middle. That is 26 banners, about 96 stations out of 100: the ten largest (Esso, Petro-Canada, Shell, Ultramar, Harnois, Irving, Sonic, Couche-Tard, Crevier, Canadian Tire) and every smaller one whose logo its owner publishes, from Nutrinor and Costco down to banners with a single station. A banner's compact mark is used when it has one (the shell, the owl, the triangle), its full logo otherwise; Petro-Canada is the one exception, shown as its maple leaf without the name under it, which cannot be read at this size. Each logo is sized by eye so that all weigh about the same: a wide wordmark takes nearly the whole width, a square stays clear of the outline at its corners. Every other station, with or without a banner, shows one grey pump icon in the same disc. Never initials, never a logo drawn by us. The ten largest banners' logos come with the app; a smaller banner's is fetched when a badge first shows it, and the badge shows the pump if that fails. The logo files and where each comes from are in `src/app/assets/logos/` (see its `LOGOS.md`); they belong to their owners and are not under the MIT licence.
 
@@ -380,6 +380,8 @@ The app icon is an upright fuel gauge: F on top, E at the bottom, an orange need
 
 - Things that follow the finger use springs (stiffness about 330, damping about 34) and keep their momentum on release.
 - One opening moment: on first open, the three title lines rise in turn, then the buttons.
+- While the map loads, the app's gauge stands on the relief in the middle of the part of the map left clear, drawn in Asphalte with its orange needle. The needle rises from E as the map gets its code, its style, its first tiles and the prices, creeping on while a part is slow, damped like a real gauge's and swaying a degree or two; at F it settles, and the relief fades away onto the map (0.46 s), the gauge lifting a little as it goes. A load quicker than 0.3 s shows no gauge, only the relief giving way. The page itself shows the same gauge before the app's code has arrived. No words.
+- The camera glides to what is nearby; to another town it flies, rising on the way and coming down there, so the map never crosses country whose tiles are not there yet. The tiles of where it goes are asked for as it leaves.
 - Nothing else moves by itself.
 - What opens from a control grows out of that control (the fill-up menu from its chip) and leaves faster than it came.
 - With reduced motion, every movement becomes an instant change or a fade.

@@ -3,6 +3,21 @@ import type * as maplibregl from 'maplibre-gl'
 
 export const styleUrl = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`
 
+/** What the styles' base map is made of: where its tiles are, and how far they go (both styles share it). */
+const TILES_URL = 'https://tiles.openfreemap.org/planet'
+
+let warmed = false
+/**
+ * Asks for the style and the description of its tiles as soon as the page runs, while the map's own code is still
+ * on its way: the map, once it asks, finds them in the browser's cache instead of waiting for them in turn.
+ */
+export function warmStyle(dark: boolean) {
+  if (warmed) return
+  warmed = true
+  for (const url of [styleUrl(dark), TILES_URL])
+    fetch(url, { mode: 'cors', credentials: 'same-origin' }).catch(() => {})
+}
+
 /** The free dark style refers to a pattern image it does not ship: those layers are left out. */
 export const withoutPatterns: maplibregl.TransformStyleFunction = (_previous, next) => ({
   ...next,

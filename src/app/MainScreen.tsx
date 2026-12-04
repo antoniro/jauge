@@ -1,11 +1,12 @@
 // The one screen of the app: the map, the best stations as cards, the full list, and the sheets around them.
 // Rules: docs/design/behaviour.md. Look: DESIGN.md.
 import { AnimatePresence } from 'motion/react'
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { placeName, signsOf } from './domain/looking'
 import { townsWithStations } from './domain/places'
 import type { Fuel, Station } from './domain/station'
 import type { ChangeSettings, Settings as SettingsType } from './state/settings'
+import { mapLoading } from './state/mapLoading'
 import { useScreen } from './state/useScreen'
 import './styles/controls.css'
 import './styles/map.css'
@@ -16,8 +17,10 @@ import './styles/sheets.css'
 import './styles/welcome.css'
 import './styles/settings.css'
 import './styles/wide.css'
+import './styles/loader.css'
 import type { LayoutProps } from './ui/layout'
 import { ROOMY_FROM, mapCover, wideVariables } from './ui/layout'
+import { MapLoader } from './ui/MapLoader'
 import { PhoneLayout } from './ui/PhoneLayout'
 import { PlaceSearch } from './ui/PlaceSearch'
 import { Recentre } from './ui/Recentre'
@@ -108,6 +111,10 @@ export default function MainScreen({
     outOfDateSince,
   }
   const cover = mapCover(wide ? width : null, { cards: ranking != null, list: shown.kind !== 'nothing' })
+  // On first opening the map's gauge waits for the screen too: the prices, the position being asked for, the road
+  // distances of the first ranking. The map then opens on what is in front, not on what comes before it.
+  const settling = stations.length === 0 || held || locating
+  useEffect(() => mapLoading.settling(settling), [settling])
 
   return (
     <div className={wide ? 'main-screen wide' : 'main-screen'} style={wide ? wideVariables(width) : undefined}>
@@ -145,6 +152,7 @@ export default function MainScreen({
           onCentred={setCentred}
         />
       </Suspense>
+      <MapLoader cover={cover} wide={wide} />
       <Toast text={notice} />
       {!wide && <PhoneLayout {...layout} />}
       <Recentre
