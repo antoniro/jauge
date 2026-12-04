@@ -29,9 +29,9 @@ interface Props {
   onFuel: (fuel: Fuel) => void
 }
 
+const inBounds = (value: number) => clamp(value, MIN_CONSUMPTION, MAX_CONSUMPTION)
 /** One more or one less step of consumption, on the half litre. */
-const stepped = (value: number, by: number) =>
-  clamp(Math.round((value + by) / STEP) * STEP, MIN_CONSUMPTION, MAX_CONSUMPTION)
+const stepped = (value: number, by: number) => inBounds(Math.round((value + by) / STEP) * STEP)
 
 /** − 8,0 L / 100 km +, with what the number is for after it when there are two ("en ville", "sur la route"). */
 function ConsumptionStepper({
@@ -105,7 +105,14 @@ export function Settings({ settings, onChange, onFuel }: Props) {
         <Segmented
           label="Consommation"
           value={split ? 'split' : 'average'}
-          onChange={(how) => onChange({ consumptionSplit: how === 'split' ? splitAverage(consumption) : null })}
+          onChange={(how) => {
+            if (how === 'average') onChange({ consumptionSplit: null })
+            // filled in from the average the first time, within what the steppers allow; a pair already set stays
+            else if (!split) {
+              const { city, highway } = splitAverage(consumption)
+              setSplit({ city: inBounds(city), highway: inBounds(highway) })
+            }
+          }}
           options={[
             { value: 'average', label: 'Moyenne' },
             { value: 'split', label: 'Ville et route' },

@@ -15,7 +15,7 @@ export const fmtKm = (km: number) => (km < 10 ? one : none).format(km)
  * The driving behind a detour amount: "2,4", or "≈ 2,4" when an estimated distance is involved. "0,0 km" would sit
  * oddly next to cents it costs, so that is "moins de 0,1", which is exact as it stands and takes no "≈".
  */
-export function fmtDetourKm(km: number, detourCents: number, estimated = true) {
+export function fmtDetourKm(km: number, detourCents: number, estimated: boolean) {
   const written = fmtKm(km)
   if (written === fmtKm(0) && detourCents !== 0) return 'moins de 0,1'
   return estimated ? `≈ ${written}` : written
@@ -31,9 +31,9 @@ export const fmtDistance = (km: number, estimated: boolean) => `${estimated ? '�
  * follow the fuel each road burns, so a station farther by the highway can cost less than the town route to the
  * reference: its line is a detour with a minus.
  */
-export function detourWords(extraKm: number, detourCents: number, estimated = true) {
+export function detourWords(extraKm: number, detourCents: number, estimated: boolean) {
   const tiny = fmtKm(Math.abs(extraKm)) === fmtKm(0)
-  const closer = extraKm < 0 && !(tiny && detourCents >= 0)
+  const closer = extraKm < 0 && !(tiny && detourCents === 0)
   const km = closer ? -extraKm : Math.max(0, extraKm)
   return {
     label: closer ? 'Moins de route' : 'Détour',

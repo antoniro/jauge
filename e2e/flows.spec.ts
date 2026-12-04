@@ -1628,6 +1628,9 @@ test.describe('settings', () => {
     await expect(settings.getByRole('group', { name: 'Consommation sur la route' })).toContainText('6,8')
     await settings.getByRole('button', { name: 'Consomme moins en ville' }).click()
     await expect(settings.getByRole('group', { name: 'Consommation en ville' })).toContainText('8,5')
+    // choosing it again keeps the pair
+    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    await expect(settings.getByRole('group', { name: 'Consommation en ville' })).toContainText('8,5')
     await page.reload()
     await page.getByRole('button', { name: 'Réglages' }).click()
     await expect(
