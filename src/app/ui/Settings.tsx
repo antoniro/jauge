@@ -2,7 +2,7 @@
 // consumes, the search radius, the maps app for directions, the theme.
 import { FUEL_LABEL } from '../domain/format'
 import type { CityHighway } from '../domain/fuel'
-import { averageOf, splitAverage } from '../domain/fuel'
+import { averageChosen, consumptionOf, switchedTo } from '../domain/fuel'
 import type { Fuel } from '../domain/station'
 import { FUELS } from '../domain/station'
 import type { ChangeSettings, Settings as SettingsType } from '../state/settings'
@@ -67,10 +67,10 @@ function ConsumptionStepper({
 }
 
 export function Settings({ settings, onChange, onFuel }: Props) {
-  const { consumption, consumptionSplit: split } = settings
-  const car = CARS.find((c) => consumption <= c.upTo)
-  /** the town and highway pair the person set: the average follows it, weighted as the ratings are */
-  const setSplit = (pair: CityHighway) => onChange({ consumptionSplit: pair, consumption: averageOf(pair) })
+  const { consumption, consumptionMode: mode, consumptionSplit: split } = settings
+  const car = CARS.find((c) => consumptionOf(settings).average <= c.upTo)
+  /** the town and highway pair the person set; the average keeps its own number */
+  const setSplit = (pair: CityHighway) => onChange({ consumptionSplit: pair })
   return (
     <div className="settings">
       <h2>Réglages</h2>
@@ -95,7 +95,7 @@ export function Settings({ settings, onChange, onFuel }: Props) {
               role="radio"
               aria-checked={c === car}
               aria-label={c.name}
-              onClick={() => onChange({ consumption: c.typical, consumptionSplit: split && splitAverage(c.typical) })}
+              onClick={() => onChange(averageChosen(c.typical))}
             >
               <c.Icon />
             </button>
@@ -104,21 +104,15 @@ export function Settings({ settings, onChange, onFuel }: Props) {
         {/* one average; or, for a car whose town and highway figures are far from the usual (a hybrid), both */}
         <Segmented
           label="Consommation"
-          value={split ? 'split' : 'average'}
-          onChange={(how) => {
-            if (how === 'average') onChange({ consumptionSplit: null })
-            // filled in from the average the first time, within what the steppers allow; a pair already set stays
-            else if (!split) {
-              const { city, highway } = splitAverage(consumption)
-              setSplit({ city: inBounds(city), highway: inBounds(highway) })
-            }
-          }}
+          value={mode}
+          // each keeps its own numbers; the pair is filled in from the average the first time, within the steppers
+          onChange={(how) => onChange(switchedTo(how, settings, inBounds))}
           options={[
             { value: 'average', label: 'Moyenne' },
             { value: 'split', label: 'Ville et route' },
           ]}
         />
-        {split ? (
+        {mode === 'split' && split ? (
           <>
             <ConsumptionStepper value={split.city} what="en ville" onChange={(city) => setSplit({ ...split, city })} />
             <ConsumptionStepper

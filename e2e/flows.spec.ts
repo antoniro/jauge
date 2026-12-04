@@ -1173,6 +1173,7 @@ test.describe('the map', () => {
     await page.getByRole('button', { name: 'Choisir un endroit' }).click()
     await page.getByPlaceholder('Ville ou village').fill('laval')
     await page
+      .getByRole('dialog', { name: 'Choisir un endroit' })
       .getByRole('button', { name: /^Laval/ })
       .first()
       .click()
@@ -1952,6 +1953,30 @@ test.describe('settings', () => {
     await expect(
       page.getByRole('dialog', { name: 'Réglages' }).getByRole('group', { name: 'Consommation en ville' }),
     ).toContainText('8,5')
+  })
+
+  test('the average and the town and highway pair each keep their own numbers', async ({ page }) => {
+    await openWithPosition(page)
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    const town = settings.getByRole('group', { name: 'Consommation en ville' })
+    const highway = settings.getByRole('group', { name: 'Consommation sur la route' })
+    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    // a hybrid: less in town (6,5) than on the highway (6,8)
+    for (let i = 0; i < 5; i++) await settings.getByRole('button', { name: 'Consomme moins en ville' }).click()
+    await expect(town).toContainText('6,5')
+    await settings.getByRole('radio', { name: 'Moyenne', exact: true }).click()
+    await expect(settings.getByRole('group', { name: 'Consommation moyenne' })).toContainText('8,0')
+    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    await expect(town).toContainText('6,5')
+    await expect(highway).toContainText('6,8')
+    // a car picture sets the average and uses it; the pair stays as it was
+    await settings.getByRole('radio', { name: 'VUS ou camion' }).click()
+    await expect(settings.getByRole('radio', { name: 'Moyenne', exact: true })).toBeChecked()
+    await expect(settings.getByRole('group', { name: 'Consommation moyenne' })).toContainText('11,0')
+    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    await expect(town).toContainText('6,5')
+    await expect(highway).toContainText('6,8')
   })
 
   test('"Y aller" opens the maps app chosen in the settings', async ({ page }) => {

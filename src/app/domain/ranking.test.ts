@@ -438,10 +438,25 @@ describe('road distances', () => {
     const hybrid = ranked({
       stations: [near, across],
       roads,
-      consumption: 4.8,
+      consumption: 8,
+      consumptionMode: 'split',
       consumptionSplit: { city: 4.5, highway: 5.2 },
     })
     expect(hybrid.list.find((x) => x.station.id === 'across')!.detourCents).toBe(Math.round(((10 * 5.2) / 100) * 150))
+  })
+
+  it('use only the mode in use: the average, even with a pair kept for later', () => {
+    const roads = byRoad({ near: [1, 0], across: [6, 5] })
+    const averaged = ranked({
+      stations: [near, across],
+      roads,
+      consumption: 8,
+      consumptionMode: 'average',
+      consumptionSplit: { city: 4.5, highway: 5.2 },
+    })
+    expect(averaged.list.find((x) => x.station.id === 'across')!.detourCents).toBe(
+      Math.round(((10 * 6.8027) / 100) * 150),
+    )
   })
 
   it('decide how far a reference can be picked', () => {

@@ -4,7 +4,14 @@ import type { Choices, Looking, RankingShown } from './looking'
 import { placeName, reachOf, show, signsOf } from './looking'
 import type { Place } from './places'
 
-const choices: Choices = { fuel: 'R', fillLitres: 50, consumption: 8, consumptionSplit: null, radiusKm: null }
+const choices: Choices = {
+  fuel: 'R',
+  fillLitres: 50,
+  consumption: 8,
+  consumptionMode: 'average',
+  consumptionSplit: null,
+  radiusKm: null,
+}
 const near = station('near', 0.001, 150)
 const cheap = station('cheap', 0.01, 147)
 const dear = station('dear', 0.002, 155)

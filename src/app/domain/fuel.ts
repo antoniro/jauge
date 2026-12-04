@@ -7,11 +7,18 @@ export interface CityHighway {
   highway: number
 }
 
-/** What the person set: one average, and, if they gave it, their car's own pair (a hybrid uses less in town). */
+/** Which of the two the person uses: one average, or their car's own town and highway pair. */
+export type ConsumptionMode = 'average' | 'split'
+
+/**
+ * What the person set: one average, and, if they gave it, their car's own pair (a hybrid uses less in town). The
+ * two are independent: each keeps its own numbers, and the mode only says which one counts.
+ */
 export interface ConsumptionSet {
-  /** litres per 100 km, on average */
+  /** litres per 100 km, on average: what "Moyenne" shows, kept as is while the pair is in use */
   consumption: number
-  /** null: worked out from the average, as for a regular car */
+  consumptionMode: ConsumptionMode
+  /** litres per 100 km in town and on the highway; kept while the average is in use; null until first given */
   consumptionSplit: CityHighway | null
 }
 
@@ -35,13 +42,38 @@ export function splitAverage(average: number): CityHighway {
 /** The average of a pair, weighted as Natural Resources Canada's combined rating. */
 export const averageOf = ({ city, highway }: CityHighway) => CITY_SHARE * city + (1 - CITY_SHARE) * highway
 
-/** The consumption a ranking uses: the average, and the pair (the person's own, or worked out from the average). */
+/**
+ * The consumption a ranking uses, from the mode in use only: the person's pair and its average, or their average
+ * and the pair worked out from it.
+ */
 export interface Consumption extends CityHighway {
   average: number
 }
-export function consumptionOf({ consumption, consumptionSplit }: ConsumptionSet): Consumption {
-  return { average: consumption, ...(consumptionSplit ?? splitAverage(consumption)) }
+export function consumptionOf({ consumption, consumptionMode, consumptionSplit }: ConsumptionSet): Consumption {
+  if (consumptionMode === 'split' && consumptionSplit)
+    return { average: averageOf(consumptionSplit), ...consumptionSplit }
+  return { average: consumption, ...splitAverage(consumption) }
 }
+
+/**
+ * What changes when the person switches mode: only the mode. The pair is filled in the first time it is used, from
+ * the average as for a regular car (`fit` keeps it within what the settings allow); after that it is theirs.
+ */
+export function switchedTo(
+  mode: ConsumptionMode,
+  { consumption, consumptionSplit }: ConsumptionSet,
+  fit: (n: number) => number = (n) => n,
+): Pick<ConsumptionSet, 'consumptionMode' | 'consumptionSplit'> {
+  if (mode === 'average' || consumptionSplit) return { consumptionMode: mode, consumptionSplit }
+  const { city, highway } = splitAverage(consumption)
+  return { consumptionMode: mode, consumptionSplit: { city: fit(city), highway: fit(highway) } }
+}
+
+/** What a car picture sets: the average, made the one in use. A pair the person set stays as it is, for later. */
+export const averageChosen = (consumption: number): Pick<ConsumptionSet, 'consumption' | 'consumptionMode'> => ({
+  consumption,
+  consumptionMode: 'average',
+})
 
 /** A trip's length, and how much of it is highway driving; null when only an estimate of the length is known. */
 export interface Trip {

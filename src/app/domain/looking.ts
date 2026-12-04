@@ -2,7 +2,7 @@
 //
 // A place chosen by hand is never treated as a position (docs/adr/0004): it first gives an overview, and the
 // station the person taps there becomes both the starting point and the reference.
-import type { CityHighway } from './fuel'
+import type { CityHighway, ConsumptionMode } from './fuel'
 import type { Place } from './places'
 import { around } from './places'
 import type { Ranked, Ranking, RoadDistances } from './ranking'
@@ -22,7 +22,9 @@ export interface Choices {
   fillLitres: number
   /** litres per 100 km, on average */
   consumption: number
-  /** litres per 100 km in town and on the highway; null = worked out from the average, as for a regular car */
+  /** which one counts: the average, or the town and highway pair */
+  consumptionMode: ConsumptionMode
+  /** litres per 100 km in town and on the highway, kept even while the average counts; null until first given */
   consumptionSplit: CityHighway | null
   /** null = automatic */
   radiusKm: number | null

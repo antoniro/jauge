@@ -1,5 +1,5 @@
 // Ranking stations by real savings. Terms: GLOSSARY.md. Rules: docs/design/behaviour.md.
-import type { CityHighway, Trip } from './fuel'
+import type { CityHighway, ConsumptionMode, Trip } from './fuel'
 import { consumptionOf, litres } from './fuel'
 import type { Fuel, Point, Station } from './station'
 
@@ -60,7 +60,9 @@ export interface RankInput {
   fillLitres: number
   /** litres per 100 km, on average */
   consumption: number
-  /** litres per 100 km in town and on the highway, when the person set them; else worked out from the average */
+  /** 'split': the person's own town and highway pair counts; else (the default) the average */
+  consumptionMode?: ConsumptionMode
+  /** litres per 100 km in town and on the highway, used only in 'split' mode */
   consumptionSplit?: CityHighway | null
   /** null = automatic: 10 km, widened to 25 km when fewer than 5 stations are found */
   radiusKm: number | null
@@ -206,7 +208,11 @@ export function areaKm(input: Pick<RankInput, 'stations' | 'from' | 'fuel' | 'ra
 /** Null when no station sells the fuel. */
 export function rank(input: RankInput): Ranking | null {
   const { fillLitres } = input
-  const use = consumptionOf({ consumption: input.consumption, consumptionSplit: input.consumptionSplit ?? null })
+  const use = consumptionOf({
+    consumption: input.consumption,
+    consumptionMode: input.consumptionMode ?? 'average',
+    consumptionSplit: input.consumptionSplit ?? null,
+  })
   const sorted = selling(input)
   if (!sorted.length) return null
   const { ref, radiusKm, limitKm } = area(sorted, input.radiusKm, input.referenceId)
