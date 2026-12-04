@@ -70,6 +70,61 @@ describe('tapping a station', () => {
   })
 })
 
+describe('looking at a station on a wide screen', () => {
+  const overview = show(stations, atPlace, choices)
+
+  it('selects it, and changes neither the reference nor the starting point', () => {
+    const screen = screenAt({ ...atPosition, referenceId: 's3' })
+    const next = on.inspect(screen, 's13', 's3')
+    expect(next.selectedId).toBe('s13')
+    expect(next.looking).toBe(screen.looking)
+    // ranked too low for a card of its own, it gets one while it is selected
+    const shown = show(stations, next.looking, choices, next.selectedId)
+    expect(on.activeStation(shown, next.selectedId)).toBe('s13')
+    const place = on.inspect(screenAt(atPlace), 's3', 's0')
+    expect(place).toMatchObject({ selectedId: 's3', looking: atPlace })
+  })
+
+  it('closes the details open on another station, and leaves its own as they are', () => {
+    const reading = screenAt(atPosition, { selectedId: 's2', unfolded: true })
+    expect(on.inspect(reading, 's4', 's2')).toMatchObject({ selectedId: 's4', unfolded: false })
+    expect(on.inspect(reading, 's2', 's2')).toMatchObject({ selectedId: 's2', unfolded: true })
+    expect(on.inspect(screenAt(atPosition), 's4', 's0').unfolded).toBe(false)
+  })
+
+  it('its details open only when asked, select it, and close when asked again', () => {
+    const open = on.toggleDetails(screenAt(atPosition), 's4', 's0')
+    expect(open).toMatchObject({ selectedId: 's4', unfolded: true })
+    expect(on.toggleDetails(open, 's4', 's4')).toMatchObject({ selectedId: 's4', unfolded: false })
+    // asked on another station while these are open: they open there instead
+    expect(on.toggleDetails(open, 's5', 's4')).toMatchObject({ selectedId: 's5', unfolded: true })
+  })
+
+  it('in an overview the cheapest station is the one looked at until another is selected', () => {
+    expect(overview.kind === 'overview' && overview.stations[0].id).toBe('s0')
+    expect(on.activeStation(overview, null)).toBe('s0')
+    expect(on.activeStation(overview, 's5')).toBe('s5')
+    expect(on.activeStation(overview, 'elsewhere')).toBe('s0')
+    expect(on.activeStation({ kind: 'nothing' }, 's5')).toBeNull()
+  })
+
+  it('a station selected in an overview stays selected while it is listed there', () => {
+    const screen = screenAt(atPlace, { selectedId: 's5', unfolded: true })
+    expect(on.forgetHiddenSelection(screen, overview)).toBe(screen)
+    const without = show(
+      stations.filter((s) => s.id !== 's5'),
+      atPlace,
+      choices,
+    )
+    expect(on.forgetHiddenSelection(screen, without)).toMatchObject({ selectedId: null, unfolded: false })
+  })
+
+  it('the price report opened there is about the station looked at', () => {
+    const screen = on.openSheet(screenAt(atPlace), 'report', on.activeStation(overview, null))
+    expect(on.reported(screen, stations, 'R')).toMatchObject({ station: { id: 's0' }, price: 140 })
+  })
+})
+
 describe('a station more than 50 km from the position', () => {
   // like a Québec City station tapped from downtown Montreal, about 240 km away
   const québec = station('québec', 1.3, 139.9, { address: '1 rue Principale, Québec', region: 'Capitale-Nationale' })
