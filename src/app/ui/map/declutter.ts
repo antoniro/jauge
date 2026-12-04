@@ -19,15 +19,26 @@ export function claim(taken: Box[], box: Box): boolean {
   return true
 }
 
+/** One of the items `claimEach` gives room to, and how far it moved from its own spot to get it, in px. */
+export interface Placed<T> {
+  item: T
+  dx: number
+  dy: number
+}
+
 /**
  * Which of `items` get their room on the map, clear of what is `taken` already (signs, which nothing moves aside)
  * and of each other; the room of those kept is added to `taken`. `items` come in their usual order, the one that
  * usually wins first. Where one would overlap some already kept, it takes their room only if it `wins` over every
- * one of them, and they step back; otherwise it does. One that stepped back gets its room again at the end if
- * what was in its way has stepped back too. And one that `outranks` everything left in its way (a city people
- * know, among villages) takes that room whatever happened before: nothing it outranks ever hides it. `outranks`
- * must be an order (if a outranks b and b outranks c, a outranks c), and something that outranks another also
- * `wins` over it. The same items always give the same answer, in the usual order.
+ * one of them, and they step back. Otherwise it slides aside, up to `upTo` px (`asideFrom`), clear of the signs
+ * and of every bubble that wins over it, all in one move from its own spot; where it lands, those in its way that
+ * it wins over step back. With no such move, it steps back itself. One that stepped back gets its room again at the
+ * end if what was in its way has stepped back too, or if it can slide clear of what is still there; once, it may
+ * also slide aside as above, and those it wins over there step back in turn. And one that `outranks` everything
+ * left in its way (a busy city, among villages) takes that room whatever happened before: nothing it outranks ever
+ * hides it. `outranks` must be an order (if a outranks b and b outranks c, a outranks c),
+ * and something that outranks another also `wins` over it. The same items always give the same answer, in the
+ * usual order.
  */
 export function claimEach<T>(
   items: T[],
@@ -35,37 +46,56 @@ export function claimEach<T>(
   taken: Box[],
   wins: (a: T, b: T) => boolean,
   outranks: (a: T, b: T) => boolean = () => false,
-): T[] {
-  const boxes = new Map(items.map((item) => [item, boxOf(item)]))
-  const room = (item: T) => boxes.get(item)!
-  const fits = items.filter((item) => free(taken, room(item)))
+  upTo = 0,
+): Placed<T>[] {
+  const home = new Map(items.map((item) => [item, boxOf(item)]))
+  /** where each one kept sits */
+  const at = new Map<T, Box>()
   let kept: T[] = []
-  const inTheWayOf = (item: T) => kept.filter((other) => overlap(room(other), room(item)))
-  const takeRoom = (item: T, from: T[]) => {
-    kept = kept.filter((other) => !from.includes(other))
+  /** Where `item` can go, given what it `beats`: its own spot, or a short way from it. Null if nowhere. */
+  const spotFor = (item: T, beats: (a: T, b: T) => boolean): Box | null => {
+    const own = home.get(item)!
+    const inTheWay = kept.filter((other) => overlap(at.get(other)!, own))
+    if (free(taken, own) && inTheWay.every((other) => beats(item, other))) return own
+    if (!upTo) return null
+    const stronger = kept.filter((other) => !beats(item, other)).map((other) => at.get(other)!)
+    const aside = asideFrom([...taken, ...stronger], own, upTo)
+    return aside ? { ...own, x: own.x + aside.dx, y: own.y + aside.dy } : null
+  }
+  const takeRoom = (item: T, room: Box) => {
+    kept = kept.filter((other) => !overlap(at.get(other)!, room))
     kept.push(item)
+    at.set(item, room)
   }
-  for (const item of fits) {
-    const inTheWay = inTheWayOf(item)
-    if (inTheWay.every((other) => wins(item, other))) takeRoom(item, inTheWay)
+  for (const item of items) {
+    const room = spotFor(item, wins)
+    if (room) takeRoom(item, room)
   }
-  // Then those left out, in the usual order, until nothing changes: one whose way is clear now gets its room
-  // again, and one that outranks all that is in its way takes that room. Each time a bubble is added, or some
-  // give way to one that outranks them, so this ends.
+  // Then those left out, in the usual order, until nothing changes: one with room now (where it is, or a short way
+  // from it) gets it again, and one that outranks all that is in its way takes that room. Each time a bubble is
+  // added, and only those it outranks give way to it, so this ends. Each one also has a second chance, once: to
+  // slide aside as in the first pass (a bubble that slid onto it pushed it out: it slides on in turn).
+  const secondChance = new Set(items)
   for (let changed = true; changed;) {
     changed = false
-    for (const item of fits) {
+    for (const item of items) {
       if (kept.includes(item)) continue
-      const inTheWay = inTheWayOf(item)
-      if (!inTheWay.every((other) => outranks(item, other))) continue
-      takeRoom(item, inTheWay)
+      let room = spotFor(item, outranks)
+      if (!room && secondChance.delete(item)) room = spotFor(item, wins)
+      if (!room) continue
+      takeRoom(item, room)
       changed = true
     }
   }
   const shown = new Set(kept)
-  const inOrder = items.filter((item) => shown.has(item))
-  for (const item of inOrder) taken.push(room(item))
-  return inOrder
+  return items
+    .filter((item) => shown.has(item))
+    .map((item) => {
+      const room = at.get(item)!
+      taken.push(room)
+      const own = home.get(item)!
+      return { item, dx: room.x - own.x, dy: room.y - own.y }
+    })
 }
 
 /**

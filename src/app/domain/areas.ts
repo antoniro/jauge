@@ -14,8 +14,11 @@ export interface AreaPrice extends Point {
   price: number
   /** how many stations it speaks for */
   stations: number
-  /** how many people live in the city it is named after, when that is a known city (`known`); 0 for any other place */
-  residents: number
+  /**
+   * how much the place it is named after counts on the map (`outranks`): how many stations the town has, whatever
+   * their fuel; for a part of a town (a borough, a sector), how many of the town's stations are nearest to its name
+   */
+  weight: number
   /** the box around the area's stations */
   bounds: Bounds
 }
@@ -68,7 +71,7 @@ export function regionPrices(stations: Station[], fuel: Fuel): AreaPrice[] {
         lowest,
         price: lowest.prices[fuel]!,
         stations: group.length,
-        residents: 0,
+        weight: group.length,
         ...middleOf(group),
         bounds: boundsOf(group),
       }
@@ -89,15 +92,16 @@ const SAME_NAME_APART = 8
 const PART_NEAR_KM = 6
 /** A name on the map is a part of the town whose station is nearest to it, and no farther than this, in km. */
 const PART_OF_KM = 2
-/** The length of one screen px at zoom 0, in km, at the latitude most stations are at (46.5°). */
-const KM_PER_PX = (40075 * Math.cos((46.5 * Math.PI) / 180)) / 512
+/** The length of one screen px at zoom 0, in km, at a latitude: a px covers less ground further north. */
+const kmPerPxAt = (latitude: number) => (40075 * Math.cos((latitude * Math.PI) / 180)) / 512
 
 /**
- * How far a town bubble reaches at a zoom, in km: every station it speaks for is within that distance of the same
- * spot, and its cheapest one within that distance of the bubble itself. About 20 km at zoom 7, 10 km at zoom 8,
- * 5 km at zoom 9, 1.3 km at zoom 11: always about the width of the bubble on screen.
+ * How far a town bubble reaches at a zoom, in km, around the `latitude` most stations are at (the middle one's):
+ * every station it speaks for is within that distance of the same spot, and its cheapest one within that distance
+ * of the bubble itself. About 20 km at zoom 7, 10 km at zoom 8, 5 km at zoom 9, 1.3 km at zoom 11: always about
+ * the width of the bubble on screen.
  */
-export const reachKmAt = (zoom: number) => (REACH_PX * KM_PER_PX) / 2 ** zoom
+export const reachKmAt = (zoom: number, latitude: number) => (REACH_PX * kmPerPxAt(latitude)) / 2 ** zoom
 
 /** Finds what is around a point without measuring the distance to everything: points are kept in squares `km` wide. */
 class Nearby<T extends Point> {
@@ -139,50 +143,64 @@ class Nearby<T extends Point> {
   }
 }
 
-/** The order of two bubbles people know as well as each other: see `winsOver`. */
+/** The order of two bubbles neither of which outranks the other: see `winsOver`. */
 function alikeOrder(a: AreaPrice, b: AreaPrice) {
-  const weight = (area: AreaPrice) => Math.floor(Math.log2(area.stations) / 2)
-  return weight(b) - weight(a) || a.price - b.price || b.stations - a.stations || (a.key < b.key ? -1 : 1)
+  // about as many stations: 1 to 3, 4 to 15, 16 to 63...
+  const size = (area: AreaPrice) => Math.floor(Math.log2(Math.max(1, area.weight)) / 2)
+  return size(b) - size(a) || a.price - b.price || b.weight - a.weight || (a.key < b.key ? -1 : 1)
 }
 
 /**
- * The usual order of bubbles where they would overlap: the cities people know first, the biggest first; then the
- * one that speaks for more stations (a village gives way to a town, a town to a bigger one: four times as many or
- * so), and of two alike the cheaper. Always in the same order: two bubbles at the same price never swap places.
- * A clearly cheaper bubble still wins over one people know as well (`winsOver`).
+ * The usual order of bubbles where they would overlap: the place with the most stations first; of two about as
+ * big, the cheaper. Always in the same order: two bubbles at the same price never swap places. A clearly cheaper
+ * bubble can still win over a bigger one (`winsOver`), but never over one that outranks it.
  */
 export function weightiestFirst(a: AreaPrice, b: AreaPrice) {
-  return b.residents - a.residents || alikeOrder(a, b)
+  return b.weight - a.weight || alikeOrder(a, b)
 }
-
-/** A known city this many times as big as another is clearly the one people know better. */
-const CLEARLY_BIGGER = 2
 
 /**
- * Do people clearly know `a` better than `b`? A known city (40 000 residents or more: knownCities.ts), next to
- * a place that is not one, or to a known city less than half its size: Terrebonne next to
- * Saint-Roch-de-l'Achigan, Laval next to Saint-Eustache. A part of a city (a borough, a sector) is not the city.
+ * A place with this many times the stations of another, counting 2 more on each side, is clearly the bigger one:
+ * 31 stations against 3, 7 against 1, but not 3 against 1 (the 2 keep a few stations from deciding on their own).
  */
-export function betterKnown(a: AreaPrice, b: AreaPrice) {
-  return a.residents > 0 && a.residents >= CLEARLY_BIGGER * b.residents
+const CLEARLY_BIGGER = 3
+const COUNTED_MORE = 2
+
+/**
+ * Is `a`'s place clearly bigger than `b`'s, so that `b` never hides it? Terrebonne (31 stations) next to
+ * Saint-Roch-de-l'Achigan (3), Laval (71) next to Saint-Eustache (18). It is an order: a place outranks every
+ * place that one outranks.
+ */
+export function outranks(a: AreaPrice, b: AreaPrice) {
+  return a.weight + COUNTED_MORE >= CLEARLY_BIGGER * (b.weight + COUNTED_MORE)
 }
 
-/** 5 ¢/L, in tenths of a cent as prices are shown: a bubble this much cheaper wins the space, whatever its size. */
+/** 5 ¢/L, in tenths of a cent as prices are shown: a bubble this much cheaper wins the space, unless outranked. */
 const CLEARLY_CHEAPER = 50
 const tenths = (price: number) => Math.round(price * 10)
 
 /**
- * Does `a` keep the space where it and `b` would overlap? The one people clearly know better does, whatever the
- * prices (`betterKnown`: Terrebonne at 142,9 before Saint-Roch-de-l'Achigan at 131,5). Of two that people know as
- * well as each other, the cheaper one when it is at least 5 ¢ cheaper (Saint-Roch-de-l'Achigan at 131,5 before
- * Saint-Lin–Laurentides at 155,9); otherwise the one that speaks for more stations, then the cheaper.
+ * Does `a` keep the space where it and `b` would overlap? The one that outranks the other does, whatever the
+ * prices (Terrebonne at 142,9 before Saint-Roch-de-l'Achigan at 131,5). Otherwise the cheaper one when it is at
+ * least 5 ¢ cheaper (Saint-Roch-de-l'Achigan at 131,5 before Saint-Lin–Laurentides at 155,9); otherwise the one
+ * whose place is clearly bigger, then the cheaper.
  */
 export function winsOver(a: AreaPrice, b: AreaPrice) {
-  if (betterKnown(a, b)) return true
-  if (betterKnown(b, a)) return false
+  if (outranks(a, b)) return true
+  if (outranks(b, a)) return false
   const cheaperBy = tenths(b.price) - tenths(a.price)
   if (Math.abs(cheaperBy) >= CLEARLY_CHEAPER) return cheaperBy > 0
   return alikeOrder(a, b) < 0
+}
+
+/**
+ * The fewest stations a place needs for its bubble to be shown at a zoom, in whole half zoom levels as bubbles are
+ * grouped: from far out only the busier places, so that the map is not a carpet of villages. A cheap village
+ * still shows a little closer in.
+ */
+export function minWeightAt(zoom: number) {
+  const step = Math.floor(zoom * 2) / 2
+  return step < 7.5 ? 5 : step < 8 ? 4 : step < 8.5 ? 3 : step < 9.5 ? 2 : 1
 }
 
 /** One name at a time: of the bubbles that share a name, only the cheapest is kept. */
@@ -215,34 +233,31 @@ export function oneOfEachName(areas: AreaPrice[]): AreaPrice[] {
  * The cheapest station is never farther than `reachKm` from a bubble named after a town; a named part of a town
  * speaks for the whole part, from where its name is written.
  *
- * A bubble named after a known city (`known`: how many people live in each, by the key of the town) says how many
- * live there; one named after a part of it does not: Anjou is not Montréal.
+ * Each bubble weighs what the place it is named after does, the same at every zoom and for every fuel: a town,
+ * and each far end of it, as many as the town has stations; a part of a town, as many of the town's stations as
+ * are nearer its name than the middle of the town or any other part's name. Anjou is not Montréal.
  */
-export function townPrices(
-  stations: Station[],
-  fuel: Fuel,
-  reachKm: number,
-  parts: PlaceLabel[] = [],
-  known: ReadonlyMap<string, number> = new Map(),
-): AreaPrice[] {
+export function townPrices(stations: Station[], fuel: Fuel, reachKm: number, parts: PlaceLabel[] = []): AreaPrice[] {
   const selling = stations.filter((s) => s.prices[fuel] != null)
   const closestTo = (at: Point, group: Station[]) =>
     group.reduce((a, b) => (straightKm(at, b) < straightKm(at, a) ? b : a))
   const cheapestFirst = <T extends { lowest: Station; spot: string }>(a: T, b: T) =>
     a.lowest.prices[fuel]! - b.lowest.prices[fuel]! || (a.spot < b.spot ? -1 : 1)
 
+  // every station of each town, whatever it sells: what the town and its parts weigh
+  const everyStation = grouped(stations, townKey)
   // towns: the middle of each one's stations, and the station closest to it (its heart)
   const towns = new Map(
     sortedByKey(grouped(selling, townKey)).map(([key, group]) => {
       const at = middleOf(group)
-      const residents = known.get(key) ?? 0
-      return [key, { name: townName(group), at, heart: closestTo(at, group), size: group.length, residents }]
+      const weight = everyStation.get(key)!.length
+      return [key, { name: townName(group), at, heart: closestTo(at, group), size: group.length, weight }]
     }),
   )
 
   // the parts of each town: a name on the map belongs to the town of the station nearest to it
   const close = new Nearby<Station>(PART_OF_KM)
-  for (const station of selling) close.add(station)
+  for (const station of stations) close.add(station)
   const partsOf = new Map<string, PlaceLabel[]>()
   for (const part of parts) {
     const nearest = close.nearest(part, PART_OF_KM)
@@ -250,6 +265,19 @@ export function townPrices(
     const others = partsOf.get(townKey(nearest))
     if (others) others.push(part)
     else partsOf.set(townKey(nearest), [part])
+  }
+  // and what each part weighs: the stations of its town nearer its name than the town's middle or another part's
+  const partWeight = new Map<string, number>()
+  for (const [key, ofTown] of partsOf) {
+    const group = everyStation.get(key)!
+    const middle: Point = middleOf(group)
+    for (const station of group) {
+      const nearest = closestWithin([middle, ...ofTown], station, Infinity)
+      if (nearest && nearest !== middle) {
+        const part = nearest as PlaceLabel
+        partWeight.set(part.key, (partWeight.get(part.key) ?? 0) + 1)
+      }
+    }
   }
 
   // The spots the groups form around are at least `reachKm` apart. The hearts of the towns come first, biggest
@@ -265,8 +293,8 @@ export function townPrices(
     name: string
     /** the first of these that the cheapest station is close to */
     spots: Point[]
-    /** how many people live in the town that gives the name, when it is a known city */
-    residents: number
+    /** what the place that gives the name weighs */
+    weight: number
     /** the part of a town that gives the name: one bubble only */
     part?: PlaceLabel
     /** a far end of the town: only when its name is not written nearby */
@@ -282,15 +310,16 @@ export function townPrices(
       const namings = inside.map(([key, ofTown]): Naming => {
         const town = towns.get(key)!
         const name = town.name || lowest.name
-        const { residents } = town
-        if (ofTown.includes(town.heart)) return { name, residents, spots: [town.at, town.heart] }
+        const { weight } = town
+        if (ofTown.includes(town.heart)) return { name, weight, spots: [town.at, town.heart] }
         const middle = middleOf(ofTown)
         // a part of a town names a group that is mostly in that town, not one with a few of its stations
         const mostly = 2 * ofTown.length >= group.length
         const part = mostly && closestWithin(partsOf.get(key) ?? [], middle, Math.max(reachKm, PART_NEAR_KM))
         return part
-          ? { name: part.name, residents: 0, spots: [part], part }
-          : { name, residents, spots: [middle], farEnd: true }
+          ? // a part whose name is nearest to none of the town's stations still speaks for those of the group
+            { name: part.name, weight: Math.max(1, partWeight.get(part.key) ?? 0), spots: [part], part }
+          : { name, weight, spots: [middle], farEnd: true }
       })
       return { spot, group, lowest, namings }
     })
@@ -300,7 +329,7 @@ export function townPrices(
   /** the bubble of each named part, and the groups that got none */
   const ofPart = new Map<string, AreaPrice>()
   const quiet: typeof groups = []
-  const keep = ({ group, lowest }: (typeof groups)[number], { name, residents, spots, part }: Naming) => {
+  const keep = ({ group, lowest }: (typeof groups)[number], { name, weight, spots, part }: Naming) => {
     // a named part is where the map writes its name; a town, on the first of its spots the cheapest station is close to
     const at = part ?? spots.find((point) => straightKm(point, lowest) <= reachKm) ?? lowest
     const area: AreaPrice = {
@@ -311,7 +340,7 @@ export function townPrices(
       lowest,
       price: lowest.prices[fuel]!,
       stations: group.length,
-      residents,
+      weight,
       bounds: boundsOf(group),
     }
     areas.push(area)

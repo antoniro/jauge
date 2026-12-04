@@ -13,16 +13,17 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { AreaPrice } from '../../domain/areas'
 import {
-  betterKnown,
+  minWeightAt,
   oneOfEachName,
+  outranks,
   reachKmAt,
   regionPrices,
   townPrices,
   weightiestFirst,
   winsOver,
 } from '../../domain/areas'
-import { KNOWN_CITIES } from '../../domain/knownCities'
 import type { Bounds, Place } from '../../domain/places'
+import { middle } from '../../domain/places'
 import { roadKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import { TOWN_PARTS } from '../../domain/townParts'
@@ -30,7 +31,6 @@ import type { Box } from './declutter'
 import {
   QUIET_LIFT,
   REFERENCE_PLACES,
-  asideFrom,
   bubbleBox,
   claim,
   claimEach,
@@ -77,9 +77,11 @@ const bandAt = (zoom: number, inView: number, now: Band | null): Band => {
 /** Town bubbles are grouped again every half zoom level: in between, the groups stay as they are. */
 const stepOf = (zoom: number) => Math.floor(zoom * 2) / 2
 
-/** The St. Lawrence valley, where most stations are: what the map shows before the person says where to look. */
-const QUEBEC: Bounds = [-74.9, 45, -70.8, 47.2]
-const QUEBEC_MIDDLE: Point = { lat: (QUEBEC[1] + QUEBEC[3]) / 2, lon: (QUEBEC[0] + QUEBEC[2]) / 2 }
+/**
+ * What the map shows before the person says where to look, and before any price has arrived: the St. Lawrence
+ * valley, where most stations are. The one place the map knows of by itself.
+ */
+const FIRST_VIEW: Bounds = [-74.9, 45, -70.8, 47.2]
 
 const MAX_QUIET_TAGS = 80
 const MAX_AREA_BUBBLES = 90
@@ -88,7 +90,10 @@ const cheapestFirst = (a: { price: number; key: string }, b: { price: number; ke
   a.price - b.price || (a.key < b.key ? -1 : 1)
 /** Town bubbles are kept ready this far past the edges of the screen (px), so that they slide in with the map. */
 const AREA_MARGIN = 90
-/** A town bubble slides at most this far from its spot to stay clear of a sign, in px: about as far as it reaches. */
+/**
+ * A town bubble slides at most this far from its spot to stay clear of a sign or of a bubble that wins over it, in
+ * px: about as far as it reaches.
+ */
 const BUBBLE_ASIDE = 48
 /** And light tags this far: a tag stands above its station, so it would otherwise appear already inside the screen. */
 const QUIET_MARGIN = 40
@@ -185,15 +190,6 @@ function arc(from: Point, to: Point): [number, number][] {
   })
 }
 
-/**
- * The room of a town bubble once it has moved clear of the signs (`asideFrom`), and how far it moved. With no
- * small move that clears them, the room is left where it was, under a sign: the bubble will not be shown.
- */
-function besideSigns(signs: Box[], box: Box) {
-  const aside = asideFrom(signs, box, BUBBLE_ASIDE)
-  return { box: aside ? { ...box, x: box.x + aside.dx, y: box.y + aside.dy } : box, aside }
-}
-
 export class PriceMap {
   /** A station was tapped. */
   onPick: (id: string) => void = () => {}
@@ -218,6 +214,8 @@ export class PriceMap {
   private readonly areas = new Map<number, AreaPrice[]>()
 
   private stations: Station[] = []
+  /** the middle of the stations: the latitude town bubbles are sized for, and where regions are counted from */
+  private middle: Point = { lat: 0, lon: 0 }
   private fuel: Fuel = 'R'
   /** the stations with a small dot (they sell the fuel and have no solid sign), the cheapest first */
   private dotted: Station[] = []
@@ -261,7 +259,7 @@ export class PriceMap {
     this.box = box
     this.map = new maplibregl.Map({
       container: box,
-      bounds: QUEBEC,
+      bounds: FIRST_VIEW,
       attributionControl: { compact: true },
       // the map is never rotated or tilted
       pitchWithRotate: false,
@@ -297,6 +295,9 @@ export class PriceMap {
       if (!same) {
         const pricesChanged = stations !== this.stations || fuel !== this.fuel
         this.stations = stations
+        if (stations.length) {
+          this.middle = { lat: middle(stations.map((s) => s.lat)), lon: middle(stations.map((s) => s.lon)) }
+        }
         this.fuel = fuel
         this.signed = signed
         if (pricesChanged) this.areas.clear()
@@ -415,7 +416,7 @@ export class PriceMap {
     // a position with nothing ranked around it (the prices are not there yet, or no station sells the fuel)
     else if (this.position) this.centreOn(this.position, OVERVIEW_ZOOM, 850)
     // nowhere to look yet: the valley, in the part of the map left clear
-    else if (!this.placed) this.fit(QUEBEC, OVERVIEW_ZOOM, 0)
+    else if (!this.placed) this.fit(FIRST_VIEW, OVERVIEW_ZOOM, 0)
     this.asPlaced = true
     // with a position, the person is always part of what is framed
     this.setCentred(this.position != null)
@@ -748,27 +749,36 @@ export class PriceMap {
   }
 
   /**
-   * Area: the lowest price of each town around what the map shows. A name is written once (`oneOfEachName`), and
-   * where two bubbles would overlap, the city people clearly know better stays (`betterKnown`); of two they know
-   * as well, one at least 5 ¢ cheaper, otherwise the one that speaks for more stations, or the cheaper of two
-   * alike (`winsOver`). A bubble a sign would cover slides aside when a small move clears it (`besideSigns`).
-   * A bubble that is still wanted is not touched; one whose town now has another lowest price (another zoom step
-   * groups it differently) only gets the new price written on it.
+   * Area: the lowest price of each town around what the map shows, for the places busy enough at this zoom
+   * (`minWeightAt`). A name is written once (`oneOfEachName`), and where two bubbles would overlap, the clearly
+   * bigger place stays (`outranks`); otherwise one at least 5 ¢ cheaper, otherwise the bigger, or the cheaper of
+   * two alike (`winsOver`). The one that loses, or that a sign would cover, slides aside when a small move clears
+   * it (`claimEach`). A bubble that is still wanted is not touched; one whose town now has another lowest price
+   * (another zoom step groups it differently) only gets the new price written on it.
    */
   private drawAreaPrices() {
     let wanted = new Map<string, AreaPrice>()
     if (this.band === 'area') {
+      const step = stepOf(this.map.getZoom())
       // a little past the edges, so that bubbles are there before the map brings them in
-      const around = this.areasAt(stepOf(this.map.getZoom())).filter(this.inView(AREA_MARGIN))
-      // a bubble that a sign or a bubble that wins over it will cover is not put on the map: fewer things to move
-      // with it, and the next one down gets the room
-      const { taken, signs } = this.settleSigns()
+      const inView = this.inView(AREA_MARGIN)
+      const around = this.areasAt(step).filter((area) => area.weight >= minWeightAt(step) && inView(area))
+      // a bubble that a sign or a bubble that wins over it will cover, even once moved aside, is not put on the
+      // map: fewer things to move with it, and the next one down gets the room
+      const { taken } = this.settleSigns()
       const room = (area: AreaPrice) => {
         const { x, y } = this.map.project(lngLat(area))
-        return besideSigns(signs, sureBubbleBox(x, y, area.name, this.nameWidth)).box
+        return sureBubbleBox(x, y, area.name, this.nameWidth)
       }
-      const clear = claimEach(oneOfEachName(around).sort(weightiestFirst), room, taken, winsOver, betterKnown)
-      wanted = new Map(clear.slice(0, MAX_AREA_BUBBLES).map((area) => [area.key, area]))
+      const clear = claimEach(
+        oneOfEachName(around).sort(weightiestFirst),
+        room,
+        taken,
+        winsOver,
+        outranks,
+        BUBBLE_ASIDE,
+      )
+      wanted = new Map(clear.slice(0, MAX_AREA_BUBBLES).map(({ item }) => [item.key, item]))
     }
     this.shownAreas = wanted
     sync(
@@ -802,7 +812,7 @@ export class PriceMap {
   private areasAt(step: number) {
     let areas = this.areas.get(step)
     if (!areas) {
-      areas = townPrices(this.stations, this.fuel, reachKmAt(step), TOWN_PARTS, KNOWN_CITIES)
+      areas = townPrices(this.stations, this.fuel, reachKmAt(step, this.middle.lat), TOWN_PARTS)
       this.areas.set(step, areas)
     }
     return areas
@@ -893,7 +903,7 @@ export class PriceMap {
     if (this.band === 'region') {
       if (this.credits) taken.push(this.credits)
       // the regions closest to the person keep their bubble
-      const from = this.start ?? QUEBEC_MIDDLE
+      const from = this.start ?? this.middle
       const far = ({ marker }: Tag) => {
         const { lng, lat } = marker.getLngLat()
         return (lng - from.lon) ** 2 + ((lat - from.lat) * 1.4) ** 2
@@ -906,29 +916,32 @@ export class PriceMap {
       return
     }
 
-    const { taken: signsAndCredits, signs, dots } = this.settleSigns()
+    const { taken: signsAndCredits, dots } = this.settleSigns()
     taken.push(...signsAndCredits)
     // then the town bubbles, by the same rule as when they were chosen: they give way to the signs, and one that
-    // a sign would cover slides aside when a small move clears it (the styles move it there)
+    // loses, or that a sign would cover, slides aside when a small move clears it (the styles move it there)
     const areaOf = (tag: Tag) => this.shownAreas.get(tag.key)!
     const towns = [...this.areaBubbles.values()].sort((a, b) => weightiestFirst(areaOf(a), areaOf(b)))
     const roomOf = (tag: Tag) => {
       const { x, y } = this.map.project(tag.marker.getLngLat())
-      const { box, aside } = besideSigns(signs, bubble(tag, x, y))
-      // one with no room keeps the place it had while it goes
-      if (aside) tag.el.style.translate = aside.dx || aside.dy ? `${aside.dx}px ${aside.dy}px` : ''
-      return box
+      return bubble(tag, x, y)
     }
-    const placed = new Set(
+    const placed = new Map(
       claimEach(
         towns,
         roomOf,
         taken,
         (a, b) => winsOver(areaOf(a), areaOf(b)),
-        (a, b) => betterKnown(areaOf(a), areaOf(b)),
-      ),
+        (a, b) => outranks(areaOf(a), areaOf(b)),
+        BUBBLE_ASIDE,
+      ).map(({ item, dx, dy }) => [item, { dx, dy }]),
     )
-    for (const tag of towns) tag.el.classList.toggle('mini', !placed.has(tag))
+    for (const tag of towns) {
+      const aside = placed.get(tag)
+      tag.el.classList.toggle('mini', !aside)
+      // one with no room keeps the place it had while it goes
+      if (aside) tag.el.style.translate = aside.dx || aside.dy ? `${aside.dx}px ${aside.dy}px` : ''
+    }
     // then the dots, each drawn whole or not at all: the person's own first, then those of the signs that had no
     // room, clear of every sign and bubble and of each other, then the small ones of the other stations
     const dotted: Box[] = []

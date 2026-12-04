@@ -106,6 +106,6 @@ _Avoid_: Average price, cluster
 A named part of a town that is wider than one map bubble: a borough, a sector, a town merged into a city (Rosemont in Montréal, Sainte-Foy in Québec). Its name and where it is written come from the base map; the list ships with the app.
 _Avoid_: Neighbourhood (smaller than what is meant), district
 
-**Known city**:
-A city people know by name without looking at a map: a municipality of 40 000 residents or more in the Québec government's list of municipalities (30 of them, from Montréal to Boucherville). On the map, its Area price is never hidden by that of a place people know less: a place that is not a Known city, or a Known city less than half its size. A Town part is not its city.
-_Avoid_: Big city, major city, famous town
+**Place weight**:
+How much a place counts on the map: how many Stations it has, whatever their Fuel type. A Town part weighs the Stations of its town nearer its name than the middle of the town or another part's name. Where two Area prices would overlap, a place with three times the weight of the other (counting 2 more on each side) keeps the space, whatever the prices; from far out, only places heavy enough get an Area price at all.
+_Avoid_: Size, importance, population, known city

@@ -25,9 +25,16 @@ describe('bubbles that would overlap', () => {
     order: number
     /** what it wins over, whatever the order */
     beats?: string[]
+    y?: number
   }
-  const item = (name: string, x: number, order: number, beats: string[] = []): Item => ({ name, x, order, beats })
-  const wide = (it: Item): Box => ({ x: it.x, y: 0, width: 30, height: 20 })
+  const item = (name: string, x: number, order: number, beats: string[] = [], y = 0): Item => ({
+    name,
+    x,
+    order,
+    beats,
+    y,
+  })
+  const wide = (it: Item): Box => ({ x: it.x, y: it.y ?? 0, width: 30, height: 20 })
   const wins = (a: Item, b: Item) => a.beats!.includes(b.name) || (!b.beats!.includes(a.name) && a.order < b.order)
   const shown = (items: Item[], taken: Box[] = []) =>
     claimEach(
@@ -35,7 +42,7 @@ describe('bubbles that would overlap', () => {
       wide,
       taken,
       wins,
-    ).map((it) => it.name)
+    ).map(({ item }) => item.name)
 
   it('keep the usual order when nothing wins against it', () => {
     expect(shown([item('town', 0, 1), item('village', 10, 2), item('far', 100, 3)])).toEqual(['town', 'far'])
@@ -76,8 +83,100 @@ describe('bubbles that would overlap', () => {
     expect(shown([...here, item('edge', 300, 0)])).toEqual(['edge', ...before])
   })
 
-  describe('with a city people know among them', () => {
-    /** As `shown`, where `known` outrank everything else (and so win over it). */
+  describe('that may slide aside', () => {
+    /** As `shown`, where a bubble may slide `upTo` px: each one shown, with how far it moved. */
+    const slid = (items: Item[], taken: Box[] = [], upTo = 48) =>
+      claimEach(
+        [...items].sort((a, b) => a.order - b.order),
+        wide,
+        taken,
+        wins,
+        () => false,
+        upTo,
+      ).map(({ item, dx, dy }) => `${item.name} ${dx},${dy}`)
+
+    it('a bubble that loses slides out of the way, the shortest way, instead of going', () => {
+      expect(slid([item('town', 0, 1), item('village', 10, 2)])).toEqual(['town 0,0', 'village 0,20'])
+      // with no room to slide, it goes as before
+      expect(shown([item('town', 0, 1), item('village', 10, 2)])).toEqual(['town'])
+    })
+
+    it('never slides into one that beats it: it takes another way out', () => {
+      // below the town is a city that also beats the village: the village goes up
+      const items = [item('town', 0, 1), item('city', 10, 0, [], 20), item('village', 10, 2)]
+      expect(slid(items)).toEqual(['city 0,0', 'town 0,0', 'village 0,-20'])
+    })
+
+    it('slides off a sign and a bubble in one move, never further than it may', () => {
+      // a sign over its left half and the town over its right: the way out is up or down, 20 px
+      const sign: Box = { x: 0, y: 0, width: 20, height: 20 }
+      const items = [item('town', 30, 1), item('village', 10, 2)]
+      expect(slid(items, [sign])).toEqual(['town 0,0', 'village 0,20'])
+      expect(slid(items, [sign], 19)).toEqual(['town 0,0'])
+    })
+
+    it('takes the room of a bubble it beats where it slides to: that one slides in turn, if it can', () => {
+      // the village loses to the town, beats the hamlet above it; a sign is in the way below
+      const sign: Box = { x: 10, y: 20, width: 30, height: 20 }
+      const items = [item('town', 0, 1), item('hamlet', 10, 2, [], -25), item('village', 10, 3, ['hamlet'])]
+      expect(slid(items, [sign])).toEqual(['town 0,0', 'hamlet 0,-15', 'village 0,-20'])
+      // with a bubble above it that beats it too, the hamlet slides the next shortest way, and with no room
+      // for that either, it is left out
+      const above = item('peak', 10, 0, [], -45)
+      expect(slid([...items, above], [sign])).toEqual(['peak 0,0', 'town 0,0', 'hamlet 30,0', 'village 0,-20'])
+      expect(slid([...items, above], [sign], 29)).toEqual(['peak 0,0', 'town 0,0', 'village 0,-20'])
+    })
+
+    it('a bubble pushed out by one that slid onto it slides on in turn, pushing out one it wins over', () => {
+      // signs above, below and right: every bubble here can only slide sideways
+      const signs: Box[] = [
+        { x: 50, y: 20, width: 100, height: 20 },
+        { x: 50, y: -20, width: 100, height: 20 },
+        { x: 140, y: 0, width: 20, height: 20 },
+      ]
+      // the cheap one loses to the town where it is, slides left onto the middle one, which it wins over; that one
+      // slides left in turn onto the last one, which slides on into the free space
+      const items = [
+        item('town', 100, 1),
+        item('middle', 60, 2),
+        item('last', 30, 3),
+        item('cheap', 110, 4, ['middle']),
+      ]
+      expect(slid(items, signs)).toEqual(['town 0,0', 'middle -20,0', 'last -20,0', 'cheap -40,0'])
+    })
+
+    it('never leaves two bubbles on top of each other or on a sign, and gives the same answer every time', () => {
+      let seed = 11
+      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+      for (let round = 0; round < 40; round++) {
+        const items = Array.from({ length: 25 }, (_, i) =>
+          item(`b${i}`, Math.floor(random() * 300), i, [], Math.floor(random() * 300)),
+        )
+        // a few win out of order, as a clearly cheaper bubble does
+        for (const it of items) if (random() < 0.3) it.beats = [`b${Math.floor(random() * 25)}`]
+        const signs = Array.from({ length: 4 }, () => ({
+          x: random() * 300,
+          y: random() * 300,
+          width: 62,
+          height: 34,
+        }))
+        const taken = [...signs]
+        const result = claimEach(items, wide, taken, wins, () => false, 48)
+        const rooms = taken.slice(signs.length)
+        expect(rooms).toHaveLength(result.length)
+        rooms.forEach((room, i) => {
+          expect(free(signs, room)).toBe(true)
+          expect(free([...rooms.slice(0, i), ...rooms.slice(i + 1)], room)).toBe(true)
+          expect(Math.abs(result[i].dx) + Math.abs(result[i].dy)).toBeLessThanOrEqual(48)
+        })
+        const again = claimEach([...items], wide, [...signs], wins, () => false, 48)
+        expect(again).toEqual(result)
+      }
+    })
+  })
+
+  describe('with a much bigger place among them', () => {
+    /** As `shown`, where `known` (the much bigger places) outrank everything else, and so win over it. */
     const shownWith = (known: string[], items: Item[], taken: Box[] = []) => {
       const outranks = (a: Item, b: Item) => known.includes(a.name) && !known.includes(b.name)
       return claimEach(
@@ -86,7 +185,7 @@ describe('bubbles that would overlap', () => {
         taken,
         (a, b) => outranks(a, b) || (!outranks(b, a) && wins(a, b)),
         outranks,
-      ).map((it) => it.name)
+      ).map(({ item }) => item.name)
     }
 
     it('the city keeps the space, whatever the village wins over otherwise', () => {
@@ -196,7 +295,18 @@ describe('a bubble that a sign would cover', () => {
         taken,
         () => true,
       ),
-    ).toEqual(['Montréal'])
+    ).toEqual([{ item: 'Montréal', dx: 0, dy: 0 }])
+    // given its own spot, it makes the same move itself
+    expect(
+      claimEach(
+        ['Montréal'],
+        () => montreal,
+        [best],
+        () => true,
+        () => false,
+        48,
+      ),
+    ).toEqual([{ item: 'Montréal', ...aside }])
   })
 })
 

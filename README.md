@@ -59,7 +59,6 @@ scripts/
   collect/   the job that fetches the Régie's prices and records each change (run by GitHub)
   relief/    paints the background relief images
   parts/     lists the named parts of big towns for the map's bubbles
-  cities/    lists the cities people know by name, which keep their bubble on the map
 e2e/         browser tests of the main flows, on fixed data
 ```
 
@@ -74,8 +73,6 @@ React, TypeScript, Vite, [Motion](https://motion.dev) and [MapLibre](https://map
 Station names, addresses and prices are published by the Régie de l'énergie du Québec. Jauge is not affiliated with the Régie. If a price is wrong, it has to be corrected at the source: report it to the Régie.
 
 The names of boroughs and sectors on the map's price bubbles (`src/app/domain/townParts.ts`) come from OpenStreetMap, © OpenStreetMap contributors, under the [Open Database Licence](https://www.openstreetmap.org/copyright).
-
-The populations that tell which cities keep their bubble on the map (`src/app/domain/knownCities.ts`) come from the [Répertoire des municipalités du Québec](https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec), ministère des Affaires municipales et de l'Habitation, under the [Creative Commons Attribution 4.0 licence](https://creativecommons.org/licenses/by/4.0/deed.fr).
 
 ## Licence
 

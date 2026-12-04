@@ -1,5 +1,7 @@
 # The cities people know are told by their official population
 
+Superseded by [ADR 0007](0007-a-place-weighs-its-number-of-stations.md): a place now weighs its number of stations, and the population list is gone.
+
 On the map, where two price bubbles would overlap, one at least 5 ¢/L cheaper used to keep the space, whatever the size of its place. That let a village hide a city: Saint-Roch-de-l'Achigan at 131,5 took the place of Terrebonne at 142,9, and a suburb one cent cheaper took Laval's. A map that does not name Montréal, Laval or Terrebonne is hard to read, whatever it says about prices: people find their way by the cities they know. So a city people know by name is now never hidden by the bubble of a place they know less, and the price rule only decides between places known as well as each other.
 
 "Known" had to be something we can point to, not a list picked by hand. We use the population the Québec government gives each municipality in its Répertoire des municipalités (ministère des Affaires municipales et de l'Habitation, open data, CC BY 4.0), which carries the figures of the yearly population decree:

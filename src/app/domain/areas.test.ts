@@ -2,11 +2,19 @@ import { describe, expect, it } from 'vitest'
 import fixture from '../../../e2e/fixtures/stations.json'
 import { station } from '../testing/stations'
 import type { AreaPrice, PlaceLabel } from './areas'
-import { betterKnown, oneOfEachName, reachKmAt, regionPrices, townPrices, weightiestFirst, winsOver } from './areas'
-import { KNOWN_CITIES } from './knownCities'
+import {
+  minWeightAt,
+  oneOfEachName,
+  outranks,
+  reachKmAt,
+  regionPrices,
+  townPrices,
+  weightiestFirst,
+  winsOver,
+} from './areas'
 import { straightKm } from './ranking'
 import type { Station } from './station'
-import { townKeyOf, townOf } from './station'
+import { townOf } from './station'
 import { TOWN_PARTS } from './townParts'
 
 describe('one price per administrative region', () => {
@@ -104,6 +112,8 @@ describe('one price per town', () => {
       const [middle, ...ends] = prices.sort((a, b) => Math.abs(a.lat - 45.76) - Math.abs(b.lat - 45.76))
       expect(middle).toMatchObject({ name: 'Longueuil', lat: 45.4 + 20 * 0.018 })
       expect(prices.every((p) => p.name === 'Longueuil')).toBe(true)
+      // each end weighs as much as the whole town: it is the town people see named
+      expect(prices.every((p) => p.weight === 41)).toBe(true)
       // the cheap south end has its own bubble
       expect(ends.some((p) => p.price === 150)).toBe(true)
       // going north it gets dearer: the name is only written again a long way from a cheaper one
@@ -137,6 +147,17 @@ describe('one price per town', () => {
         expect(all('Verdun')[0].stations).toBeGreaterThan(1)
         // what it frames when tapped holds all of them
         expect(all('Verdun')[0].bounds[3]).toBeGreaterThan(montreal[1].lat)
+      })
+      it('weighs the town by all its stations, whatever their fuel, and a part by those nearest to its name', () => {
+        const diesel = { ...at('d', montreal[4].lat, -73.5, 0, 'Montréal'), prices: { D: 150 } }
+        for (const reach of [1.5, 3]) {
+          const weighed = townPrices([...montreal, diesel], 'R', reach, [rosemont, verdun])
+          // the heart of the town and its far ends alike
+          expect(weighed.filter((p) => p.name === 'Montréal').every((p) => p.weight === 10)).toBe(true)
+          // Verdun's name is nearest to the three southmost stations, Rosemont's to the three northmost
+          expect(weighed.find((p) => p.name === 'Verdun')).toMatchObject({ weight: 3 })
+          expect(weighed.find((p) => p.name === 'Rosemont')).toMatchObject({ weight: 3 })
+        }
       })
       it('leaves a part too far away out of it', () => {
         const far: PlaceLabel = { ...rosemont, lat: montreal[8].lat + 0.08 }
@@ -183,13 +204,12 @@ describe('one price per town', () => {
 })
 
 describe('which bubbles are shown', () => {
-  /** A bubble; with `residents`, that of a known city where that many people live. */
-  const bubble = (name: string, price: number, stations: number, lat = 45, residents = 0): AreaPrice => {
+  /** A bubble, for a place of `weight` stations. */
+  const bubble = (name: string, price: number, weight: number, lat = 45): AreaPrice => {
     const lowest = at(name + price, lat, -73, price, name)
     const bounds: AreaPrice['bounds'] = [-73, lat, -73, lat]
-    return { key: `${name}@${lat}`, name, lat, lon: -73, lowest, price, stations, residents, bounds }
+    return { key: `${name}@${lat}`, name, lat, lon: -73, lowest, price, stations: weight, weight, bounds }
   }
-  const TERREBONNE = 126_199
 
   it('one name at a time: the cheapest of those that share it', () => {
     const [middle, farEnd, other] = [
@@ -200,7 +220,7 @@ describe('which bubbles are shown', () => {
     expect(oneOfEachName([middle, farEnd, other])).toMatchObject([{ key: farEnd.key }, { key: other.key }])
   })
 
-  it('where two would overlap, the place with more stations keeps the space: a town before a village', () => {
+  it('in the usual order the busiest place comes first: a town before a village', () => {
     const [village, town, bigTown] = [
       bubble('Lacolle', 134, 2),
       bubble('Napierville', 150, 6),
@@ -210,23 +230,38 @@ describe('which bubbles are shown', () => {
     expect(sorted.map((b) => b.name)).toEqual(['Chambly', 'Napierville', 'Lacolle'])
   })
 
-  it('of two places of about the same size, the cheaper keeps it; at the same price, the one with more stations', () => {
-    const [a, b, c] = [bubble('Anjou', 147, 9), bubble('Rosemont', 152, 14), bubble('Villeray', 152, 8)]
-    const sorted = [c, b, a].sort(weightiestFirst)
-    expect(sorted.map((x) => x.name)).toEqual(['Anjou', 'Rosemont', 'Villeray'])
+  it('a place with three times the stations (and 2 more) outranks the other: Terrebonne before Saint-Roch', () => {
+    const terrebonne = bubble('Terrebonne', 142.9, 31)
+    const saintRoch = bubble("Saint-Roch-de-l'Achigan", 131.5, 3)
+    expect(outranks(terrebonne, saintRoch)).toBe(true)
+    expect(outranks(saintRoch, terrebonne)).toBe(false)
+    // 11,4 ¢ cheaper, and Terrebonne still keeps the space
+    expect(winsOver(terrebonne, saintRoch)).toBe(true)
+    expect(winsOver(saintRoch, terrebonne)).toBe(false)
   })
 
-  it('a bubble at least 5 ¢ cheaper keeps the space, however small its place', () => {
-    const village = bubble("Saint-Roch-de-l'Achigan", 131.5, 3)
-    const town = bubble('Saint-Lin–Laurentides', 155.9, 12)
-    expect(winsOver(village, town)).toBe(true)
-    expect(winsOver(town, village)).toBe(false)
+  it('Laval, with 71 stations, outranks Saint-Eustache with 18, whatever the prices', () => {
+    const laval = bubble('Laval', 149.9, 71)
+    const saintEustache = bubble('Saint-Eustache', 138.5, 18)
+    expect(outranks(laval, saintEustache)).toBe(true)
+    expect(winsOver(laval, saintEustache)).toBe(true)
+    expect(winsOver(saintEustache, laval)).toBe(false)
   })
 
-  it('less than 5 ¢ cheaper is not enough: the bigger place keeps it', () => {
-    const bigTown = bubble('Chambly', 160, 29)
-    expect(winsOver(bubble('Lacolle', 155.1, 2), bigTown)).toBe(false)
-    expect(winsOver(bigTown, bubble('Lacolle', 155.1, 2))).toBe(true)
+  it('counts exactly: 3 × (w + 2), so 3 stations against 1 is not clearly bigger, 7 against 1 is', () => {
+    expect(outranks(bubble('A', 150, 3), bubble('B', 150, 1))).toBe(false)
+    expect(outranks(bubble('A', 150, 6), bubble('B', 150, 1))).toBe(false)
+    expect(outranks(bubble('A', 150, 7), bubble('B', 150, 1))).toBe(true)
+    expect(outranks(bubble('A', 150, 52), bubble('B', 150, 16))).toBe(true)
+    expect(outranks(bubble('A', 150, 51), bubble('B', 150, 16))).toBe(false)
+  })
+
+  it('of two places neither outranks, one at least 5 ¢ cheaper keeps the space: Saint-Roch before Saint-Lin', () => {
+    const saintRoch = bubble("Saint-Roch-de-l'Achigan", 131.5, 3)
+    const saintLin = bubble('Saint-Lin–Laurentides', 155.9, 7)
+    expect(outranks(saintLin, saintRoch)).toBe(false)
+    expect(winsOver(saintRoch, saintLin)).toBe(true)
+    expect(winsOver(saintLin, saintRoch)).toBe(false)
   })
 
   it('counts the 5 ¢ in tenths of a cent, as prices are shown: 4,9 ¢ is not enough, 5,0 ¢ is', () => {
@@ -239,94 +274,43 @@ describe('which bubbles are shown', () => {
 
   it('a price worked out with a little floating-point error still counts as the price shown', () => {
     // 1302 × 0.1 is 130.20000000000002, and 135.2 minus that is 4.99999…
-    expect(winsOver(bubble('Lacolle', 1302 * 0.1, 2), bubble('Chambly', 135.2, 29))).toBe(true)
+    expect(winsOver(bubble('Lacolle', 1302 * 0.1, 3), bubble('Chambly', 135.2, 12))).toBe(true)
   })
 
-  it('of two places of about the same size, the cheaper keeps it, by any amount', () => {
+  it('less than 5 ¢ apart, the bigger keeps it, and of two about as big, the cheaper', () => {
+    // 12 stations against 3: not three times as many and 2 more, but clearly more
+    const bigTown = bubble('Chambly', 160, 12)
+    expect(outranks(bigTown, bubble('Lacolle', 155.1, 3))).toBe(false)
+    expect(winsOver(bubble('Lacolle', 155.1, 3), bigTown)).toBe(false)
+    expect(winsOver(bigTown, bubble('Lacolle', 155.1, 3))).toBe(true)
+    // 9 and 14 stations are about as many: the cheaper by any amount
     expect(winsOver(bubble('Anjou', 151.9, 9), bubble('Rosemont', 152, 14))).toBe(true)
     expect(winsOver(bubble('Rosemont', 152, 14), bubble('Anjou', 151.9, 9))).toBe(false)
   })
 
-  it('a city people know keeps the space before a village, however much cheaper the village is', () => {
-    // the owner's example: 11,4 ¢ cheaper, and Terrebonne still shows
-    const city = bubble('Terrebonne', 142.9, 31, 45, TERREBONNE)
-    const village = bubble("Saint-Roch-de-l'Achigan", 131.5, 3)
-    expect(betterKnown(city, village)).toBe(true)
-    expect(betterKnown(village, city)).toBe(false)
-    expect(winsOver(city, village)).toBe(true)
-    expect(winsOver(village, city)).toBe(false)
-    // even a village that speaks for more stations than the city's bubble does there
-    expect(winsOver(bubble('Terrebonne', 142.9, 2, 45, TERREBONNE), bubble('La Plaine', 131.5, 20))).toBe(true)
-  })
-
-  it('two villages are still told apart by the 5 ¢: 5,0 ¢ cheaper wins, 4,9 ¢ does not', () => {
-    const village = bubble('Saint-Calixte', 150, 3)
-    expect(betterKnown(village, bubble('Sainte-Julienne', 145, 3))).toBe(false)
-    expect(winsOver(bubble('Sainte-Julienne', 145, 2), village)).toBe(true)
-    expect(winsOver(village, bubble('Sainte-Julienne', 145, 2))).toBe(false)
-    // 4,9 ¢: the cheaper of two alike still wins; with fewer stations (1 against 4 or more), it does not
-    expect(winsOver(bubble('Sainte-Julienne', 145.1, 3), village)).toBe(true)
-    expect(winsOver(bubble('Sainte-Julienne', 145.1, 1), bubble('Saint-Calixte', 150, 4))).toBe(false)
-    expect(winsOver(bubble('Sainte-Julienne', 145, 1), bubble('Saint-Calixte', 150, 4))).toBe(true)
-  })
-
-  it('two cities of about the same size are told apart the same way: by the 5 ¢, then stations, then price', () => {
-    const terrebonne = bubble('Terrebonne', 150, 31, 45, TERREBONNE)
-    const repentigny = (price: number, stations = 17) => bubble('Repentigny', price, stations, 45, 90_815)
-    expect(betterKnown(terrebonne, repentigny(145))).toBe(false)
-    expect(winsOver(repentigny(145), terrebonne)).toBe(true)
-    expect(winsOver(terrebonne, repentigny(145))).toBe(false)
-    // 4,9 ¢ cheaper: both speak for about as many stations, so the cheaper keeps it; with far fewer, it does not
-    expect(winsOver(repentigny(145.1), terrebonne)).toBe(true)
-    expect(winsOver(repentigny(145.1, 4), terrebonne)).toBe(false)
-  })
-
-  it('a city more than twice as big as another is the one people know: Laval is not hidden by Saint-Eustache', () => {
-    const laval = bubble('Laval', 149.9, 51, 45, 459_650)
-    const saintEustache = bubble('Saint-Eustache', 138.5, 26, 45, 47_448)
-    expect(betterKnown(laval, saintEustache)).toBe(true)
-    expect(winsOver(laval, saintEustache)).toBe(true)
-    expect(winsOver(saintEustache, laval)).toBe(false)
-    // exactly twice as big is enough; a little less is not
-    expect(betterKnown(bubble('A', 150, 5, 45, 100_000), bubble('B', 150, 5, 45, 50_000))).toBe(true)
-    expect(betterKnown(bubble('A', 150, 5, 45, 99_999), bubble('B', 150, 5, 45, 50_000))).toBe(false)
-  })
-
-  it('in the usual order the cities people know come first, the biggest first, then the other places', () => {
+  it('a place that outranks another also comes first in the usual order', () => {
     const sorted = [
-      bubble('Kirkland', 140, 40),
-      bubble('Dollard-des-Ormeaux', 152, 9, 45, 50_216),
-      bubble('Anjou', 139, 29),
-      bubble('Montréal', 151, 68, 45, 1_913_561),
+      bubble('Kirkland', 140, 6),
+      bubble('Dollard-des-Ormeaux', 152, 9),
+      bubble('Anjou', 139, 15),
+      bubble('Montréal', 151, 187),
     ].sort(weightiestFirst)
-    expect(sorted.map((b) => b.name)).toEqual(['Montréal', 'Dollard-des-Ormeaux', 'Anjou', 'Kirkland'])
+    expect(sorted.map((b) => b.name)).toEqual(['Montréal', 'Anjou', 'Dollard-des-Ormeaux', 'Kirkland'])
+    for (let i = 0; i < sorted.length; i++) {
+      for (let j = 0; j < i; j++) expect(outranks(sorted[i], sorted[j])).toBe(false)
+    }
   })
 })
 
-describe('the cities people know', () => {
-  it('are the municipalities of 40 000 residents or more, and no other', () => {
-    expect(KNOWN_CITIES.size).toBeGreaterThanOrEqual(25)
-    expect(Math.min(...KNOWN_CITIES.values())).toBeGreaterThanOrEqual(40_000)
-    for (const [name, region] of [
-      ['Montréal', 'Montréal'],
-      ['Québec', 'Capitale-Nationale'],
-      ['Laval', 'Laval'],
-      ['Terrebonne', 'Lanaudière'],
-      ['Saint-Jean-sur-Richelieu', 'Montérégie'],
-      ['Rouyn-Noranda', 'Abitibi-Témiscamingue'],
-    ]) {
-      expect(KNOWN_CITIES.has(townKeyOf(name, region)), name).toBe(true)
-    }
-    expect(KNOWN_CITIES.has(townKeyOf('Saint-Lin–Laurentides', 'Lanaudière'))).toBe(false)
-    expect(KNOWN_CITIES.has(townKeyOf("Saint-Roch-de-l'Achigan", 'Lanaudière'))).toBe(false)
+describe('the fewest stations a place needs for its bubble', () => {
+  it('rises as the map zooms out: from far out, only busier places', () => {
+    expect([12, 10, 9.5, 9, 8.5, 8, 7.5, 7, 6].map(minWeightAt)).toEqual([1, 1, 1, 2, 2, 3, 4, 5, 5])
   })
-
-  it('are told by their town, not by their name alone: a namesake in another region is not one', () => {
-    expect(KNOWN_CITIES.has(townKeyOf('Laval', 'Estrie'))).toBe(false)
-    // however the Régie's stations spell it
-    expect(KNOWN_CITIES.get(townKeyOf('MONTREAL', 'Montréal'))).toBe(
-      KNOWN_CITIES.get(townKeyOf('Montréal', 'Montréal')),
-    )
+  it('changes only on whole half zoom levels, where the bubbles are grouped again', () => {
+    expect(minWeightAt(9.49)).toBe(2)
+    expect(minWeightAt(8.49)).toBe(3)
+    expect(minWeightAt(7.99)).toBe(4)
+    expect(minWeightAt(7.49)).toBe(5)
   })
 })
 
@@ -356,8 +340,8 @@ describe('a town bubble only advertises a price found around it', () => {
   const byId = new Map(stations.map((s) => [s.id, s]))
 
   for (const zoom of [7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12]) {
-    it(`at zoom ${zoom}, its cheapest station is within ${reachKmAt(zoom).toFixed(1)} km of the bubble`, () => {
-      const reach = reachKmAt(zoom)
+    it(`at zoom ${zoom}, its cheapest station is within ${reachKmAt(zoom, 46).toFixed(1)} km of the bubble`, () => {
+      const reach = reachKmAt(zoom, 46)
       const prices = townPrices(stations, 'R', reach)
       for (const area of prices) {
         expect(straightKm(area, area.lowest)).toBeLessThanOrEqual(reach)
@@ -387,9 +371,14 @@ describe('a town bubble only advertises a price found around it', () => {
   }
 
   it('reaches about as far as a bubble is wide on screen: 20 km at zoom 7, half as far one zoom level closer', () => {
-    expect(reachKmAt(7)).toBeGreaterThan(19)
-    expect(reachKmAt(7)).toBeLessThan(21)
-    expect(reachKmAt(8)).toBeCloseTo(reachKmAt(7) / 2, 5)
+    expect(reachKmAt(7, 46)).toBeGreaterThan(19)
+    expect(reachKmAt(7, 46)).toBeLessThan(21)
+    expect(reachKmAt(8, 46)).toBeCloseTo(reachKmAt(7, 46) / 2, 5)
+  })
+
+  it('reaches a little less far where the stations are further north: a screen px covers less ground there', () => {
+    expect(reachKmAt(7, 48)).toBeLessThan(reachKmAt(7, 46))
+    expect(reachKmAt(7, 0)).toBeGreaterThan(reachKmAt(7, 46))
   })
 })
 
@@ -410,6 +399,7 @@ describe('over a big city: Montréal and around, as the Régie lists it', () => 
   const midIsland = (p: { lat: number; lon: number }) =>
     p.lat > 45.48 && p.lat < 45.58 && p.lon > -73.7 && p.lon < -73.55
   const onTheIsland = stations.filter((s) => townOf(s) === 'Montréal')
+  const LATITUDE = 45.5
 
   it('has stations to speak of', () => {
     expect(onTheIsland.length).toBeGreaterThan(100)
@@ -417,7 +407,9 @@ describe('over a big city: Montréal and around, as the Régie lists it', () => 
 
   for (const zoom of [7.5, 8, 8.5, 9]) {
     it(`at zoom ${zoom}, a bubble named Montréal sits in the middle of the island`, () => {
-      const montreal = townPrices(stations, 'R', reachKmAt(zoom), TOWN_PARTS).filter((p) => p.name === 'Montréal')
+      const montreal = townPrices(stations, 'R', reachKmAt(zoom, LATITUDE), TOWN_PARTS).filter(
+        (p) => p.name === 'Montréal',
+      )
       expect(montreal).toHaveLength(1)
       expect(midIsland(montreal[0])).toBe(true)
     })
@@ -430,7 +422,7 @@ describe('over a big city: Montréal and around, as the Régie lists it', () => 
     [11, 10],
   ]) {
     it(`at zoom ${zoom}, at least ${atLeast} other parts of the city have a bubble of their own, each under its own name`, () => {
-      const prices = townPrices(stations, 'R', reachKmAt(zoom), TOWN_PARTS)
+      const prices = townPrices(stations, 'R', reachKmAt(zoom, LATITUDE), TOWN_PARTS)
       const ofTheCity = prices.filter((p) => parts.has(p.name) && townOf(p.lowest) === 'Montréal')
       expect(ofTheCity.length).toBeGreaterThanOrEqual(atLeast)
       expect(new Set(ofTheCity.map((p) => p.name)).size).toBe(ofTheCity.length)
@@ -440,31 +432,34 @@ describe('over a big city: Montréal and around, as the Régie lists it', () => 
     })
   }
 
-  for (const zoom of [8, 8.5, 9, 10]) {
-    it(`at zoom ${zoom}, the bubbles named Montréal and Laval are those of known cities; a borough's is not`, () => {
-      const prices = townPrices(stations, 'R', reachKmAt(zoom), TOWN_PARTS, KNOWN_CITIES)
-      const montreal = prices.find((p) => p.name === 'Montréal')!
-      expect(montreal.residents).toBeGreaterThan(1_000_000)
-      for (const laval of prices.filter((p) => p.name === 'Laval')) {
-        expect(laval.residents).toBeGreaterThan(400_000)
-        expect(betterKnown(montreal, laval)).toBe(true)
-      }
-      const boroughs = prices.filter((p) => parts.has(p.name))
-      expect(boroughs.length).toBeGreaterThan(0)
-      expect(boroughs.every((p) => p.residents === 0)).toBe(true)
-      // nothing around is better known than Montréal, and no borough or small town is better known than anything
-      expect(prices.some((p) => p !== montreal && betterKnown(p, montreal))).toBe(false)
-      expect(prices.filter((p) => p.residents === 0).some((p) => prices.some((q) => betterKnown(p, q)))).toBe(false)
+  for (const zoom of [8, 8.5, 9, 9.5, 10]) {
+    it(`at zoom ${zoom}, Montréal outranks every part of it and every town around: none of them hides it`, () => {
+      const prices = townPrices(stations, 'R', reachKmAt(zoom, LATITUDE), TOWN_PARTS)
+      const montreal = prices.filter((p) => p.name === 'Montréal')
+      expect(montreal.length).toBeGreaterThan(0)
+      expect(montreal.every((p) => p.weight === onTheIsland.length)).toBe(true)
+      const others = prices.filter((p) => p.name !== 'Montréal')
+      expect(others.filter((p) => parts.has(p.name)).length).toBeGreaterThan(0)
+      for (const other of others) expect(outranks(montreal[0], other), other.name).toBe(true)
     })
   }
 
-  it('without the list of known cities, no bubble is one', () => {
-    expect(townPrices(stations, 'R', reachKmAt(9), TOWN_PARTS).every((p) => p.residents === 0)).toBe(true)
+  it('weighs each part of the city the same at every zoom, and all of them together as the city', () => {
+    const weights = new Map<string, number>()
+    for (const zoom of [8.5, 9, 9.5, 10, 11]) {
+      for (const p of townPrices(stations, 'R', reachKmAt(zoom, LATITUDE), TOWN_PARTS)) {
+        if (!parts.has(p.name)) continue
+        expect(weights.get(p.name) ?? p.weight, p.name).toBe(p.weight)
+        weights.set(p.name, p.weight)
+      }
+    }
+    expect(weights.size).toBeGreaterThan(5)
+    expect([...weights.values()].every((weight) => weight >= 1 && weight < onTheIsland.length)).toBe(true)
   })
 
   it('never writes a name twice on one screen', () => {
     for (const zoom of [7, 8, 9, 10, 11, 12]) {
-      const shown = oneOfEachName(townPrices(stations, 'R', reachKmAt(zoom), TOWN_PARTS))
+      const shown = oneOfEachName(townPrices(stations, 'R', reachKmAt(zoom, LATITUDE), TOWN_PARTS))
       expect(new Set(shown.map((p) => p.name)).size).toBe(shown.length)
     }
   })
