@@ -4,6 +4,7 @@ import {
   dragMap,
   FEED,
   feedAsOf,
+  hold,
   mapAtRest,
   NOW,
   openAtBrossard,
@@ -802,8 +803,10 @@ test.describe('the map', () => {
   })
 
   test('stays where the person moved it while it was still loading', async ({ page }) => {
-    // a slow phone: the cards show well before the map has loaded and put its camera on the person
-    await openWithPosition(page, { styleAfterMs: 1500 })
+    // a slow phone: the cards show well before the map has loaded and put its camera on the person; here the map
+    // loads once the person has moved it
+    const style = hold()
+    await openWithPosition(page, { styleUntil: style.until })
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const dot = page.locator('.position-dot')
     await expect(dot, 'the map has not loaded yet').toHaveCount(0)
@@ -822,6 +825,7 @@ test.describe('the map', () => {
     await page.mouse.move(30, 320, { steps: 8 })
     await page.mouse.up()
     await expect(dot, 'still loading after the drag').toHaveCount(0)
+    style.letGo()
     await mapAtRest(page)
     // the map stayed where they put it: not on the person, and the button back to them says so
     await expect(dot).not.toBeInViewport()
@@ -1536,6 +1540,11 @@ test.describe('road distances', () => {
   /** The small line under the card in front: its distance, "4,2 km", or "≈ 4,2 km" when it is an estimate. */
   const frontDistance = (page: Page) => frontCard(page).locator('.go-button small')
   const credit = (page: Page) => page.getByRole('link', { name: '© les contributeurs d’OpenStreetMap' })
+  /**
+   * South of Brossard (45,32, −73,58), the road tiles the first road distances ask for (10 km around, and the margin
+   * the app adds): the other ones are asked for only once the area widens to 25 km.
+   */
+  const southOfBrossard = { first: ['-296_181', '-295_181', '-294_181'] }
 
   test('with road tiles, distances are by road: no "≈", and OpenStreetMap is credited', async ({ page }, info) => {
     await openWithPosition(page, { roads: true })
@@ -1635,7 +1644,9 @@ test.describe('road distances', () => {
   })
 
   test('arriving late, they replace the estimates without taking away the card in front', async ({ page }, info) => {
-    await openWithPosition(page, { roads: true, roadsAfterMs: 2500 })
+    // the road tiles arrive when the test has read what the estimates show
+    const roads = hold()
+    await openWithPosition(page, { roads: true, roadsUntil: roads.until })
     // past half a second, the ranking shows with its estimates
     await expect(frontDistance(page)).toHaveText(/^≈ /)
     const station = await frontCard(page).getByRole('heading').innerText()
@@ -1643,6 +1654,7 @@ test.describe('road distances', () => {
     await openList(page, info.project.name === 'wide')
     const before = await page.locator('.station-list .list-row-main b').allInnerTexts()
     // then the road distances: the same station stays in front, the others take their new places
+    roads.letGo()
     await expect(page.locator('.list-row-main small span').first()).not.toHaveText(/^≈ /, { timeout: 10_000 })
     await expect(frontCard(page).getByRole('heading')).toHaveText(station)
     await expect(frontCard(page).locator('.card-where')).toHaveText(where)
@@ -1664,14 +1676,22 @@ test.describe('road distances', () => {
     `)
     // South of Brossard, the estimates put Candiac in front. The first road distances (10 km around) widen the area
     // to 25 km, where Costco Brossard, still estimated, is the best fill-up; the second ones measure it.
-    await prepare(page, { roads: true, roadsAfterMs: 2500 })
+    // Each step's road tiles arrive when the test has seen what the step before shows.
+    const first = hold()
+    const wider = hold()
+    await prepare(page, {
+      roads: true,
+      roadsUntil: (tile) => (southOfBrossard.first.includes(tile) ? first.until : wider.until),
+    })
     await page.context().grantPermissions(['geolocation'])
     await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
     await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
     await page.goto('/')
     await expect(frontDistance(page)).toHaveText(/^≈ /)
     await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
+    first.letGo()
     await expect(page.getByText('à moins de 25 km').first()).toBeVisible({ timeout: 10_000 })
+    wider.letGo()
     await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/, { timeout: 10_000 })
     await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
     expect(await page.evaluate('window.seen')).toEqual([await frontCard(page).locator('.card-where').innerText()])
@@ -1679,21 +1699,21 @@ test.describe('road distances', () => {
 
   test('the card kept in front between the two steps lets go once it loses its price', async ({ page }) => {
     // South of Brossard, as above: Costco Candiac is kept in front once the first road distances widen the area.
-    // The tiles that first answer asks for arrive 2,5 s late; those of the wider answer, only when the test says so.
-    let first = 0
-    let release = () => {}
-    const released = new Promise<void>((done) => (release = done))
-    await prepare(page, { roads: true, roadsAfterMs: 2500 })
-    await page.context().route('**/roads/**/*.bin.gz', async (r) => {
-      first ||= Date.now()
-      if (Date.now() - first > 1000) await released
-      await r.fallback()
+    // The tiles that first answer asks for arrive when the test has seen the estimates; those of the wider answer,
+    // only at the end.
+    const first = hold()
+    const wider = hold()
+    await prepare(page, {
+      roads: true,
+      roadsUntil: (tile) => (southOfBrossard.first.includes(tile) ? first.until : wider.until),
     })
     await page.context().grantPermissions(['geolocation'])
     await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
     await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
     await page.goto('/')
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
     await expect(frontCard(page).locator('.card-where')).toContainText('Candiac')
+    first.letGo()
     await expect(page.getByText('à moins de 25 km').first()).toBeVisible({ timeout: 10_000 })
     const pinned = await frontCard(page).locator('.card-where').innerText()
     // new prices without its regular, then with it again, while the wider answer is still to come
@@ -1715,7 +1735,7 @@ test.describe('road distances', () => {
     await expect(page.locator('[aria-label="Costco, 135,8 cents le litre"]')).toHaveCount(1)
     await page.waitForTimeout(500)
     await expect(frontCard(page).locator('.card-where')).toHaveText(now)
-    release()
+    wider.letGo()
   })
 
   test('while they cannot be had, a reference picked without a price for the fuel is let go at once', async ({
@@ -1726,8 +1746,8 @@ test.describe('road distances', () => {
     const prices = (stations: Saved[]) => {
       for (const s of stations) if (Math.abs(s.lat - 45.4574) < 0.1 && Math.abs(s.lon + 73.4645) < 0.13) delete s.p.D
     }
-    // the road tiles take longer than the test: the ranking is never final, as while the tiles cannot be had
-    await openWithPosition(page, { roads: true, roadsAfterMs: 60_000, prices })
+    // the road tiles never arrive: the ranking is never final, as while the tiles cannot be had
+    await openWithPosition(page, { roads: true, roadsUntil: new Promise(() => {}), prices })
     await expect(frontDistance(page)).toHaveText(/^≈ /)
     await openList(page, wide)
     await page.getByRole('button', { name: /^4\. / }).click()
@@ -1750,11 +1770,14 @@ test.describe('road distances', () => {
     const prices = (stations: Saved[]) => {
       stations.find((s) => s.a.startsWith('7825 boul. Marie-Victorin'))!.p.R = 135
     }
-    await openWithPosition(page, { roads: true, roadsAfterMs: 2500, prices })
+    // the road tiles arrive when the test has seen the estimates
+    const roads = hold()
+    await openWithPosition(page, { roads: true, roadsUntil: roads.until, prices })
     await expect(frontDistance(page)).toHaveText(/^≈ /)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     await expect(frontCard(page)).toContainText('7825 boul. Marie-Victorin')
     // the road distances make another station the best fill-up, but the card in front stays
+    roads.letGo()
     await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/, { timeout: 10_000 })
     await expect(frontCard(page)).toContainText('7825 boul. Marie-Victorin')
     await expect(frontCard(page)).not.toContainText('Le meilleur plein')

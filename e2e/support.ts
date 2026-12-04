@@ -65,10 +65,13 @@ const emptyStyle = (credits: boolean) => ({
  * With `timers`, the page's clock and timers can be moved forward by the test (page.clock.fastForward).
  * `pricesAsOf` is when our prices date from: ten minutes before the test's moment by default.
  * With `credits`, the map has credits to show, as the real one does.
- * With `styleAfterMs`, the map style arrives that late, as on a slow phone: the cards show before the map has loaded.
+ * With `styleUntil`, the map style arrives only once it resolves, as on a slow phone: the cards show before the map has
+ * loaded, for as long as the test needs.
  * `prices` gives some stations other prices than the fixed ones.
- * With `roads`, the site serves road tiles (the small ones in fixtures/roads, main roads around the test stations),
- * `roadsAfterMs` later than asked, as on a slow network; without, it has none and every distance is estimated.
+ * With `roads`, the site serves road tiles (the small ones in fixtures/roads, main roads around the test stations);
+ * without, it has none and every distance is estimated. With `roadsUntil`, they arrive only once it resolves: when the
+ * test says so, however slow the machine is, for a test that must see the estimates before the road distances come in.
+ * Given a tile's name (`-295_181`), it says when that tile arrives: one hold per step, for road distances in two steps.
  */
 export async function prepare(
   page: Page,
@@ -76,10 +79,10 @@ export async function prepare(
     timers = false,
     pricesAsOf = '2026-11-26T21:20:00Z',
     credits = false,
-    styleAfterMs = 0,
+    styleUntil = undefined as Promise<unknown> | undefined,
     prices = (_stations: Saved[]) => {},
     roads = false,
-    roadsAfterMs = 0,
+    roadsUntil = undefined as Promise<unknown> | ((tile: string) => Promise<unknown>) | undefined,
   } = {},
 ) {
   if (timers) await page.clock.install({ time: NOW })
@@ -97,7 +100,8 @@ export async function prepare(
     const file = path.endsWith('/latest.json') ? 'index.json' : path.split('/').pop()!
     const at = new URL(`./fixtures/roads/${file}`, import.meta.url)
     if (!roads || !existsSync(at)) return r.fulfill({ status: 404 })
-    if (roadsAfterMs && file.endsWith('.bin.gz')) await new Promise((done) => setTimeout(done, roadsAfterMs))
+    if (roadsUntil && file.endsWith('.bin.gz'))
+      await (typeof roadsUntil === 'function' ? roadsUntil(file.replace('.bin.gz', '')) : roadsUntil)
     await r.fulfill({
       body: readFileSync(at),
       contentType: file.endsWith('.json') ? 'application/json' : 'application/gzip',
@@ -108,9 +112,16 @@ export async function prepare(
   // an empty map style: the map is ready at once and draws nothing behind our own layers
   await page.route('https://tiles.openfreemap.org/**', async (r) => {
     if (!r.request().url().includes('/styles/')) return r.abort()
-    if (styleAfterMs) await new Promise((done) => setTimeout(done, styleAfterMs))
+    await styleUntil
     await r.fulfill({ json: emptyStyle(credits) })
   })
+}
+
+/** Something a test holds back (prepare's `roadsUntil`, `styleUntil`) until it lets go, however slow the machine is. */
+export function hold() {
+  let letGo = () => {}
+  const until = new Promise<void>((done) => (letGo = done))
+  return { until, letGo }
 }
 
 /** Brossard as the place search gives it: its name, its middle, and the box around its stations. */
