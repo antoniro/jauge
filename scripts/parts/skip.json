@@ -1,0 +1,10 @@
+{
+  "about": "Names the base map writes inside a town that are not what anyone calls a part of it (voting districts): left out of src/app/domain/townParts.json by scripts/parts/make.mjs.",
+  "skip": [
+    { "name": "Centre-Ville", "town": "Salaberry-de-Valleyfield" },
+    { "name": "Champlain", "town": "Salaberry-de-Valleyfield" },
+    { "name": "Georges-Leduc", "town": "Salaberry-de-Valleyfield" },
+    { "name": "Notre-Dame-du-Sourire", "town": "Salaberry-de-Valleyfield" },
+    { "name": "Robert-Cauchon", "town": "Salaberry-de-Valleyfield" }
+  ]
+}

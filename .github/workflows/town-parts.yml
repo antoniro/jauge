@@ -1,0 +1,53 @@
+# Once a month, lists again the named parts of big towns that the map's bubbles use (src/app/domain/townParts.json),
+# from the base map's place names and the latest stations, and saves the file on main only when it changed.
+# The checks then run on that commit as on any other (started here: a push made by a workflow starts none).
+name: Town parts
+
+on:
+  schedule:
+    # The 3rd of each month at 06:17 UTC: a quiet hour, away from the top of the hour.
+    - cron: '17 6 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write # to push to main
+  actions: write # to start the checks on the new commit
+
+concurrency:
+  group: town-parts
+  cancel-in-progress: false
+
+jobs:
+  parts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Get the latest stations
+        run: curl -fsS https://raw.githubusercontent.com/antoniro/jauge/data/stations.json -o "$RUNNER_TEMP/stations.json"
+
+      - name: List the parts
+        run: |
+          node scripts/parts/make.mjs "$RUNNER_TEMP/stations.json"
+          npx prettier --write src/app/domain/townParts.json
+
+      - name: Save when changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- src/app/domain/townParts.json; then
+            echo "No change."
+            exit 0
+          fi
+          git add src/app/domain/townParts.json
+          git -c user.name=antoniro -c user.email=10816319+antoniro@users.noreply.github.com commit --quiet \
+            -m "Bring the names of town parts on the map up to date" \
+            -m "The base map or the stations changed since last month: the boroughs and sectors the map's price bubbles are named after are listed again."
+          git push
+          gh workflow run ci.yml --ref main

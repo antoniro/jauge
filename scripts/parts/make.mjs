@@ -1,7 +1,8 @@
 // Lists the named parts of the towns that are wider than a price bubble (boroughs, sectors, towns merged into a
-// city), for the map's bubbles: src/app/domain/townParts.ts. The names and where they are come from the base map
+// city), for the map's bubbles: src/app/domain/townParts.json. The names and where they are come from the base map
 // itself (OpenFreeMap's tiles, made from OpenStreetMap), which only writes them from close up.
-// Run it again (`npm run parts`, after `npm run snapshot`) when towns gain or lose stations; it needs the network.
+// `npm run parts` reads the stations shipped with the site; `node scripts/parts/make.mjs <stations.json>` reads
+// others. GitHub runs it each month on the latest stations (.github/workflows/town-parts.yml). It needs the network.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 // both come with MapLibre, which reads the same tiles with them
@@ -9,8 +10,8 @@ import { VectorTile } from '@mapbox/vector-tile'
 import { PbfReader } from 'pbf'
 import { placeName, sameName, townKey } from '../../src/app/domain/station.ts'
 
-const STATIONS = new URL('../../public/data/stations.json', import.meta.url)
-const OUT = new URL('../../src/app/domain/townParts.ts', import.meta.url)
+const STATIONS = process.argv[2] ?? new URL('../../public/data/stations.json', import.meta.url)
+const OUT = new URL('../../src/app/domain/townParts.json', import.meta.url)
 const TILES = 'https://tiles.openfreemap.org/planet'
 /** The tiles' zoom level: the first one at which the base map names parts of towns. */
 const ZOOM = 11
@@ -20,8 +21,11 @@ const WIDE_KM = 3.6
 const WIDE_STATIONS = 3
 /** A part is kept when one of the town's stations is this close to its name, in km: across a river is another town. */
 const CLOSE_KM = 1.8
-/** Named on the map, but not what anyone calls the place: voting districts, and names every town has. */
-const NOT_PLACES = new Set(['Centre-Ville', 'Champlain', 'Robert-Cauchon', 'Georges-Leduc', 'Notre-Dame-du-Sourire'])
+/** Two names of one town closer than this, in km, are not parts people tell apart: voting districts, say. */
+const APART_KM = 1
+/** Named on the map, but not what anyone calls the place: skip.json, by town. */
+const SKIP = JSON.parse(readFileSync(new URL('./skip.json', import.meta.url), 'utf8')).skip
+const skipped = new Set(SKIP.map(({ name, town }) => `${sameName(name)}|${sameName(town)}`))
 
 const radians = (degrees) => (degrees * Math.PI) / 180
 function km(a, b) {
@@ -83,24 +87,31 @@ for (const tile of wanted) {
     // unless a town already has that name ("Mercier–Hochelaga-Maisonneuve", and Mercier on the south shore)
     const names = feature.properties.name.split('–').map(placeName)
     const name = names.find((one) => !townNames.has(sameName(one))) ?? names[0]
-    if (NOT_PLACES.has(name)) continue
-    parts.set(`${name}|${townKey(nearest)}`, [name, Number(at.lat.toFixed(4)), Number(at.lon.toFixed(4))])
+    const town = townKey(nearest)
+    if (skipped.has(`${sameName(name)}|${town.split('|')[0]}`)) continue
+    parts.set(`${name}|${town}`, { name, town, at: { lat: Number(at.lat.toFixed(4)), lon: Number(at.lon.toFixed(4)) } })
   }
 }
 
-const rows = [...parts.values()].sort(([a], [b]) => a.localeCompare(b, 'fr'))
+// two names of one town written almost on the same spot: neither says which part of the town a price is in
+const crowded = new Set()
+for (const a of parts.values()) {
+  for (const b of parts.values()) {
+    if (a !== b && a.town === b.town && km(a.at, b.at) < APART_KM) crowded.add(a)
+  }
+}
+if (crowded.size) console.log(`left out, too close to another: ${[...crowded].map(({ name }) => name).join(', ')}`)
+
+const rows = [...parts.values()]
+  .filter((part) => !crowded.has(part))
+  .map(({ name, at }) => [name, at.lat, at.lon])
+  .sort(([a], [b]) => a.localeCompare(b, 'fr'))
 writeFileSync(
   OUT,
-  `// The named parts of the towns that are wider than a price bubble: boroughs, sectors, towns merged into a city.
-// Inside such a town the map's bubbles take these names (areas.ts). Written by \`npm run parts\`
-// (scripts/parts/make.mjs) from the base map's own place names, © OpenStreetMap contributors: do not edit by hand.
-import type { PlaceLabel } from './areas'
-
-const PARTS: [name: string, lat: number, lon: number][] = [
-${rows.map(([name, lat, lon]) => `  [${JSON.stringify(name).replace(/^"(.*)"$/, (_all, text) => (text.includes("'") ? `"${text}"` : `'${text}'`))}, ${lat}, ${lon}],`).join('\n')}
-]
-
-export const TOWN_PARTS: PlaceLabel[] = PARTS.map(([name, lat, lon]) => ({ key: \`\${name}@\${lat},\${lon}\`, name, lat, lon }))
-`,
+  JSON.stringify({
+    about:
+      'The named parts of the towns wider than a price bubble, by name, latitude and longitude. Written by scripts/parts/make.mjs from the base map, © OpenStreetMap contributors (ODbL): do not edit by hand.',
+    parts: rows,
+  }),
 )
 console.log(`${rows.length} parts written`)

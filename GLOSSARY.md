@@ -103,7 +103,7 @@ The lowest Posted price among the Stations of one town (of one Town part inside 
 _Avoid_: Average price, cluster
 
 **Town part**:
-A named part of a town that is wider than one map bubble: a borough, a sector, a town merged into a city (Rosemont in Montréal, Sainte-Foy in Québec). Its name and where it is written come from the base map; the list ships with the app.
+A named part of a town that is wider than one map bubble: a borough, a sector, a town merged into a city (Rosemont in Montréal, Sainte-Foy in Québec). Its name and where it is written come from the base map; the list ships with the app and is made again each month.
 _Avoid_: Neighbourhood (smaller than what is meant), district
 
 **Place weight**:

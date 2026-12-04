@@ -58,7 +58,7 @@ src/app/
 scripts/
   collect/   the job that fetches the Régie's prices and records each change (run by GitHub)
   relief/    paints the background relief images
-  parts/     lists the named parts of big towns for the map's bubbles
+  parts/     lists the named parts of big towns for the map's bubbles (run each month by GitHub)
 e2e/         browser tests of the main flows, on fixed data
 ```
 
@@ -72,7 +72,7 @@ React, TypeScript, Vite, [Motion](https://motion.dev) and [MapLibre](https://map
 
 Station names, addresses and prices are published by the Régie de l'énergie du Québec. Jauge is not affiliated with the Régie. If a price is wrong, it has to be corrected at the source: report it to the Régie.
 
-The names of boroughs and sectors on the map's price bubbles (`src/app/domain/townParts.ts`) come from OpenStreetMap, © OpenStreetMap contributors, under the [Open Database Licence](https://www.openstreetmap.org/copyright).
+The names of boroughs and sectors on the map's price bubbles (`src/app/domain/townParts.json`, brought up to date each month) come from OpenStreetMap, © OpenStreetMap contributors, under the [Open Database Licence](https://www.openstreetmap.org/copyright).
 
 ## Licence
 
