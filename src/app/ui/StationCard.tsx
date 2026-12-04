@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode, RefObject } from 'react'
 import { directionsUrl } from '../domain/directions'
-import { fmtKm, fmtPrice, signedCents } from '../domain/format'
+import { fmtDistance, fmtKm, fmtPrice, signedCents } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import { betterOption } from '../domain/ranking'
@@ -270,7 +270,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
         rel="noreferrer"
         tabIndex={focusable}
         draggable={false}
-        aria-label={`Y aller : ${stationName(station)}${far ? `, à environ ${fmtKm(ranked.km)} km` : ''}`}
+        aria-label={`Y aller : ${stationName(station)}${far ? `, à ${ranked.estimated ? 'environ ' : ''}${fmtKm(ranked.km)} km` : ''}`}
         onClick={(e) => {
           // on a card that is not in front, or at the end of a drag, the tap is not for the link
           if (!front || justDragged()) e.preventDefault()
@@ -283,7 +283,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
             <BrandBadge brand={station.brand} size={22} />
           </span>
         </span>
-        {far && <small>≈ {fmtKm(ranked.km)} km</small>}
+        {far && <small>{fmtDistance(ranked.km, ranked.estimated)}</small>}
       </a>
     </motion.article>
   )

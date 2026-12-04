@@ -1503,6 +1503,68 @@ test.describe('the map', () => {
   })
 })
 
+test.describe('road distances', () => {
+  /** The small line under the card in front: its distance, "4,2 km", or "≈ 4,2 km" when it is an estimate. */
+  const frontDistance = (page: Page) => frontCard(page).locator('.go-button small')
+  const credit = (page: Page) => page.getByRole('link', { name: '© les contributeurs d’OpenStreetMap' })
+
+  test('with road tiles, distances are by road: no "≈", and OpenStreetMap is credited', async ({ page }, info) => {
+    await openWithPosition(page, { roads: true })
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
+    await expect(frontCard(page).getByRole('link', { name: /^Y aller/ })).toHaveAccessibleName(/, à \d+(,\d)? km$/)
+    await openList(page, info.project.name === 'wide')
+    const kms = await page.locator('.list-row-main small span').allInnerTexts()
+    expect(kms.filter((km) => !km.startsWith('≈')).length).toBeGreaterThan(kms.length / 2)
+    await expect(credit(page)).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+    await page.locator('.station-list .list-row:not([data-ref])').first().click()
+    if (info.project.name === 'wide') await page.locator('.station-list .list-row[data-on]').click()
+    else await frontCard(page).locator('.card-head').click()
+    await expect(frontCard(page).locator('.savings-why')).toContainText(/\d+(,\d)? km de (plus|moins), aller-retour/)
+    await expect(frontCard(page).locator('.savings-why')).not.toContainText('≈')
+  })
+
+  test('without road tiles, every distance is the estimate, with "≈", and nothing is credited', async ({ page }) => {
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(frontDistance(page)).toHaveText(/^≈ \d+(,\d)? km$/)
+    await expect(credit(page)).toHaveCount(0)
+  })
+
+  test('arriving quickly, they are waited for: the estimates never show', async ({ page }) => {
+    // every distance the card in front shows, from the first
+    await page.addInitScript(`
+      window.seen = []
+      new MutationObserver(() => {
+        const shown = document.querySelector('article[data-on] .go-button small')?.textContent
+        if (shown && shown !== window.seen.at(-1)) window.seen.push(shown)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    `)
+    await openWithPosition(page, { roads: true })
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
+    const seen: string[] = await page.evaluate('window.seen')
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.filter((km) => km.startsWith('≈'))).toEqual([])
+  })
+
+  test('arriving late, they replace the estimates without taking away the card in front', async ({ page }, info) => {
+    await openWithPosition(page, { roads: true, roadsAfterMs: 2500 })
+    // past half a second, the ranking shows with its estimates
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
+    const station = await frontCard(page).getByRole('heading').innerText()
+    const where = await frontCard(page).locator('.card-where').innerText()
+    await openList(page, info.project.name === 'wide')
+    const before = await page.locator('.station-list .list-row-main b').allInnerTexts()
+    // then the road distances: the same station stays in front, the others take their new places
+    await expect(page.locator('.list-row-main small span').first()).not.toHaveText(/^≈ /, { timeout: 10_000 })
+    await expect(frontCard(page).getByRole('heading')).toHaveText(station)
+    await expect(frontCard(page).locator('.card-where')).toHaveText(where)
+    await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
+    const after = await page.locator('.station-list .list-row-main b').allInnerTexts()
+    expect(after).not.toEqual(before)
+  })
+})
+
 test.describe('settings', () => {
   test('litres and the car change the savings, and are remembered', async ({ page }, info) => {
     const wide = info.project.name === 'wide'

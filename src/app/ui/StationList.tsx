@@ -1,7 +1,7 @@
 // The stations as list rows: ranked by real savings, or in the overview of a place simply by posted price.
 // Shared by the phone's list sheet and the wide side panel.
 import { motion, useReducedMotion } from 'motion/react'
-import { fmtKm, fmtPrice, signedCents } from '../domain/format'
+import { fmtDistance, fmtPrice, signedCents } from '../domain/format'
 import type { Shown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import type { Fuel, Station } from '../domain/station'
@@ -85,7 +85,7 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
             <small>
               {ranked.km >= 0.05 && (
                 <>
-                  <span>≈ {fmtKm(ranked.km)} km</span>
+                  <span>{fmtDistance(ranked.km, ranked.estimated)}</span>
                   <i />
                 </>
               )}
@@ -119,5 +119,19 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
     const best = Math.max(1, shown.best.realCents)
     rows = shown.list.map((ranked, i) => rankedRow(ranked, i, best, !shown.referencePicked))
   }
-  return <ol className="station-list">{rows}</ol>
+  // the road distances are OpenStreetMap's roads (ODbL): credited wherever one is shown
+  const byRoad = shown.kind === 'ranking' && shown.list.some((ranked) => !ranked.estimated)
+  return (
+    <>
+      <ol className="station-list">{rows}</ol>
+      {byRoad && (
+        <p className="source-line list-credit">
+          Routes{' '}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            © les contributeurs d’OpenStreetMap
+          </a>
+        </p>
+      )}
+    </>
+  )
 }

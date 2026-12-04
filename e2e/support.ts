@@ -1,5 +1,5 @@
 // What every test starts from: a fixed moment, fixed prices, fixed history, and a map with no tiles to wait for.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
 /** Thursday 26 November 2026, 16:30 in Quebec. */
@@ -67,6 +67,8 @@ const emptyStyle = (credits: boolean) => ({
  * With `credits`, the map has credits to show, as the real one does.
  * With `styleAfterMs`, the map style arrives that late, as on a slow phone: the cards show before the map has loaded.
  * `prices` gives some stations other prices than the fixed ones.
+ * With `roads`, the site serves road tiles (the small ones in fixtures/roads, main roads around the test stations),
+ * `roadsAfterMs` later than asked, as on a slow network; without, it has none and every distance is estimated.
  */
 export async function prepare(
   page: Page,
@@ -76,6 +78,8 @@ export async function prepare(
     credits = false,
     styleAfterMs = 0,
     prices = (_stations: Saved[]) => {},
+    roads = false,
+    roadsAfterMs = 0,
   } = {},
 ) {
   if (timers) await page.clock.install({ time: NOW })
@@ -87,6 +91,18 @@ export async function prepare(
     r.fulfill({ json: { generatedAt: '2026-11-26T20:25:00Z', since: '2026-11-24T14:00:00Z', stations: 344 } }),
   )
   await page.route(`${DATA}h/**`, (r) => r.fulfill({ contentType: 'text/plain', body: history(() => '139.9') }))
+  // the road tiles, served by the site itself (docs/roads.md); asked from the app's worker, hence the context
+  await page.context().route('**/roads/**', async (r) => {
+    const path = new URL(r.request().url()).pathname
+    const file = path.endsWith('/latest.json') ? 'index.json' : path.split('/').pop()!
+    const at = new URL(`./fixtures/roads/${file}`, import.meta.url)
+    if (!roads || !existsSync(at)) return r.fulfill({ status: 404 })
+    if (roadsAfterMs && file.endsWith('.bin.gz')) await new Promise((done) => setTimeout(done, roadsAfterMs))
+    await r.fulfill({
+      body: readFileSync(at),
+      contentType: file.endsWith('.json') ? 'application/json' : 'application/gzip',
+    })
+  })
   // the Régie itself is never asked: unless a test says otherwise, it cannot be reached
   await page.route('https://regieessencequebec.ca/**', (r) => r.abort())
   // an empty map style: the map is ready at once and draws nothing behind our own layers
