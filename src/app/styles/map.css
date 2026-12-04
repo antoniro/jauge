@@ -416,10 +416,11 @@
 [data-band='area'] .price-sign.quiet span {
   opacity: 0;
 }
-/* over the whole province the best fill-up's sign is the one sign left: it is always on the map */
-[data-band='region'] .price-sign:not(.best) {
+/* over the whole province no station's price is on the map, the best fill-up's included: the map is about
+   regions there. The one pointed at in the column still shows meanwhile ("hover", wide screens) */
+[data-band='region'] .price-sign:not(.hover) {
   pointer-events: none;
 }
-[data-band='region'] .price-sign:not(.best) span {
+[data-band='region'] .price-sign:not(.hover) span {
   opacity: 0;
 }

@@ -207,22 +207,23 @@ export const liftOver = (reach: number) => Math.ceil(reach)
  * Gives the solid signs their room, and says where each one went (in the order they came in, their rank order)
  * and what they took (`taken`).
  *
- * The best fill-up comes first and stands on its station: nothing ever takes its room, so it is always on the
- * map. Then the selected one and the reference, which hang under their station or sit beside it when the place
+ * The best fill-up comes first and stands on its station: nothing ever takes its room, so it is on the map
+ * wherever signs are. Then the selected one and the reference, which hang under their station or sit beside it when the place
  * above is taken (`SIGN_PLACES`). Then the others in the order they came, which only stand on their station: one
  * with no room is not whole.
  *
  * `keep` says which signs the map shows at its zoom: all of them up close, only those that stand out from
- * further out, where the person's stations are all on one spot, and the best alone over the whole province.
+ * further out, where the person's stations are all on one spot, and none over the whole province: there the map
+ * is about regions, and one station's price says nothing of them.
  * `lift` is how far every sign is from its station, clear of the station's dot (`liftOver`).
  */
 export function placeSigns(
   signs: SignAt[],
   lift = 0,
-  keep: 'all' | 'standouts' | 'best' = 'all',
+  keep: 'all' | 'standouts' | 'none' = 'all',
 ): { placed: SignPlaced[]; taken: Box[] } {
   const rankOf = (sign: SignAt) => (sign.best ? 0 : sign.selected ? 1 : sign.reference ? 2 : 3)
-  const kept = keep === 'all' ? 3 : keep === 'standouts' ? 2 : 0
+  const kept = keep === 'all' ? 3 : keep === 'standouts' ? 2 : -1
   const taken: Box[] = []
   const placed: SignPlaced[] = signs.map((sign) => ({ rank: rankOf(sign), place: null, gone: false }))
   const mostImportantFirst = signs.map((_sign, i) => i).sort((a, b) => placed[a].rank - placed[b].rank || a - b)

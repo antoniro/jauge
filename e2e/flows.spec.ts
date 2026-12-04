@@ -1153,24 +1153,15 @@ test.describe('the map', () => {
     await zoomOutTo('region')
     await expect(page.locator('.area-bubble.region:not(.mini)').first()).toBeVisible()
     await expect(towns).toHaveCount(0)
-    // station signs step back, all but the best fill-up's: it is always on the map
-    const best = page.locator('.price-sign.best')
+    // no station's sign this far out, the orange best one included: the map is about regions
     await expect(page.locator('.price-sign:not(.best) span').first()).toHaveCSS('opacity', '0')
-    await expect(best.locator('span')).toHaveCSS('opacity', '1')
-    await expect(best).not.toHaveClass(/gone|mini/)
-    // and no region's bubble is on it: one that would be has moved aside or stepped back
-    await mapAtRest(page)
-    await page.waitForTimeout(300)
-    const sign = (await best.locator('span').boundingBox())!
-    for (const bubble of await page.locator('.area-bubble.region:not(.mini) > span').all()) {
-      const box = (await bubble.boundingBox())!
-      const apart =
-        box.x >= sign.x + sign.width - 1 ||
-        box.x + box.width <= sign.x + 1 ||
-        box.y >= sign.y + sign.height - 1 ||
-        box.y + box.height <= sign.y + 1
-      expect(apart).toBe(true)
-    }
+    await expect(page.locator('.price-sign.best span')).toHaveCSS('opacity', '0')
+    // a station pointed at in the column still shows its price meanwhile, and no longer once the mouse has left
+    await cards(page).first().hover()
+    await expect(page.locator('.price-sign.hover.best span')).toHaveCSS('opacity', '1')
+    await page.mouse.move(900, 300)
+    await expect(page.locator('.price-sign.hover')).toHaveCount(0)
+    await expect(page.locator('.price-sign.best span')).toHaveCSS('opacity', '0')
   })
 
   test('a screen made bigger shows what that view shows, as if the map had just been put there', async ({

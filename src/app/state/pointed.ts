@@ -22,6 +22,8 @@ export interface Spot extends Pointed {
    */
   x: number
   y: number
+  /** pointed at on the map: the bottom edge of its price, for what has no room above it */
+  under?: number
   outside: boolean
   /** which way the station is from that spot, in degrees clockwise from the right */
   towards: number

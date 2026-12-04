@@ -7,9 +7,9 @@
 //   area    dots and one bubble per town with its lowest price (per named part of a big town, several towns
 //           together from further out), plus the solid signs: all of them up close, from further out only the
 //           best, the reference and the selected one
-//   region  the whole province: one bubble per administrative region with its lowest price, and the best sign
-// Every station selling the fuel has a small dot where it is, at every zoom; the best fill-up's sign is always
-// on the map, and everything else makes way for it.
+//   region  the whole province: one bubble per administrative region with its lowest price, and no sign at all
+// Every station selling the fuel has a small dot where it is, at every zoom; wherever signs are shown, the best
+// fill-up's is, and everything else makes way for it.
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
@@ -550,7 +550,7 @@ export class PriceMap {
   private light() {
     const id = this.pointed?.from === 'column' ? this.pointed.id : null
     const tag = id ? (this.signs.get(id) ?? this.quietTags.get(id)) : undefined
-    const own = tag && this.readable(tag.el, id === this.marks.bestId) ? tag.el : null
+    const own = tag && this.readable(tag.el) ? tag.el : null
     const { lit } = this
     if (lit && lit.id === id && (own ? lit.el === own : lit.temp != null)) return
     lit?.el.classList.remove('hover')
@@ -571,13 +571,15 @@ export class PriceMap {
     this.lit = { id, el, temp: this.pin(el, station) }
   }
 
-  /** Is this price on the map, whole, right now? Not one shrunk to a dot, on its way out, or hidden this far out. */
-  private readable(el: HTMLElement, best: boolean) {
+  /**
+   * Is this price on the map, whole, right now? Not one shrunk to a dot, on its way out, or hidden this far out:
+   * over the whole province no station's price is, the best fill-up's included.
+   */
+  private readable(el: HTMLElement) {
     const { classList } = el
     if (!el.isConnected || ['mini', 'gone', 'leaving', 'entering'].some((name) => classList.contains(name)))
       return false
-    if (classList.contains('quiet')) return this.band === 'near'
-    return this.band !== 'region' || best
+    return classList.contains('quiet') ? this.band === 'near' : this.band !== 'region'
   }
 
   /** Says where the station pointed at is (`onSpot`). */
@@ -590,14 +592,16 @@ export class PriceMap {
       const price = this.under?.firstElementChild?.getBoundingClientRect()
       if (!price) return this.onSpot(null)
       const x = price.left + price.width / 2 - frame.left
-      return this.onSpot({ ...pointed, x, y: price.top - frame.top, outside: false, towards: 90 })
+      const under = price.bottom - frame.top
+      return this.onSpot({ ...pointed, x, y: price.top - frame.top, under, outside: false, towards: 90 })
     }
     const station = this.stations.find((s) => s.id === pointed.id)
     if (!station) return this.onSpot(null)
     const { clientWidth: width, clientHeight: height } = this.box
     const { top, bottom, left } = this.cover
     const at = this.map.project(lngLat(station))
-    const outside = at.x < left || at.x > width || at.y < 0 || at.y > height
+    // shown: in what the controls and the column leave clear, not just somewhere under them
+    const outside = at.x < left || at.x > width || at.y < top || at.y > height - bottom
     if (!outside) return this.onSpot({ ...pointed, x: at.x, y: at.y, outside, towards: 0 })
     // the nearest spot of the edge of what the controls and the column leave clear
     const x = clamp(at.x, left + EDGE_TAG.beside, Math.max(left, width - EDGE_TAG.beside))
@@ -623,7 +627,7 @@ export class PriceMap {
 
   /** A price taken off the map while the mouse is on it never says the mouse left: the map says it for it. */
   private dropStalePointer() {
-    if (!this.under || this.readable(this.under, this.under.classList.contains('best'))) return
+    if (!this.under || this.readable(this.under)) return
     this.under = null
     this.onPointed(null)
   }
@@ -1013,9 +1017,9 @@ export class PriceMap {
       const { x, y } = this.map.project(tag.marker.getLngLat())
       return { x, y, best: id === bestId, selected: id === selectedId, reference: id === referenceId }
     })
-    // over the whole province only the best sign is left; from further out than a town, where the person's
-    // stations are all on one spot, only the ones that stand out
-    const keep = this.band === 'region' ? 'best' : zoom < LOCAL_FROM_ZOOM ? 'standouts' : 'all'
+    // over the whole province no sign is left; from further out than a town, where the person's stations are all
+    // on one spot, only the ones that stand out
+    const keep = this.band === 'region' ? 'none' : zoom < LOCAL_FROM_ZOOM ? 'standouts' : 'all'
     const { placed, taken } = placeSigns(at, lift, keep)
     const dots: { tag: Tag; x: number; y: number; rank: number }[] = []
     tags.forEach(({ tag }, i) => {
@@ -1041,7 +1045,8 @@ export class PriceMap {
 
   /**
    * Whatever would sit on top of something more important steps back: a sign shrinks to a dot ("mini"), a tag or
-   * a bubble hides. The best fill-up's sign is the most important thing on the map: it never steps back. A dot is
+   * a bubble hides. The best fill-up's sign is the most important thing on the map: it never steps back (over the
+   * whole province no sign is shown, that one included). A dot is
    * drawn whole and alone, or not at all: one that would reach under a sign or a bubble, or touch another dot (the
    * person's own included), is taken off the map ("gone" for a sign's dot, faded away for a small one). The sign
    * beside it stands for both stations: several on one spot are one sign and a dot or two, not a black heap.
@@ -1063,7 +1068,7 @@ export class PriceMap {
     const byPrice = (tags: Map<string, Tag>) => [...tags.values()].sort(cheapestFirst)
 
     if (this.band === 'region') {
-      // the best sign is still there, and nothing covers it: a region's bubble moves aside for it like a town's
+      // no sign this far out (`settleSigns` takes them off); a bubble still moves aside for one, were there any
       const { taken: signAndCredits, signs } = this.settleSigns()
       taken.push(...signAndCredits)
       // the regions closest to the person keep their bubble
