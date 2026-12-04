@@ -84,7 +84,15 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
         <b>
           <Odometer value={`${amount} $`} />
         </b>
-        <p>sur ton plein</p>
+        {/* the card says how many litres the amount is for */}
+        <p className="saving-words">
+          <span>sur ton plein</span>
+          <span>
+            {/* "sur" takes the place of "de" on the narrowest phones, where the first line has no room */}
+            <i>de</i>
+            <i>sur</i> <Odometer value={String(settings.fillLitres)} /> L
+          </span>
+        </p>
       </div>
     )
   } else if (elsewhere) {
@@ -128,7 +136,7 @@ export function StationCard({ ranked, front, unfolded, settings, shown, actions,
     const amount = signedCents(-elsewhere.realCents)
     comparison = goTo(
       elsewhere,
-      `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} $ sur ton plein. La voir`,
+      `Meilleure option : ${stationName(elsewhere.station)}, ${fmtPrice(elsewhere.price)} cents le litre, ${amount} $ sur ton plein de ${settings.fillLitres} L. La voir`,
       'compare-row better',
       <>
         <BrandBadge brand={elsewhere.station.brand} size={30} />

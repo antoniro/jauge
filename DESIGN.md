@@ -237,7 +237,7 @@ The working scale is 12, 14, 16, 20, 28 px. Sizes between two steps exist only f
 
 **Phone.** The map fills the screen. Three layers sit on it:
 
-1. Top: the place chip and the settings button on the left; the fuel switch with the litres control under it on the right. 14 px from the edges.
+1. Top: one row, 14 px from the edges. The place chip on the left; the fill-up chip ("Régulier | 50 L") and the settings button on the right. The fill-up chip never shrinks: a long place name is cut short instead. Under 380 px the chip loses its pump icon, and under 350 px its litres too, so that "Ma position" stays whole beside it.
 2. Bottom: a row of station cards. The card in front sits in the middle of the screen, and the edges of the card before it and of the card after it peek in on each side by the same amount (the first card has nothing on its left, the last nothing on its right). Unfolded, it stays in the middle. A card is 326 px wide on screens from 358 to 426 px, which leaves 16 to 50 px on each side: the bigger the phone, the more of the neighbours shows (about 7 px of each at 360, 22 px at 390, 34 px at 414). A wider screen keeps the 50 px, about 40 px of each neighbour, and widens the card (330 px on a 430 px phone, 400 px at most); a narrower one keeps 16 px and narrows it (288 px on a 320 px phone). The cards touch in the row: the ones that are not in front are drawn a little smaller, which leaves about 10 px beside the card in front. Page dots under the row, in the middle.
 3. Under the cards: an 80 px strip with the station count, the source line and the "Liste" button. Dragging it up, or pressing the button, opens the full list over the map, leaving the top controls visible.
 
@@ -245,13 +245,13 @@ With a position, one round button sits on the map itself, at its right edge, 24 
 
 The map keeps the selected station and the starting point clear of these layers.
 
-**Wide screens.** A 420 px panel on the left holds the name, the same controls, and the full list, with the source line pinned at its bottom. The map takes the rest. The selected station's card is docked at the bottom left of the map, 400 px wide, with its answer set larger (see Typography). Place search and settings open as a second panel beside the list. Nothing dims the map. The button back to my position sits in the bottom right corner of the map, level with the docked card.
+**Wide screens.** A 420 px panel on the left holds the name, the place chip and the settings button, then the fill-up in full view on one row (the fuel switch across the panel, the litres stepper beside it: no chip and no menu here), and the full list, with the source line pinned at its bottom. The map takes the rest. The selected station's card is docked at the bottom left of the map, 400 px wide, with its answer set larger (see Typography). Place search and settings open as a second panel beside the list. Nothing dims the map. The button back to my position sits in the bottom right corner of the map, level with the docked card.
 
 ![Wide screen](docs/design/img/wide.webp)
 
 **Spacing.** Multiples of 4 px. 8 px between related items, 12 px between groups inside a card, 16 px of padding inside cards, 20 px inside sheets.
 
-**Touch.** Every control is at least 44 px tall or has a 44 px hit area. Smaller-looking controls (the 26 px card labels, the 38 px stepper buttons) extend their hit area invisibly.
+**Touch.** Every control is at least 44 px tall or has a 44 px hit area. Smaller-looking controls (the 26 px card labels, the 40 px chips, the 34 px buttons of the wide screen's litres stepper) extend their hit area invisibly.
 
 ## Elevation & Depth
 
@@ -261,8 +261,8 @@ Depth says "this floats over the map", and how high. There are four steps, lowes
 
 - **Map** (`--shadow-map`, `0 3px 8px -2px rgba(0,0,0,.35)`): what is pinned to the map: price signs, light tags, area and region bubbles. Short and close to the ground. The Papier ones (tags, bubbles) also carry a hairline, which keeps them apart from the map in the dark.
 - **Low** (`--shadow-1`, `0 1px 3px rgba(20,23,28,.14), 0 8px 20px -4px rgba(20,23,28,.26)`): small things that sit on a surface rather than on the map: the card labels, "Meilleur plein", the second button of the welcome screen.
-- **Control** (`--shadow-control`, `0 1px 2px rgba(20,23,28,.16), 0 5px 12px -2px rgba(20,23,28,.22), 0 16px 30px -8px rgba(20,23,28,.4)`): the controls that float over the map: the place chip, the settings button, the fuel switch, the litres stepper, the button back to my position. Longer and deeper than Map, so a control never reads as one more bubble.
-- **High** (`--shadow-2`, `0 2px 8px rgba(20,23,28,.14), 0 14px 36px -8px rgba(20,23,28,.34), 0 24px 52px -16px rgba(20,23,28,.38)`): station cards, panels, the "Chercher ici" pill.
+- **Control** (`--shadow-control`, `0 1px 2px rgba(20,23,28,.16), 0 5px 12px -2px rgba(20,23,28,.22), 0 16px 30px -8px rgba(20,23,28,.4)`): the controls that float over the map: the place chip, the fill-up chip, the settings button, the button back to my position. Longer and deeper than Map, so a control never reads as one more bubble.
+- **High** (`--shadow-2`, `0 2px 8px rgba(20,23,28,.14), 0 14px 36px -8px rgba(20,23,28,.34), 0 24px 52px -16px rgba(20,23,28,.38)`): station cards, panels, the "Chercher ici" pill, the menu under the fill-up chip.
 - In dark mode Low, Control and High use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.09) inset`; `.14` on the controls). Map has no such line: on the dark map a bubble is a flat outlined tag, a control a lit, raised pill.
 
 ### Named Rules
@@ -301,7 +301,7 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 ![A card unfolded](docs/design/img/unfolded.webp)
 
 - **Folded**, top to bottom: brand badge, name and address with a round chevron; the answer in large type beside the price pill; one comparison row; the "Y aller" button with the station's own badge after the words and the distance at its right end.
-- **The answer** is what the person came for, so it is never pale. Paying less is in Gain ("−2,58 $ sur ton plein"), paying more in Perte ("+1,61 $ sur ton plein"): the sign and the colour give the direction, the words say the amount is for the whole fill-up, not per litre. The reference saves nothing against itself, so its card answers the question it raises instead: "Rien de mieux autour" or "Il y a mieux". With "Il y a mieux", those words are set small and the row under them is the answer: the better station in a solid Cône box (`row-strip-better`), the one coloured box of the card, 48 px tall (52 px on a wide screen). It sits 6 px under the words (7 px on a wide screen) and the usual 8 px above "Y aller", so this card is exactly as tall as any other. In it, from the left: the station's badge (30 px); its name in bold on one line, with its price under it in a white pill that keeps its "¢/L"; then, at the right end, what it saves ("−4,64 $") and the chevron of a row that leads somewhere. The saving never shrinks and never touches the station: at least 12 px stay between them, and a name too long for its place is cut short with an ellipsis ("Station-service d…"). Everything on the orange is black, so the saving is not in Gain here. The box keeps the 14 px corners of a block, and holds a badge, a name and a price, so it is not taken for "Y aller", which is a pill. The amount belongs to that station, so it lives in its row and never beside the reference's own price. A zero is never shown as the answer.
+- **The answer** is what the person came for, so it is never pale. Paying less is in Gain ("−2,58 $ sur ton plein de 50 L"), paying more in Perte ("+1,61 $ sur ton plein de 50 L"): the sign and the colour give the direction, the words say the amount is for the whole fill-up, not per litre, and for how many litres. The words sit beside the amount on two short lines, "sur ton plein" over "de 50 L" (12 px, 14 px on a wide screen), in the amount's colour; the litres roll with the amount. A 320 px phone has no room for the first line and keeps "sur 50 L". The reference saves nothing against itself, so its card answers the question it raises instead: "Rien de mieux autour" or "Il y a mieux". With "Il y a mieux", those words are set small and the row under them is the answer: the better station in a solid Cône box (`row-strip-better`), the one coloured box of the card, 48 px tall (52 px on a wide screen). It sits 6 px under the words (7 px on a wide screen) and the usual 8 px above "Y aller", so this card is exactly as tall as any other. In it, from the left: the station's badge (30 px); its name in bold on one line, with its price under it in a white pill that keeps its "¢/L"; then, at the right end, what it saves ("−4,64 $") and the chevron of a row that leads somewhere. The saving never shrinks and never touches the station: at least 12 px stay between them, and a name too long for its place is cut short with an ellipsis ("Station-service d…"). Everything on the orange is black, so the saving is not in Gain here. The box keeps the 14 px corners of a block, and holds a badge, a name and a price, so it is not taken for "Y aller", which is a pill. The amount belongs to that station, so it lives in its row and never beside the reference's own price. A zero is never shown as the answer.
 - **A row that leads to another station's card** ends with a small chevron pointing right (16 px): the "vs" row leads to the reference, the orange row to the better station, "la suivante" to the next one. It is Gravier on a grey row and black on the orange one. A row that only states a fact ("La plus proche de toi", "Seule station autour") has none.
 - **"Y aller" shows where it goes**: the card's own badge, 22 px, right after the words, verb then destination. On the reference's card the button sits under another station's row, and the badge says without a word that it leads to the reference, not to that station. The badge's outline takes the button's text colour, so its white disc still shows on the white button of dark mode.
 - **Label** on the top edge, left: "Le meilleur plein" (Cône) or "Ta référence" (outlined, with a small × when the person chose it).
@@ -331,9 +331,12 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 
 ### Chips and switches
 
-- **Place chip** (`chip`): pin or target icon, the place name, a small down arrow. Opens the place search.
-- **Fuel switch**: three words in a Papier pill; the selected one sits on an Enseigne thumb that slides between them.
-- **Litres stepper**: minus, a pump icon with the number and "L", plus. The number rolls.
+- **Chip** (`chip`): a Papier pill, 40 px tall, holding what is chosen and a small down arrow in Gravier. It opens the choice.
+- **Place chip**: pin or target icon in orange, the place name. Opens the place search.
+- **Fill-up chip** (phone): a pump icon in Gravier, the fuel, a thin upright line, then the litres written as the stepper writes them (the number in Big Shoulders, a quiet "L"). Its arrow turns over while its menu is open. When the fuel changes the chip takes its new width with a spring and the new word rises into place; the litres roll.
+- **Fill-up menu** (phone): a Papier panel with 28 px corners, 238 px wide, hanging 8 px under the fill-up chip, its right edge on the chip's. Two Papier 2 tracks, 6 px apart: the fuel switch, and under it the litres stepper. It grows out of the chip (from 86%, with a quick spring) and its two rows arrive in turn, 0.05 s apart; it leaves faster than it came (0.14 s). It opens with its values in place: nothing rolls until the person changes something.
+- **Fuel switch**: the three fuels side by side in a pill; the selected one sits on an Enseigne thumb that slides between them. In the fill-up menu on a phone, and across the panel on a wide screen.
+- **Litres stepper**: minus, the number and "L", plus, on a Papier 2 track with two round Papier buttons (44 px). The number rolls. The same one in the fill-up menu and in the settings; beside the fuel switch of a wide screen it is smaller (34 px buttons), as tall as the switch.
 - **Segmented control**: Papier 2 track, selected option on Enseigne. Used in settings and on the chart.
 - **Car size**: three vehicles from the icon sets: a small car, a car and an SUV. Each stands for a range of consumption; the highlighted one follows the number.
 
@@ -349,7 +352,7 @@ On a phone, a sheet rises from the bottom over a 42% black scrim, with a grab ha
 
 ### Icons
 
-From [Lucide](https://lucide.dev) (ISC licence), all set the same way in `src/app/ui/icons.tsx`: rounded 1.7 px strokes at 16 or 18 px, in the text colour. No emoji, no typed symbols standing in for icons. Two exceptions: the arrow of "Y aller" is solid, and the warning triangle is filled Jaune panneau with a black edge and mark, like the road sign. The vehicles of the settings are three shapes at three sizes (28, 40 and 50 px), so that small, medium and large read at a glance; the small car and the SUV come from [Tabler](https://tabler.io/icons) (MIT licence), which draws in the same style, because Lucide has a single car seen from the side and no SUV. Only one thing is drawn for this app: the gauge beside the name, which is its logo. The brand badges hold the banners' own logos, or the same Lucide pump as the litres stepper (in Gravier, at half the badge's width) for a station whose logo we do not have.
+From [Lucide](https://lucide.dev) (ISC licence), all set the same way in `src/app/ui/icons.tsx`: rounded 1.7 px strokes at 16 or 18 px, in the text colour. No emoji, no typed symbols standing in for icons. Two exceptions: the arrow of "Y aller" is solid, and the warning triangle is filled Jaune panneau with a black edge and mark, like the road sign. The vehicles of the settings are three shapes at three sizes (28, 40 and 50 px), so that small, medium and large read at a glance; the small car and the SUV come from [Tabler](https://tabler.io/icons) (MIT licence), which draws in the same style, because Lucide has a single car seen from the side and no SUV. Only one thing is drawn for this app: the gauge beside the name, which is its logo. The brand badges hold the banners' own logos, or the same Lucide pump as the fill-up chip (in Gravier, at half the badge's width) for a station whose logo we do not have.
 
 The app icon is an upright fuel gauge: F on top, E at the bottom, an orange needle, a small pump (`public/icon.svg`). Beside the name it is reduced to the arc and the needle.
 
@@ -360,6 +363,7 @@ The app icon is an upright fuel gauge: F on top, E at the bottom, an orange need
 - Things that follow the finger use springs (stiffness about 330, damping about 34) and keep their momentum on release.
 - One opening moment: on first open, the three title lines rise in turn, then the buttons.
 - Nothing else moves by itself.
+- What opens from a control grows out of that control (the fill-up menu from its chip) and leaves faster than it came.
 - With reduced motion, every movement becomes an instant change or a fade.
 
 ## Do's and Don'ts

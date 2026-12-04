@@ -269,6 +269,48 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the words beside an amount say how many litres it is for, on two short lines as tall together as the amount: no
+   amount is long enough to cut them */
+.card-savings .saving-words {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 15px;
+  overflow: visible;
+}
+.saving-words > span {
+  display: flex;
+  align-items: center;
+  gap: 0.26em;
+}
+/* the litres roll with the amount, in the words' own face */
+.saving-words .odometer {
+  font-family: inherit;
+}
+.saving-words i {
+  font-style: normal;
+}
+.saving-words i + i {
+  display: none;
+}
+/* the narrowest phones (320 px) have no room for the first line beside a price: "sur 50 L" alone */
+@media (max-width: 349px) {
+  .card-rail .card-figures {
+    gap: 8px;
+  }
+  .card-rail .card-savings {
+    gap: 6px;
+  }
+  .card-rail .saving-words > span:first-child,
+  .card-rail .saving-words i:first-child {
+    display: none;
+  }
+  .card-rail .saving-words i + i {
+    display: inline;
+  }
+}
 .card-price {
   flex: none;
   align-self: center;

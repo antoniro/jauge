@@ -25,8 +25,9 @@ export function SidePanel({ controls, count, source, children }: Props) {
           <SettingsButton {...controls} />
         </div>
         <div>
+          {/* there is room for both: the fill-up stays in view, the fuel and the litres side by side */}
           <FuelSwitch fuel={controls.fuel} onChange={controls.onFuel} />
-          <LitresStepper value={controls.fillLitres} onChange={controls.onLitres} />
+          <LitresStepper compact value={controls.fillLitres} onChange={controls.onLitres} />
         </div>
         {count && <p className="side-panel-count">{count}</p>}
       </div>

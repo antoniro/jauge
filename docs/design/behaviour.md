@@ -31,7 +31,7 @@ real savings = price saving − detour cost
 - A station closer than the reference has a negative extra distance: the person would have driven to the reference anyway, so the driving they skip is money saved, and the detour cost is negative. This only happens with a position and a picked reference. The default reference is the closest station, and in a place the reference is where distances start, so nothing is closer than either.
 - Distance is the straight line multiplied by 1.3, and is always shown with "≈".
 - Defaults: 50 L, 8 L/100 km.
-- Real savings can be zero or negative. Amounts are written from what the person pays, compared with the reference: "−1,35 $ sur ton plein" when they pay less (green), "+12,06 $ sur ton plein" when they pay more (red), "0,00 $ sur ton plein" when it makes no difference. The words stay the same; the sign and colour give the direction. A plus never means a saving. The list shows the same signed amounts. The unfolded card's two lines add up to the amount: the price difference ("−2,00 $") and the detour ("+0,65 $"). For a station closer than the reference, the second line is the driving saved instead: "Moins de route", "≈ 30,8 km de moins, aller-retour", "−3,67 $".
+- Real savings can be zero or negative. Amounts are written from what the person pays, compared with the reference: "−1,35 $ sur ton plein de 50 L" when they pay less (green), "+12,06 $ sur ton plein de 50 L" when they pay more (red), "0,00 $ sur ton plein de 50 L" when it makes no difference. The words stay the same and always say the litres the amount is for (on the narrowest phones, 320 px, they shorten to "sur 50 L"); the sign and colour give the direction. A plus never means a saving. The list shows the same signed amounts. The unfolded card's two lines add up to the amount: the price difference ("−2,00 $") and the detour ("+0,65 $"). For a station closer than the reference, the second line is the driving saved instead: "Moins de route", "≈ 30,8 km de moins, aller-retour", "−3,67 $".
 - Amounts are rounded once, to whole cents, half a cent away from zero (so a gain and a loss of the same size read the same): the price saving and the detour cost each, and the real savings are the one minus the other. Everything uses these cents: the card, the two lines (which therefore always add up), the list and its bars, the ranking, the best fill-up, and the 50-cent test of "Il y a mieux". A station that saves 0,00 $ is not better than the reference: on equal cents the reference ranks first, and a 0,00 $ row has no bar. Every metre counts: with 25 L of Super at 20 L/100 km, 47 m there and back costs 2 cents, so a 50-cent price saving is really 48 cents and not worth an "Il y a mieux". When such a distance would be written "0,0 km" next to cents it costs or saves, the line says "moins de 0,1 km" instead, without "≈": it is not a rounded figure. The second line says "Moins de route" only when its cents are negative, "Détour" otherwise: a station a few metres closer that saves no cent of driving reads as no detour at all ("Détour", "≈ 0,0 km de plus, aller-retour", "0,00 $"), not "Moins de route ≈ 0,0 km de moins".
 - Stations within the **search radius** are ranked from the highest real savings down. The radius is 10 km, widened to 25 km when fewer than five stations are found, unless the person sets it.
 - The person would drive to the reference anyway, so every station on this side of it, and the ones around it, can be the better fill-up. When the reference is picked, or lies beyond the radius (in the countryside the closest station can be 30 km away), the area compared reaches past the reference by the search radius, in whole km: a reference picked 23,2 km away with a 10 km radius compares every station within 34 km. In the countryside that can go past 50 km: with the closest station 51 km away, a cheaper one at 52 km is compared. It stops at the limit below, though: a station past it is too far to drive for, so it is not compared and gets no card (a far pick once compared a Costco 84 km away, whose card offered "Ma référence", which then set the position aside). The count line gives that distance and counts the stations within it, so "141 stations à moins de 29 km" is true both ways: every station that close is listed, and none farther.
@@ -154,9 +154,23 @@ Unfolded, a card adds:
 ## Top controls
 
 - **Place chip**: where the person is looking. Opens the place search ("Ma position", then places).
-- **Fuel**: Régulier, Super, Diesel. One at a time. These are the three grades the Régie publishes, under these names (its "super" is 91 octane; mid-grade 89 and 94 are not published). The switch shows the words only: octane numbers under them were tried and made it cramped and uneven beside Diesel.
-- **Litres**: 10 to 120, in steps of 5. It is one setting for the whole app, so it lives at the top, never on a card.
+- **Fill-up**: the fuel and the litres, the two things that say what the person is buying. They are one setting each for the whole app, so they live at the top, never on a card, and again in the settings.
+  - **Fuel**: Régulier, Super, Diesel. One at a time. These are the three grades the Régie publishes, under these names (its "super" is 91 octane; mid-grade 89 and 94 are not published). The switch shows the words only: octane numbers under them were tried and made it cramped and uneven beside Diesel.
+  - **Litres**: 10 to 120, in steps of 5.
 - **Settings**.
+
+On a phone the top is one row: the place chip on the left, the fill-up and the settings on the right. The fill-up is one button that says both values ("Régulier | 50 L") and opens a small menu under it:
+
+- The menu holds the three fuels side by side and, under them, the litres as − 50 L +. Both act at once: the button, the cards and the map follow while the menu stays open.
+- Nothing in the menu closes it. A tap anywhere else, the button again, or Escape does.
+- The tap that closes it does nothing more: it does not also press the card, the map, the list or the control that was under the finger. The next tap goes through.
+- Escape closes the menu alone: a list or a card open under it stays as it was.
+- It hangs over whatever is under the row, the map or the open list.
+- With the keyboard, it opens on the fuel in use, the arrow keys change the fuel, and leaving it with Tab closes it.
+- After a fuel is picked there, the screen takes the new fuel a fifth of a second later, once the marker has landed on it: ranking every station again holds the screen for a moment, and that moment must not fall in the middle of the marker's slide. With reduced motion there is no slide and no wait.
+- On a small phone the button says less so that the place stays whole: no pump icon under 380 px, the fuel alone under 350 px (the litres are then one tap away, and on the card).
+
+On a wide screen there is room for both in full view: the three fuels across the panel and the litres stepper beside them. No button, no menu.
 
 Changing fuel or litres updates every amount in place; numbers roll. Changing fuel brings that fuel's first card to the front (its best fill-up, or the picked reference) and closes a price report about the old fuel. With a card unfolded, the new first card unfolds in its place and is held in front like any card being read, so the next position cannot swap it for another.
 
@@ -164,6 +178,7 @@ Changing fuel or litres updates every amount in place; numbers roll. Changing fu
 
 ![Settings](img/settings.webp)
 
+- **Ton plein**: the fuel and the litres, the same two as at the top of the screen. Changing them here or there is the same thing: the other place shows the new value at once.
 - **Ta voiture**: three drawings, each a range of consumption (up to 7, 7.5 to 9.5, 10 and more, in L/100 km), plus a stepper for the exact number in steps of 0.5. The highlighted drawing follows the number.
 - **Rayon de recherche**: Auto, 5, 10, 25, 50 km.
 - **Itinéraire**: which maps app "Y aller" opens (Google Maps, Waze, Apple Plans).

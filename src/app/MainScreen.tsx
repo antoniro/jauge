@@ -152,7 +152,7 @@ export default function MainScreen({
         <PlaceSearch towns={towns} locating={locating} onTown={actions.lookAtPlace} onMyPosition={actions.locate} />
       </Sheet>
       <Sheet open={sheet === 'settings'} onClose={actions.closeSheet} wide={wide} label="Réglages">
-        <Settings settings={settings} onChange={onSettings} />
+        <Settings settings={settings} onChange={onSettings} onFuel={controls.onFuel} />
       </Sheet>
       <Sheet open={report != null} onClose={actions.closeSheet} wide={wide} label="Signaler un prix inexact">
         {report && <ReportPrice fuel={fuel} ranked={report} />}

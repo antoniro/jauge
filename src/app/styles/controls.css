@@ -1,4 +1,4 @@
-/* Buttons, pills, chips and switches, and the phone's top controls: where to look and settings on the left, fuel and litres on the right. */
+/* Buttons, pills, chips and switches, and the phone's top controls: one row, where to look on the left, the fill-up and the settings on the right. */
 
 /* ---------- main button ("Y aller", "Autour de moi"); each place sets its own height ---------- */
 .go-button {
@@ -37,7 +37,7 @@
   opacity: 0.7;
 }
 
-/* ---------- top controls (phone) ---------- */
+/* ---------- top controls (phone): one row over the map. Where on the left; the fuel and the settings on the right ---------- */
 .top-controls {
   position: absolute;
   z-index: 5;
@@ -46,35 +46,31 @@
   right: 14px;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   pointer-events: none;
 }
 .top-controls > * {
   pointer-events: auto;
 }
-.place-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
+/* the open menu hangs over whatever is under the row: the map, or the open list */
+.top-controls:has(.fuel-menu) {
+  z-index: 10;
 }
-.fill-controls {
+.top-controls-end {
+  flex: none;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
 
-/* ---------- place chip: where the person is looking ---------- */
-.place-chip {
+/* ---------- chip: one value and a small arrow; it opens the choice. The place, and on a phone the fuel ---------- */
+.chip {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 40px;
-  max-width: 148px;
   padding: 0 10px 0 11px;
   border-radius: 999px;
   background: var(--surface);
@@ -83,13 +79,26 @@
   font-weight: 550;
   white-space: nowrap;
 }
-.place-chip::after {
+.chip::after {
   content: '';
   position: absolute;
   inset: -5px 0;
 }
-.place-chip > span:first-child {
+.chip-icon {
+  flex: none;
   display: grid;
+}
+.chip-arrow {
+  flex: none;
+  display: grid;
+  color: var(--ink-2);
+}
+/* the place takes the room the row has left: a long name is cut short, never the fuel */
+.place-chip {
+  min-width: 0;
+  max-width: 220px;
+}
+.place-chip .chip-icon {
   color: var(--accent-ink);
 }
 .place-chip > span:nth-child(2) {
@@ -97,9 +106,106 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.place-chip > svg {
-  flex: none;
+
+/* ---------- fill-up chip (phone): the fuel, a thin line, the litres. It opens the two controls under it ---------- */
+.fuel-picker {
+  position: relative;
+  display: flex;
+}
+.fuel-chip .chip-icon {
   color: var(--ink-2);
+}
+.fuel-chip-word {
+  display: grid;
+}
+/* two values in one chip: a little closer together than a chip's icon, word and arrow */
+.fuel-chip {
+  gap: 5px;
+}
+/* the same thin line as between a distance and a town in the list */
+.fuel-chip-rule {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--ink-3);
+  opacity: 0.6;
+}
+/* the litres as the stepper writes them: the number in the pump's face, a quiet L */
+.fuel-chip-litres {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  color: var(--ink-2);
+}
+.fuel-chip-litres b {
+  font: 800 17px/1 var(--font-num);
+  color: var(--ink);
+}
+/* a small phone (360 to 375 px): the two values say enough without the pump, and everything sits a little closer,
+   so that "Ma position" stays whole beside "Régulier | 120 L" */
+@media (max-width: 379px) {
+  .top-controls,
+  .top-controls-end {
+    gap: 6px;
+  }
+  .top-controls .chip {
+    gap: 5px;
+    padding: 0 9px 0 10px;
+  }
+  .fuel-chip .chip-icon {
+    display: none;
+  }
+  .top-controls .fuel-chip {
+    padding-left: 12px;
+  }
+}
+/* the narrowest phones (320 px): the fuel alone; the litres are one tap away, and on the card ("sur 50 L") */
+@media (max-width: 349px) {
+  .fuel-chip-rule,
+  .fuel-chip-litres {
+    display: none;
+  }
+}
+.fuel-chip .chip-arrow svg {
+  transition: transform 0.3s var(--spring);
+}
+.fuel-picker[data-open] .chip-arrow svg {
+  transform: rotate(180deg);
+}
+.fuel-menu-away {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+/* the menu under the chip: the fuel switch and the litres stepper, each on its own track, one under the other */
+.fuel-menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 238px;
+  padding: 6px;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  transform-origin: calc(100% - 28px) -8px;
+}
+.fuel-menu .fuel-switch {
+  display: flex;
+  padding: 4px;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.fuel-menu .fuel-option {
+  flex: auto;
+  height: 40px;
+  padding: 0 12px;
+}
+.fuel-menu .fuel-option::before {
+  inset: -4px 0;
 }
 
 /* ---------- settings button ---------- */
@@ -152,7 +258,7 @@
   transform: scale(1);
 }
 
-/* ---------- fuel switch: the selected fuel sits on a thumb that slides between the three ---------- */
+/* ---------- fuel switch (the panel of a wide screen, and under the fill-up chip): the selected fuel sits on a thumb that slides between the three ---------- */
 .fuel-switch {
   display: inline-flex;
   padding: 3px;
@@ -188,69 +294,6 @@
   background: var(--pill);
 }
 
-/* ---------- litres stepper: − 50 L + ---------- */
-.litres-stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--shadow-control);
-}
-.fill-controls .litres-stepper {
-  justify-content: space-between;
-}
-.litres-stepper button {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
-  font: 700 20px/1 var(--font-ui);
-  color: var(--ink);
-  transition:
-    transform 0.18s var(--spring),
-    opacity 0.2s;
-}
-.fill-controls .litres-stepper button {
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.litres-stepper button::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-}
-.litres-stepper button:active {
-  transform: scale(0.86);
-}
-.litres-stepper button:disabled {
-  opacity: 0.35;
-}
-.litres-value {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 74px;
-  padding: 0 4px;
-  font: 750 19px/1 var(--font-num);
-  letter-spacing: 0.01em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.litres-value svg {
-  color: var(--ink-2);
-}
-.litres-value .odometer {
-  margin-right: -2px;
-}
-
 /* ---------- segmented control (settings, chart period) ---------- */
 .segmented {
   display: flex;
@@ -281,7 +324,7 @@
 .search-here {
   position: absolute;
   z-index: 5;
-  top: 122px;
+  top: 76px;
   left: 50%;
   display: inline-flex;
   align-items: center;

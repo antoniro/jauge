@@ -1,4 +1,4 @@
-/* The settings sheet: car size and consumption, search radius, route app, language and theme. */
+/* The settings sheet: the fill-up (fuel and litres), car size and consumption, search radius, route app and theme. */
 .settings h2 {
   margin: 2px 0 0;
   font-size: 20px;
@@ -39,17 +39,20 @@
   color: var(--on-pill);
 }
 
-/* − 8,0 L / 100 km + */
-.consumption-stepper {
+/* − 50 L +, and under the cars − 8,0 L / 100 km + */
+.settings-stepper {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 8px;
   padding: 5px;
   border-radius: 999px;
   background: var(--surface-2);
 }
-.consumption-stepper button {
+.car-sizes + .settings-stepper,
+.segmented + .settings-stepper {
+  margin-top: 8px;
+}
+.settings-stepper button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -58,16 +61,49 @@
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink);
+  transition:
+    transform 0.18s var(--spring),
+    opacity 0.2s;
 }
-.consumption-stepper button:disabled {
+.settings-stepper button:active {
+  transform: scale(0.9);
+}
+.settings-stepper button:disabled {
   opacity: 0.4;
 }
-.consumption-stepper span {
+.settings-stepper > span {
+  display: inline-flex;
+  align-items: baseline;
   font-size: 14px;
   color: var(--ink-2);
 }
-.consumption-stepper span b {
+.settings-stepper > span b {
   margin-right: 4px;
   font: 800 20px/1 var(--font-num);
   color: var(--ink);
+}
+
+/* beside the fuel switch of a wide screen: the same stepper, as tall as the switch */
+.settings-stepper[data-compact] {
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+}
+.settings-stepper[data-compact] button {
+  position: relative;
+  width: 34px;
+  height: 34px;
+}
+.settings-stepper[data-compact] button::before {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
+}
+.settings-stepper[data-compact] > span {
+  justify-content: center;
+  min-width: 46px;
+}
+.settings-stepper[data-compact] > span b {
+  margin-right: 3px;
+  font-size: 18px;
 }

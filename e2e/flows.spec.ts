@@ -14,13 +14,47 @@ import {
   stationsUnchangedSince,
 } from './support.ts'
 
-const cards = (page: import('@playwright/test').Page) => page.locator('article')
-const frontCard = (page: import('@playwright/test').Page) => page.locator('article[data-on]')
-const openList = async (page: import('@playwright/test').Page, wide: boolean) => {
+type Page = import('@playwright/test').Page
+const cards = (page: Page) => page.locator('article')
+const frontCard = (page: Page) => page.locator('article[data-on]')
+const openList = async (page: Page, wide: boolean) => {
   if (!wide) await page.getByRole('button', { name: 'Liste', exact: true }).click()
 }
+/** A phone's fill-up button in the top row ("Régulier | 50 L"), and the menu that drops from it. */
+const fillButton = (page: Page) => page.getByRole('button', { name: /^Ton plein/ })
+const fillMenu = (page: Page) => page.getByRole('dialog', { name: /^Ton plein/ })
+/**
+ * Changes the fuel or the litres where the screen has them: in the panel of a wide screen; on a phone in the menu
+ * under the fill-up button, opened for the change and closed after it.
+ */
+const changeFillUp = async (page: Page, wide: boolean, change: () => Promise<void>) => {
+  if (!wide) await fillButton(page).click()
+  await change()
+  if (wide) return
+  await page.keyboard.press('Escape')
+  await expect(fillMenu(page)).toBeHidden()
+}
+const litres = async (page: Page, wide: boolean, direction: 'moins' | 'plus', times = 1) =>
+  changeFillUp(page, wide, async () => {
+    for (let i = 0; i < times; i++) await page.getByRole('button', { name: `5 litres de ${direction}` }).click()
+  })
+const fuel = async (page: Page, wide: boolean, name: 'Régulier' | 'Super' | 'Diesel') =>
+  changeFillUp(page, wide, () => page.getByRole('radio', { name }).click())
+/** The card in front says how many litres its amount is for: "sur ton plein de 50 L". */
+const expectCardLitres = async (page: Page, howMany: number) => {
+  await expect(frontCard(page).locator('.saving-words')).toContainText('sur ton plein')
+  await expect(frontCard(page).locator('.saving-words .odometer')).toHaveAttribute('aria-label', String(howMany))
+}
+/** What the top of the screen says the fill-up is: the fuel picked and the litres. */
+const expectFillUp = async (page: Page, wide: boolean, name: string, howMany: number) => {
+  if (wide) {
+    const top = page.locator('.side-panel-top')
+    await expect(top.getByRole('radio', { name })).toBeChecked()
+    await expect(top.getByLabel(`${howMany} litres`)).toBeVisible()
+  } else await expect(fillButton(page)).toHaveAccessibleName(`Ton plein : ${name}, ${howMany} litres. Changer`)
+}
 /** Four long drags to the left: the map ends up far enough from the starting point for "Chercher ici". */
-const awayFromStart = async (page: import('@playwright/test').Page) => {
+const awayFromStart = async (page: Page) => {
   const { width } = page.viewportSize()!
   for (let i = 0; i < 4; i++) await dragMap(page, { x: width - 30, y: 200 }, { x: width / 2 - 100, y: 215 })
 }
@@ -142,7 +176,7 @@ test.describe('with a position', () => {
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     await expect(frontCard(page).locator('.card-savings[data-gain]')).toContainText('sur ton plein')
-    await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', /^−\d+,\d\d \$$/)
+    await expect(frontCard(page).locator('.card-savings b .odometer')).toHaveAttribute('aria-label', /^−\d+,\d\d \$$/)
     const versus = frontCard(page).getByRole('button', { name: /Comparée à ta référence/ })
     await expect(versus).toBeVisible()
     // a row that leads to another station ends with a chevron
@@ -360,15 +394,15 @@ test.describe('with a position', () => {
     await expect(why.locator('p').first()).toHaveText('Prix135,9 contre 165,9−15,00 $')
     await expect(why.locator('p').last()).toHaveText('Moins de route≈ 6,2 km de moins, aller-retour−0,83 $')
     // the two lines add up to the card's amount
-    await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', '−15,83 $')
+    await expect(frontCard(page).locator('.card-savings b .odometer')).toHaveAttribute('aria-label', '−15,83 $')
   })
 
   test('on every card the two lines of the details add up to its amount, to the cent', async ({ page }, info) => {
     await openWithPosition(page)
     const wide = info.project.name === 'wide'
     // 45 L: a tenth of a cent a litre is half a cent, where rounding each part on its own went wrong
-    await page.getByRole('button', { name: '5 litres de moins' }).click()
-    await expect(page.getByLabel('45 litres')).toBeVisible()
+    await litres(page, wide, 'moins')
+    await expectFillUp(page, wide, 'Régulier', 45)
     const cents = (text: string) =>
       Math.round(
         Number(
@@ -386,7 +420,7 @@ test.describe('with a position', () => {
       await card.getByRole('button', { name: /Voir les détails/ }).click()
       const lines = card.getByLabel('D’où vient ce montant').locator('p em')
       const [price, detour] = await lines.allInnerTexts()
-      const amount = await card.locator('.card-savings .odometer').getAttribute('aria-label')
+      const amount = await card.locator('.card-savings b .odometer').getAttribute('aria-label')
       expect(cents(price) + cents(detour), `${price} + ${detour} = ${amount}`).toBe(cents(amount!))
       await page.keyboard.press('Escape')
     }
@@ -541,11 +575,12 @@ test.describe('with a position', () => {
 
 test.describe('the fuel', () => {
   test('switching it puts the best fill-up for that fuel in front', async ({ page }, info) => {
+    const wide = info.project.name === 'wide'
     await openWithPosition(page)
-    await openList(page, info.project.name === 'wide')
+    await openList(page, wide)
     await page.getByRole('button', { name: /^3\. / }).click()
     await expect(frontCard(page)).not.toContainText('Le meilleur plein')
-    await page.getByRole('radio', { name: 'Diesel' }).click()
+    await fuel(page, wide, 'Diesel')
     const first = await page.locator('.list-row').first().getAttribute('aria-label')
     const name = await frontCard(page).getByRole('heading').innerText()
     expect(first).toContain(`1. ${name},`)
@@ -553,14 +588,167 @@ test.describe('the fuel', () => {
   })
 
   test('a station that would cost more shows a plus, in red', async ({ page }, info) => {
+    const wide = info.project.name === 'wide'
     await openWithPosition(page)
     // a small fill-up: the detour soon costs more than the price saves
-    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '5 litres de moins' }).click()
-    await expect(page.getByLabel('10 litres')).toBeVisible()
-    await openList(page, info.project.name === 'wide')
+    await litres(page, wide, 'moins', 8)
+    await expectFillUp(page, wide, 'Régulier', 10)
+    await openList(page, wide)
     await page.locator('.list-row:has(.list-row-savings[data-neg])').first().click()
     await expect(frontCard(page).locator('.card-savings[data-neg]')).toContainText('sur ton plein')
-    await expect(frontCard(page).locator('.card-savings .odometer')).toHaveAttribute('aria-label', /^\+\d+,\d\d \$$/)
+    await expectCardLitres(page, 10)
+    await expect(frontCard(page).locator('.card-savings b .odometer')).toHaveAttribute('aria-label', /^\+\d+,\d\d \$$/)
+  })
+})
+
+test.describe('the fill-up, at the top of the screen', () => {
+  /** A finger on the middle of something, whatever lies over it. */
+  const tapOn = async (page: Page, target: import('@playwright/test').Locator) => {
+    const box = (await target.boundingBox())!
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+  }
+
+  test('on a phone, one button says the fuel and the litres and opens a menu with both', async ({ page }, info) => {
+    test.skip(info.project.name === 'wide', 'a wide screen keeps both controls in view')
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expectFillUp(page, false, 'Régulier', 50)
+    await expect(fillMenu(page)).toBeHidden()
+    await fillButton(page).tap()
+    await expect(fillMenu(page)).toBeVisible()
+    await expect(fillButton(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(fillMenu(page).getByRole('radio', { name: 'Régulier' })).toBeChecked()
+    await expect(fillMenu(page).getByLabel('50 litres')).toBeVisible()
+    await expect(page).toHaveScreenshot('fill-up-menu.png')
+  })
+
+  test('nothing in the menu closes it; Escape, the button or a tap elsewhere does', async ({ page }, info) => {
+    test.skip(info.project.name === 'wide', 'a wide screen has no menu')
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await fillButton(page).tap()
+    await fillMenu(page).getByRole('radio', { name: 'Super' }).tap()
+    // down to the fewest litres: the − is switched off and the menu is still there
+    for (let i = 0; i < 8; i++) await fillMenu(page).getByRole('button', { name: '5 litres de moins' }).tap()
+    await expect(fillMenu(page).getByRole('button', { name: '5 litres de moins' })).toBeDisabled()
+    await expect(fillMenu(page)).toBeVisible()
+    // Escape closes the menu and gives the keyboard back to the button
+    await page.keyboard.press('Escape')
+    await expect(fillMenu(page)).toBeHidden()
+    await expect(fillButton(page)).toBeFocused()
+    await expectFillUp(page, false, 'Super', 10)
+    // the button closes what it opened
+    await fillButton(page).tap()
+    await expect(fillMenu(page)).toBeVisible()
+    await tapOn(page, fillButton(page))
+    await expect(fillMenu(page)).toBeHidden()
+  })
+
+  test('a tap outside the menu closes it and presses nothing else', async ({ page }, info) => {
+    test.skip(info.project.name === 'wide', 'a wide screen has no menu')
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const unfold = frontCard(page).getByRole('button', { name: /Voir les détails/ })
+    await fillButton(page).tap()
+    await expect(fillMenu(page)).toBeVisible()
+    // on the card: the menu closes, the card stays folded
+    await tapOn(page, unfold)
+    await expect(fillMenu(page)).toBeHidden()
+    await page.waitForTimeout(300)
+    await expect(unfold).toHaveAttribute('aria-expanded', 'false')
+    // on the settings button: the settings stay closed
+    await fillButton(page).tap()
+    await expect(fillMenu(page)).toBeVisible()
+    await tapOn(page, page.getByRole('button', { name: 'Réglages' }))
+    await expect(fillMenu(page)).toBeHidden()
+    await page.waitForTimeout(300)
+    await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeHidden()
+    // the next tap is a tap like any other
+    await tapOn(page, unfold)
+    await expect(frontCard(page).getByRole('button', { name: /Replier/ })).toBeVisible()
+  })
+
+  test('Escape closes the menu alone: the list open under it stays open', async ({ page }, info) => {
+    test.skip(info.project.name === 'wide', 'a wide screen has no menu')
+    await openWithPosition(page)
+    await openList(page, false)
+    const list = page.getByRole('button', { name: 'Carte', exact: true })
+    await expect(list).toHaveAttribute('aria-expanded', 'true')
+    await fillButton(page).tap()
+    await expect(fillMenu(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(fillMenu(page)).toBeHidden()
+    await expect(list).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Liste', exact: true })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('the fuel and the litres changed there change the card and the settings', async ({ page }, info) => {
+    const wide = info.project.name === 'wide'
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expectCardLitres(page, 50)
+    const price = await frontCard(page).locator('.card-price .odometer').getAttribute('aria-label')
+    const amount = await frontCard(page).locator('.card-savings b .odometer').getAttribute('aria-label')
+    // on a phone the menu stays open while both change, and the card behind it follows
+    if (!wide) await fillButton(page).tap()
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '5 litres de plus' }).click()
+    await expectCardLitres(page, 65)
+    await expect(frontCard(page).locator('.card-savings b .odometer')).not.toHaveAttribute('aria-label', amount!)
+    await page.getByRole('radio', { name: 'Diesel' }).click()
+    await expect(frontCard(page).locator('.card-price .odometer')).not.toHaveAttribute('aria-label', price!)
+    if (!wide) {
+      await expect(fillMenu(page)).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
+    await expectFillUp(page, wide, 'Diesel', 65)
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    await expect(settings.getByRole('radio', { name: 'Diesel' })).toBeChecked()
+    await expect(settings.getByLabel('65 litres')).toBeVisible()
+  })
+
+  test('the fuel and the litres changed in the settings show at the top and on the card', async ({ page }, info) => {
+    const wide = info.project.name === 'wide'
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    const price = await frontCard(page).locator('.card-price .odometer').getAttribute('aria-label')
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    await expect(settings.getByRole('radio', { name: 'Régulier' })).toBeChecked()
+    await settings.getByRole('radio', { name: 'Super' }).click()
+    for (let i = 0; i < 2; i++) await settings.getByRole('button', { name: '5 litres de moins' }).click()
+    await expect(settings.getByLabel('40 litres')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+    await expectFillUp(page, wide, 'Super', 40)
+    await expect(frontCard(page).locator('.card-price .odometer')).not.toHaveAttribute('aria-label', price!)
+    await expectCardLitres(page, 40)
+    // and both are remembered
+    await page.reload()
+    await expectFillUp(page, wide, 'Super', 40)
+  })
+
+  test('on a wide screen the litres sit beside the three fuels, with no menu', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'a phone has one button and a menu')
+    await openWithPosition(page)
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(fillButton(page)).toHaveCount(0)
+    const top = page.locator('.side-panel-top')
+    const fuels = (await top.getByRole('radiogroup', { name: 'Type de carburant' }).boundingBox())!
+    const stepper = (await top.getByRole('group', { name: 'Litres de ton plein' }).boundingBox())!
+    // on one row, the litres after the fuels
+    expect(stepper.x).toBeGreaterThan(fuels.x + fuels.width)
+    expect(Math.abs(stepper.y + stepper.height / 2 - (fuels.y + fuels.height / 2))).toBeLessThanOrEqual(1)
+    const amount = await frontCard(page).locator('.card-savings b .odometer').getAttribute('aria-label')
+    await top.getByRole('button', { name: '5 litres de plus' }).click()
+    await expect(top.getByLabel('55 litres')).toBeVisible()
+    await expect(frontCard(page).locator('.card-savings b .odometer')).not.toHaveAttribute('aria-label', amount!)
+    await expectCardLitres(page, 55)
+    // down to the fewest litres: no going under
+    for (let i = 0; i < 9; i++) await top.getByRole('button', { name: '5 litres de moins' }).click()
+    await expect(top.getByLabel('10 litres')).toBeVisible()
+    await expect(top.getByRole('button', { name: '5 litres de moins' })).toBeDisabled()
   })
 })
 
@@ -682,7 +870,8 @@ test.describe('the map', () => {
 
   test('stays where the person moved it when the litres, the fuel or a setting change what is in front', async ({
     page,
-  }) => {
+  }, info) => {
+    const wide = info.project.name === 'wide'
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const best = await frontCard(page).getByRole('heading').innerText()
@@ -697,14 +886,14 @@ test.describe('the map', () => {
       expect(await dot.boundingBox()).toEqual(before)
     }
     // half the fill: the price gap counts for less, and a closer station becomes the best fill-up
-    for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '5 litres de moins' }).click()
-    await expect(page.getByLabel('25 litres')).toBeVisible()
+    await litres(page, wide, 'moins', 5)
+    await expectFillUp(page, wide, 'Régulier', 25)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     await expect(frontCard(page).getByRole('heading')).not.toHaveText(best)
     await still()
     // another fuel: its own best fill-up comes in front
     const closer = await frontCard(page).locator('.card-price .odometer').getAttribute('aria-label')
-    await page.getByRole('radio', { name: 'Diesel' }).click()
+    await fuel(page, wide, 'Diesel')
     await expect(frontCard(page).locator('.card-price .odometer')).not.toHaveAttribute('aria-label', closer!)
     await still()
     // a smaller radius: fewer stations are compared
@@ -775,15 +964,15 @@ test.describe('the map', () => {
   })
 
   // where each solid sign points, remembered on the sign itself, then how far each has moved since
-  const solidSigns = (page: import('@playwright/test').Page) => page.locator('.price-sign:not(.quiet)')
-  const rememberSigns = (page: import('@playwright/test').Page) =>
+  const solidSigns = (page: Page) => page.locator('.price-sign:not(.quiet)')
+  const rememberSigns = (page: Page) =>
     solidSigns(page).evaluateAll((signs) => {
       for (const sign of signs) {
         const box = sign.getBoundingClientRect()
         sign.dataset.was = `${box.left + box.width / 2},${box.bottom}`
       }
     })
-  const signMoves = (page: import('@playwright/test').Page) =>
+  const signMoves = (page: Page) =>
     solidSigns(page).evaluateAll((signs) =>
       signs
         .filter((sign) => sign.dataset.was)
@@ -960,7 +1149,7 @@ test.describe('the map', () => {
   })
 
   /** How the map moved since `rememberSigns`: how much closer it is, and where a spot of the screen went. */
-  const mapMove = async (page: import('@playwright/test').Page) => {
+  const mapMove = async (page: Page) => {
     const signs = (await signMoves(page)).sort((a, b) => a.from.x - b.from.x)
     const [a, b] = [signs[0], signs[signs.length - 1]]
     const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
@@ -974,7 +1163,7 @@ test.describe('the map', () => {
     }
   }
   /** A bubble nothing covers: its name, its price, and its middle on screen. */
-  const bubbleInTheClear = (page: import('@playwright/test').Page, kind: 'town' | 'region') =>
+  const bubbleInTheClear = (page: Page, kind: 'town' | 'region') =>
     page.locator(`.area-bubble.${kind}:not(.mini)`).evaluateAll((bubbles) => {
       for (const bubble of bubbles) {
         const box = bubble.getBoundingClientRect()
@@ -1104,7 +1293,7 @@ test.describe('the map', () => {
   })
 
   /** Notes on the map itself every bubble or light tag that arrives ("entering") or goes ("leaving") with an animation. */
-  const watchBubbles = (page: import('@playwright/test').Page) =>
+  const watchBubbles = (page: Page) =>
     page.evaluate(`{
       const map = document.querySelector('.station-map')
       new MutationObserver((changes) => {
@@ -1206,7 +1395,7 @@ test.describe('the map', () => {
     const far = (s: Saved) => Math.hypot(s.lat - lat, (s.lon - lon) * 0.7)
     ofTown.reduce((a, b) => (far(b) < far(a) ? b : a)).p.R = 120
   }
-  const bubbleOf = (page: import('@playwright/test').Page, name: string) =>
+  const bubbleOf = (page: Page, name: string) =>
     page.locator('.area-bubble.town:not(.mini)').filter({ has: page.getByText(name, { exact: true }) })
 
   test("a town's bubble moves clear of the best price's sign instead of going", async ({ page }) => {
@@ -1315,20 +1504,21 @@ test.describe('the map', () => {
 })
 
 test.describe('settings', () => {
-  test('litres and the car change the savings, and are remembered', async ({ page }) => {
+  test('litres and the car change the savings, and are remembered', async ({ page }, info) => {
+    const wide = info.project.name === 'wide'
     await openWithPosition(page)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
-    const before = await frontCard(page).locator('.card-savings .odometer').getAttribute('aria-label')
-    await page.getByRole('button', { name: '5 litres de plus' }).click()
-    await expect(page.getByLabel('55 litres')).toBeVisible()
-    await expect(frontCard(page).locator('.card-savings .odometer')).not.toHaveAttribute('aria-label', before!)
+    const before = await frontCard(page).locator('.card-savings b .odometer').getAttribute('aria-label')
     await page.getByRole('button', { name: 'Réglages' }).click()
     const settings = page.getByRole('dialog', { name: 'Réglages' })
+    await settings.getByRole('button', { name: '5 litres de plus' }).click()
+    await expect(settings.getByLabel('55 litres')).toBeVisible()
+    await expect(frontCard(page).locator('.card-savings b .odometer')).not.toHaveAttribute('aria-label', before!)
     await settings.getByRole('radio', { name: 'VUS ou camion' }).click()
     await expect(settings.getByText('11,0')).toBeVisible()
     await expect(page).toHaveScreenshot('settings.png')
     await page.reload()
-    await expect(page.getByLabel('55 litres')).toBeVisible()
+    await expectFillUp(page, wide, 'Régulier', 55)
     await page.getByRole('button', { name: 'Réglages' }).click()
     await expect(
       page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'VUS ou camion' }),

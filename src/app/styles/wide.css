@@ -29,17 +29,19 @@
 }
 /* the controls lie flat in the panel instead of floating over the map */
 .side-panel-top .place-chip,
-.side-panel-top .settings-button,
-.side-panel-top .fuel-switch,
-.side-panel-top .litres-stepper {
+.side-panel-top .settings-button {
   background: var(--surface-2);
   box-shadow: none;
 }
-.side-panel-top .place-chip {
-  max-width: 220px;
+/* there is room for the fill-up whole: the three fuels and the litres stay in view, across the panel */
+.side-panel-top .fuel-switch {
+  flex: 1;
+  background: var(--surface-2);
+  box-shadow: none;
 }
 .side-panel-top .fuel-option {
-  padding: 0 14px;
+  flex: auto;
+  padding: 0 8px;
 }
 .side-panel-count {
   margin: 0;
@@ -96,6 +98,11 @@
 .card-dock .card-savings[data-long] b,
 .card-dock .card-savings[data-verdict] b {
   font-size: 34px;
+}
+/* the two short lines beside the amount grow with it */
+.card-dock .card-savings .saving-words {
+  font-size: 14px;
+  line-height: 17px;
 }
 /* "Il y a mieux" only leads to the orange row; the saving in that row is the answer, larger here like any other */
 .card-dock .card-savings[data-verdict='better'] b {

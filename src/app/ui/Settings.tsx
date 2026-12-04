@@ -1,7 +1,12 @@
-// The settings sheet: the car and what it consumes, the search radius, the maps app for directions, the theme.
+// The settings sheet: the fill-up (fuel and litres, the same two as at the top of the screen), the car and what it
+// consumes, the search radius, the maps app for directions, the theme.
+import { FUEL_LABEL } from '../domain/format'
+import type { Fuel } from '../domain/station'
+import { FUELS } from '../domain/station'
 import type { ChangeSettings, Settings as SettingsType } from '../state/settings'
 import { clamp } from './clamp'
 import { IconCar, IconCarSmall, IconMinus, IconPlus, IconSuv } from './icons'
+import { LitresStepper } from './LitresStepper'
 import { Segmented } from './Segmented'
 
 /** Each vehicle stands for a range of consumption (up to `upTo`); tapping it sets a typical value of that range. */
@@ -15,7 +20,14 @@ const MAX_CONSUMPTION = 20
 const STEP = 0.5
 const oneDecimal = new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1 })
 
-export function Settings({ settings, onChange }: { settings: SettingsType; onChange: ChangeSettings }) {
+interface Props {
+  settings: SettingsType
+  onChange: ChangeSettings
+  /** the fuel changes more than a setting: the cards and the map follow */
+  onFuel: (fuel: Fuel) => void
+}
+
+export function Settings({ settings, onChange, onFuel }: Props) {
   const { consumption } = settings
   const car = CARS.find((c) => consumption <= c.upTo)
   const step = (by: number) => {
@@ -25,6 +37,17 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
   return (
     <div className="settings">
       <h2>Réglages</h2>
+
+      <section>
+        <h3>Ton plein</h3>
+        <Segmented
+          label="Type de carburant"
+          value={settings.fuel}
+          onChange={onFuel}
+          options={FUELS.map((f) => ({ value: f, label: FUEL_LABEL[f] }))}
+        />
+        <LitresStepper value={settings.fillLitres} onChange={(fillLitres) => onChange({ fillLitres })} />
+      </section>
 
       <section>
         <h3>Ta voiture</h3>
@@ -41,7 +64,7 @@ export function Settings({ settings, onChange }: { settings: SettingsType; onCha
             </button>
           ))}
         </div>
-        <div className="consumption-stepper">
+        <div className="settings-stepper">
           <button onClick={() => step(-STEP)} disabled={consumption <= MIN_CONSUMPTION} aria-label="Consomme moins">
             <IconMinus />
           </button>

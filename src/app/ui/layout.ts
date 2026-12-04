@@ -30,8 +30,8 @@ export const WIDE_FROM = 900
 export const CARD_HEIGHT = 232
 
 export const PHONE = {
-  /** the top controls: they stay visible above the open list */
-  topControls: 108,
+  /** the top controls, one row: they stay visible above the open list */
+  topControls: 66,
   /** the list's head: all that shows of it when closed */
   listPeek: 80,
   /** between the list's head and the cards */

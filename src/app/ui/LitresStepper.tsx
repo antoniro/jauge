@@ -1,28 +1,37 @@
-// The fill volume, as the stepper everybody knows from shopping carts: − 50 L +. The number rolls.
+// The fill volume: the stepper everybody knows from shopping carts, − 50 L +. The number rolls. The same one in the
+// settings, in the menu under a phone's fill-up chip, and (`compact`) beside the fuel switch of a wide screen.
 import { clamp } from './clamp'
-import { IconMinusSmall, IconPlusSmall, IconPump } from './icons'
+import { IconMinus, IconMinusSmall, IconPlus, IconPlusSmall } from './icons'
 import { Odometer } from './Odometer'
 
 const MIN_L = 10,
   MAX_L = 120,
   STEP_L = 5
 
-export function LitresStepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+interface Props {
+  value: number
+  onChange: (n: number) => void
+  compact?: boolean
+}
+
+export function LitresStepper({ value, onChange, compact }: Props) {
   const set = (d: number) => {
     onChange(clamp(value + d, MIN_L, MAX_L))
   }
   return (
-    <span className="litres-stepper" role="group" aria-label="Litres de ton plein">
+    <div className="settings-stepper" data-compact={compact || undefined} role="group" aria-label="Litres de ton plein">
       <button onClick={() => set(-STEP_L)} disabled={value <= MIN_L} aria-label={`${STEP_L} litres de moins`}>
-        <IconMinusSmall />
+        {compact ? <IconMinusSmall /> : <IconMinus />}
       </button>
-      <span className="litres-value" aria-live="polite" aria-label={`${value} litres`}>
-        <IconPump />
-        <Odometer value={String(value)} />L
+      <span aria-live="polite" aria-label={`${value} litres`}>
+        <b>
+          <Odometer value={String(value)} settled />
+        </b>
+        L
       </span>
       <button onClick={() => set(STEP_L)} disabled={value >= MAX_L} aria-label={`${STEP_L} litres de plus`}>
-        <IconPlusSmall />
+        {compact ? <IconPlusSmall /> : <IconPlus />}
       </button>
-    </span>
+    </div>
   )
 }

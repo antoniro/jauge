@@ -1,8 +1,7 @@
-// The global controls: where the person is looking, settings, the fuel and the litres.
+// The global controls: where the person is looking, the fill-up (fuel and litres), and the settings.
 import type { Fuel } from '../domain/station'
-import { FuelSwitch } from './FuelSwitch'
+import { FuelChip } from './FuelChip'
 import { IconDown, IconGear, IconLocate, IconPinMark } from './icons'
-import { LitresStepper } from './LitresStepper'
 
 /** What the global controls show and change, the same on a phone and on a wide screen. */
 export interface Controls {
@@ -22,13 +21,17 @@ export interface Controls {
 export function PlaceChip({ placeName, atPosition, locating, onPlace }: Controls) {
   return (
     <button
-      className="place-chip"
+      className="chip place-chip"
       onClick={onPlace}
       aria-label={`Tu regardes autour de : ${placeName}. Changer d’endroit`}
     >
-      <span className={locating ? 'spinning' : ''}>{atPosition ? <IconLocate /> : <IconPinMark />}</span>
+      <span className={locating ? 'chip-icon spinning' : 'chip-icon'}>
+        {atPosition ? <IconLocate /> : <IconPinMark />}
+      </span>
       <span>{placeName}</span>
-      <IconDown />
+      <span className="chip-arrow">
+        <IconDown />
+      </span>
     </button>
   )
 }
@@ -41,17 +44,19 @@ export function SettingsButton({ onSettings }: Controls) {
   )
 }
 
-/** Phone: where and settings on the left, fuel and litres on the right, over the map. */
+/** Phone: one row over the map. Where on the left; the fill-up and the settings on the right. */
 export function TopControls(controls: Controls) {
   return (
     <header className="top-controls">
-      <div className="place-controls">
-        <PlaceChip {...controls} />
+      <PlaceChip {...controls} />
+      <div className="top-controls-end">
+        <FuelChip
+          fuel={controls.fuel}
+          litres={controls.fillLitres}
+          onFuel={controls.onFuel}
+          onLitres={controls.onLitres}
+        />
         <SettingsButton {...controls} />
-      </div>
-      <div className="fill-controls">
-        <FuelSwitch fuel={controls.fuel} onChange={controls.onFuel} />
-        <LitresStepper value={controls.fillLitres} onChange={controls.onLitres} />
       </div>
     </header>
   )
