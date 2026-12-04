@@ -1154,6 +1154,29 @@ test.describe('the map', () => {
     await expect(page.locator('.price-sign span').first()).toHaveCSS('opacity', '0') // station signs step back
   })
 
+  test('a screen made bigger shows what that view shows, as if the map had just been put there', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === 'wide', 'the view of Laval holds the right number of stations on a phone')
+    await prepare(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Choisir un endroit' }).click()
+    await page.getByPlaceholder('Ville ou village').fill('laval')
+    await page
+      .getByRole('button', { name: /^Laval/ })
+      .first()
+      .click()
+    await mapAtRest(page)
+    const map = page.locator('.station-map')
+    await expect(map).toHaveAttribute('data-band', 'near')
+    // The same view on a bigger screen (a phone turned, or split with another app) holds 62 stations: more than
+    // the 55 a view put there shows every price for, fewer than the 70 that turn price tags into town bubbles
+    // while the person moves the map. A screen that changes size is not the person moving the map.
+    await page.setViewportSize({ width: 550, height: 1000 })
+    await mapAtRest(page)
+    await expect(map).toHaveAttribute('data-band', 'area')
+  })
+
   /** How the map moved since `rememberSigns`: how much closer it is, and where a spot of the screen went. */
   const mapMove = async (page: Page) => {
     const signs = (await signMoves(page)).sort((a, b) => a.from.x - b.from.x)
