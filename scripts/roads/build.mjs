@@ -114,7 +114,7 @@ Régie de l'énergie du Québec's public list and are not part of the OpenStreet
 writeFileSync(
   `${outDir}/README.txt`,
   `Jauge's road tiles: Quebec's drivable roads, for measuring road distances in the app (https://github.com/antoniro/jauge).
-Built ${new Date().toISOString().slice(0, 10)} from the Geofabrik extract of Quebec dated ${meta.timestamp}, by scripts/roads/
+Built ${new Date().toISOString().slice(0, 10)} from an extract of Quebec (Geofabrik's or OpenStreetMap France's) dated ${meta.timestamp}, by scripts/roads/
 (read_osm.py, then build.mjs). Road speeds and access rules follow OSRM's car profile (BSD 2-Clause, © Project OSRM
 contributors). The format is described in docs/roads.md of the repository.
 `,

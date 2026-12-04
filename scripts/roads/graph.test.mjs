@@ -123,3 +123,12 @@ test('small pieces cut off from the rest are dropped', () => {
   )
   assert.equal(g.V, 4)
 })
+
+test('an outline with a hole leaves the hole out', () => {
+  const inside = insideRings(
+    parsePoly('area\n1\n 0 0\n 10 0\n 10 10\n 0 10\nEND\n!2\n 4 4\n 6 4\n 6 6\n 4 6\nEND\nEND\n'),
+  )
+  assert.equal(inside(2e5, 2e5), true)
+  assert.equal(inside(5e5, 5e5), false)
+  assert.equal(inside(11e5, 5e5), false)
+})
