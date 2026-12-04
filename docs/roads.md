@@ -8,7 +8,7 @@ Jauge measures how far each station is by road from where the person starts, on 
 
 ## What each run does
 
-1. Downloads Geofabrik's extract of Quebec (`quebec-latest.osm.pbf`, about 1,2 GB) and its outline (`quebec.poly`), and the latest stations from the `data` branch.
+1. Downloads Geofabrik's extract of Quebec (`quebec-latest.osm.pbf`, about 1,2 GB) and its outline (`quebec.poly`), and the latest stations from the `data` branch. Geofabrik turns some of GitHub's machines away; the job then takes OpenStreetMap France's extract of the same map, with its own outline.
 2. `read_osm.py` (Python, [pyosmium](https://osmcode.org/pyosmium/)) reads every road a car could use, its nodes and the tags the rules need, and the nodes that are barriers or traffic lights. About a minute, 4,3 GB of memory.
 3. `build.mjs` (Node) builds the network, cuts it into tiles, puts each station on its road, and writes the folder below. About 20 seconds.
 4. The folder is published as a release of this repository, `roads-<date of the OpenStreetMap data>`, with one file, `roads-<date>.tar.gz`.
@@ -43,7 +43,7 @@ Each road is also marked as highway driving or not, for the fuel the car burns t
 
 ## Where roads leave Quebec
 
-The extract stops at Geofabrik's outline of Quebec, a little past the border. Roads that cross it are cut there, and the junction where one leaves is marked in its tile. When a route out there and back in could be faster than ours (counted at 120 km/h in a straight line out there, so it is never underestimated), the app does not give a road distance for that station: it shows its estimate, with "≈". In Gatineau that is about a third of the stations near the Ottawa River.
+The extract stops at its outline of Quebec, a little past the border. Roads that cross it are cut there, and the junction where one leaves is marked in its tile. When a route out there and back in could be faster than ours (counted at 120 km/h in a straight line out there, so it is never underestimated), the app does not give a road distance for that station: it shows its estimate, with "≈". In Gatineau that is about a third of the stations near the Ottawa River.
 
 ## Files
 

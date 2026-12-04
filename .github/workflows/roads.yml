@@ -35,15 +35,28 @@ jobs:
       - name: Get the map of Quebec, its outline and the latest stations
         working-directory: ${{ runner.temp }}
         run: |
-          base=https://download.geofabrik.de/north-america/canada
-          # 1,2 GB: a download cut short is picked up where it stopped, a few times
-          for try in 1 2 3 4 5; do
-            curl -fsSL --retry 3 --retry-all-errors -C - "$base/quebec-latest.osm.pbf" -o quebec.osm.pbf && break
-            echo "Download cut short ($try), resuming."
-            sleep 20
-          done
-          curl -fsSL --retry 3 "$base/quebec-latest.osm.pbf.md5" | awk '{print $1"  quebec.osm.pbf"}' | md5sum -c
-          curl -fsSL --retry 3 "$base/quebec.poly" -o quebec.poly
+          # a download cut short is picked up where it stopped, a few times
+          fetch() {
+            for try in 1 2 3; do
+              curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 -C - "$1" -o "$2" && return 0
+              sleep 20
+            done
+            return 1
+          }
+          # Geofabrik's extract (1,2 GB), checked against its checksum; Geofabrik turns away some of GitHub's
+          # machines, so OpenStreetMap France's extract of the same map is the fallback, each with its own outline
+          geofabrik=https://download.geofabrik.de/north-america/canada
+          osmfr=https://download.openstreetmap.fr
+          if fetch "$geofabrik/quebec-latest.osm.pbf" quebec.osm.pbf \
+            && curl -fsSL "$geofabrik/quebec-latest.osm.pbf.md5" | awk '{print $1"  quebec.osm.pbf"}' | md5sum -c \
+            && fetch "$geofabrik/quebec.poly" quebec.poly; then
+            echo "Map from Geofabrik."
+          else
+            rm -f quebec.osm.pbf quebec.poly
+            fetch "$osmfr/extracts/north-america/canada/quebec-latest.osm.pbf" quebec.osm.pbf
+            fetch "$osmfr/polygons/north-america/canada/quebec.poly" quebec.poly
+            echo "Map from OpenStreetMap France."
+          fi
           curl -fsSL --retry 3 https://raw.githubusercontent.com/antoniro/jauge/data/stations.json -o stations.json
 
       - name: Read the roads

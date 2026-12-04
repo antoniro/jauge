@@ -179,7 +179,10 @@ export function buildGraph(roads, nodes, { maxEdgeM = 1000, minPiece = 50, insid
   }
 }
 
-/** Geofabrik's .poly format: the outline of the area an extract covers. Returns its rings of [lon, lat]. */
+/**
+ * The .poly format (Geofabrik, OpenStreetMap France): the outline of the area an extract covers. Returns its rings
+ * of [lon, lat], holes included: the even-odd rule of `insideRings` cuts them out.
+ */
 export function parsePoly(text) {
   const rings = []
   let ring = null
@@ -192,8 +195,7 @@ export function parsePoly(text) {
       continue
     }
     if (!ring) {
-      // a ring's name; one starting with "!" is a hole, which Quebec's outline has none of
-      if (line.startsWith('!')) throw new Error('holes in the outline are not handled')
+      // a ring's name ("!" before it for a hole)
       ring = []
       continue
     }
