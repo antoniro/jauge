@@ -76,6 +76,18 @@ export function forgetIgnoredPick(screen: Screen, shown: Shown): Screen {
 }
 
 /**
+ * A picked reference with no price for the fuel chosen (one it does not sell, or new prices without it) is forgotten
+ * at once, before the ranking is final: no road distance can bring it back, and switching back to its fuel then
+ * does not bring it back without a word. Only a pick that may be too far to drive for waits for the road distances.
+ */
+export function forgetUnpricedPick(screen: Screen, stations: Station[], fuel: Fuel): Screen {
+  const { looking } = screen
+  if (looking.at !== 'position' || looking.referenceId == null || stations.length === 0) return screen
+  if (stations.find((s) => s.id === looking.referenceId)?.prices[fuel] != null) return screen
+  return { ...screen, looking: { ...looking, referenceId: null } }
+}
+
+/**
  * A selected station whose card is no longer shown (a smaller radius put it past the limit, it lost its price, or
  * nothing is ranked any more) is let go, and its card folds: the card that was open does not silently become
  * another station's, and putting the setting back does not bring it back.

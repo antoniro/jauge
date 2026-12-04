@@ -161,6 +161,24 @@ describe('a station in the countryside, where the closest one is already more th
     expect(on.forgetIgnoredPick(picked, shown).looking).toEqual(atPosition)
   })
 
+  it('picked, is forgotten at once, without waiting for the ranking, once a fuel it does not sell is chosen', () => {
+    const picked = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
+    const diesel = all.map((s) => (s.id === 'saintRaymond' ? s : { ...s, prices: { ...s.prices, D: 160 } }))
+    expect(on.forgetUnpricedPick(picked, diesel, 'D').looking).toEqual(atPosition)
+    // nor once new prices come without it
+    expect(
+      on.forgetUnpricedPick(
+        picked,
+        diesel.filter((s) => s.id !== 'saintRaymond'),
+        'R',
+      ).looking,
+    ).toEqual(atPosition)
+    // with a price, it waits for the ranking: only that one knows whether it is too far to drive for
+    expect(on.forgetUnpricedPick(picked, diesel, 'R')).toBe(picked)
+    // and before any price has arrived, there is nothing to judge it by
+    expect(on.forgetUnpricedPick(picked, [], 'D')).toBe(picked)
+  })
+
   it('picked, is forgotten as well when nothing can be ranked: a fuel nobody sells shows no ranking at all', () => {
     const picked = on.makeReference(screenAt(atPosition), 'saintRaymond', around(all))
     const shown = show(all, picked.looking, { ...choices, fuel: 'D' })

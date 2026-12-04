@@ -154,10 +154,12 @@ export function useScreen(stations: Station[], choices: Choices) {
       setEstimated({ key: startKey, frontId: now, roads })
   } else if (estimated.key != null) setEstimated({ key: null, frontId: null, roads: null })
 
-  // Once the ranking is final: a picked reference the ranking ignores is forgotten, and so is a selected station that
-  // lost its card (not one being pinned now: it keeps its card, open or not); a price report about a station that
-  // lost its price for this fuel closes. (React redraws before anything is shown.)
-  let next = final && !pinning ? screens.forgetHiddenSelection(screens.forgetIgnoredPick(screen, shown), shown) : screen
+  // A picked reference without a price for this fuel is forgotten at once. Once the ranking is final: a picked
+  // reference the ranking ignores is forgotten, and so is a selected station that lost its card (not one being pinned
+  // now: it keeps its card, open or not); a price report about a station that lost its price for this fuel closes.
+  // (React redraws before anything is shown.)
+  let next = screens.forgetUnpricedPick(screen, stations, fuel)
+  if (final && !pinning) next = screens.forgetHiddenSelection(screens.forgetIgnoredPick(next, shown), shown)
   const report = screens.reported(next, stations, choices.fuel)
   if (next.sheet === 'report' && report == null) next = { ...next, sheet: null }
   if (next !== screen) setScreen(next)

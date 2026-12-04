@@ -1677,6 +1677,33 @@ test.describe('road distances', () => {
     expect(await page.evaluate('window.seen')).toEqual([await frontCard(page).locator('.card-where').innerText()])
   })
 
+  test('while they cannot be had, a reference picked without a price for the fuel is let go at once', async ({
+    page,
+  }, info) => {
+    const wide = info.project.name === 'wide'
+    // no diesel within about 10 km
+    const prices = (stations: Saved[]) => {
+      for (const s of stations) if (Math.abs(s.lat - 45.4574) < 0.1 && Math.abs(s.lon + 73.4645) < 0.13) delete s.p.D
+    }
+    // the road tiles take longer than the test: the ranking is never final, as while the tiles cannot be had
+    await openWithPosition(page, { roads: true, roadsAfterMs: 60_000, prices })
+    await expect(frontDistance(page)).toHaveText(/^≈ /)
+    await openList(page, wide)
+    await page.getByRole('button', { name: /^4\. / }).click()
+    await frontCard(page)
+      .getByRole('button', { name: /Voir les détails/ })
+      .click()
+    await frontCard(page).getByRole('button', { name: 'Ma référence' }).click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await page.keyboard.press('Escape') // folds the card
+    // diesel, which it does not sell, and back: the closest station is the reference again
+    await fuel(page, wide, 'Diesel')
+    await expect(frontCard(page)).not.toContainText('Ta référence')
+    await fuel(page, wide, 'Régulier')
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(page.getByRole('button', { name: /Ne plus prendre cette station comme référence/ })).toHaveCount(0)
+  })
+
   test('the card kept in front when they arrived late lets go at the next starting point', async ({ page }) => {
     // a little cheaper, Marie-Victorin is the best fill-up by the estimates, but much farther by road
     const prices = (stations: Saved[]) => {
