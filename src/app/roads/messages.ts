@@ -3,7 +3,7 @@
 export interface MeasureAsk {
   /** tells one question from the next */
   id: number
-  /** where the site is served from ("/jauge/"): the tiles are under roads/ there */
+  /** where the site is served from ("/" on jauge.ca): the tiles are under roads/ there */
   base: string
   /** the starting point */
   from: { lat: number; lon: number }
