@@ -218,7 +218,11 @@ Shown once. The name, three lines saying what Jauge does, two buttons ("Autour d
 
 A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-computer-a-column-of-stations-beside-the-map.md)); a narrower one gets the phone's. Everything above holds; this is what differs.
 
-**The column of stations.** At the left, one column, 16 px from the window's edges: its head (the name, a two-sided switch, the station count), the stations, and its foot (the source of the prices, always in view). The map has the rest of the window.
+**The column of stations.** At the left, one column, 16 px from the window's edges: its head (the name, a two-sided switch, the station count, and the reference the person picked, if any), the stations, and its foot (the source of the prices, always in view). The map has the rest of the window.
+
+- The head and the foot never move and never hide. The stations scroll between them and are cut along their edges, in both views; an edge shows only while something is under it.
+- A picked reference is named in the head, whatever is scrolled: a click on it goes to that station, its × lets the pick go.
+- Beside the cards, one dot per card, as under the phone's cards: the selected card's dot is long, the best card's orange, and the cards in view have darker dots than those scrolled away. A click on a dot selects that card, and the column goes to it. The list has none.
 
 - The switch chooses between two views of the same ranking. **Fiches**: the cards, one above the other, standing on the map. **Liste**: the rows, on one panel. The column opens on the cards when the window shows at least three of them whole between its head and its foot (from about 860 px of height), on the list otherwise. Once the person has pressed the switch, their view is kept on every visit, whatever the window.
 - Switching plays each card turning into its row, or back, and opens on the selected station. Only the switch plays it: not the stations arriving on screen, and not a switch made while details are open (the card is folding back). With reduced motion one view simply takes the place of the other.

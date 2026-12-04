@@ -427,13 +427,13 @@
   background: var(--bg) var(--relief) top center / 100% 340px no-repeat;
   transition:
     box-shadow 0.2s,
-    border-radius 0.3s,
     height 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
 }
-/* An edge only when there is something under it. At the top of the list or of the cards the head simply ends; once
-   stations pass under it, a hairline and a short shadow show where they go. (The head's own shadow on the map is
-   the panel's, which the cards pass over: it never darkens the first card or its label) */
-.column[data-view='list'][data-scrolled] .column-head {
+/* The head has the same shape in both views: rounded at the top, straight along its bottom edge, where the rows and
+   the cards are cut. An edge only when there is something under it. At the top of the list or of the cards the head
+   simply ends; once stations pass under it, a hairline and a short shadow show where they go. (Its shadow on the map
+   is the rolled-up panel's: it never darkens the first card or its label) */
+.column[data-scrolled] .column-head {
   box-shadow:
     0 1px 0 var(--line),
     0 8px 14px -10px rgba(20, 23, 28, 0.35);
@@ -449,9 +449,6 @@
   box-shadow: var(--shadow-2);
   clip-path: inset(-80px -80px 100% -80px);
   pointer-events: none;
-}
-.column:not([data-view='list']) .column-head {
-  border-radius: 26px;
 }
 .column-head > div:first-child {
   display: flex;
@@ -569,7 +566,8 @@
 }
 
 /* ---------- its foot: where the prices come from, always in view. Under the list it is the panel's last line;
-   under the cards, a strip of its own on the map. It does not move between the two ---------- */
+   under the cards, a strip of its own on the map. The same shape in both, straight along its top edge, where the rows
+   and the cards are cut; it does not move between the two ---------- */
 .column-foot {
   position: absolute;
   z-index: 4;
@@ -588,18 +586,23 @@
   line-height: 1.3;
   color: var(--ink-2);
   white-space: nowrap;
-  transition:
-    box-shadow 0.2s,
-    border-radius 0.3s;
+  transition: box-shadow 0.2s;
 }
+/* an edge above it only while stations wait under it */
 .column[data-view='list'][data-more] .column-foot {
   box-shadow:
     0 -1px 0 var(--line),
     0 -8px 14px -10px rgba(20, 23, 28, 0.3);
 }
+/* under the cards it stands on the map: a shadow of its own */
 .column:not([data-view='list']) .column-foot {
-  border-radius: 14px;
   box-shadow: var(--shadow-1);
+}
+.column[data-view='cards'][data-more] .column-foot {
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 -8px 14px -10px rgba(20, 23, 28, 0.3),
+    var(--shadow-1);
 }
 
 /* the two views, side by side: the one in use is filled in, and the fill slides to the other */
@@ -945,30 +948,101 @@
 .column-rail,
 .column-morph {
   position: absolute;
-  /* past the column on each side, so that nothing cuts the cards' shadows; from under the head down to the foot */
-  top: 0;
-  bottom: calc(var(--column-foot) + 4px);
+  /* past the column on each side, so that nothing cuts the cards' shadows */
   left: calc(-1 * var(--wide-edge));
   right: -30px;
 }
-/* The cards run from under the head down to the column's bottom edge: they slide under the head and under the foot,
-   two solid strips, and are cut by their edges, never faded out in mid-air. They pass over the shadow the head casts
-   on the map (the rolled-up panel's), so it never darkens the first card or its label */
+/* The cards scroll between the head and the foot, on the map, with nothing behind them, and are cut along the
+   head's bottom edge and the foot's top edge: two straight lines, never faded out, nothing past a corner. Their
+   shadows on the map are cut on the same lines */
 .column-rail {
   z-index: 1;
-  bottom: 0;
+  top: var(--column-head);
+  bottom: var(--column-foot);
   display: flex;
   flex-direction: column;
   gap: var(--rail-gap);
-  padding: calc(var(--column-head) + var(--rail-top)) 30px calc(var(--column-foot) + 16px) var(--wide-edge);
+  padding: var(--rail-top) 30px 16px var(--wide-edge);
   overflow: hidden auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
   scrollbar-width: none;
-  transition: padding-top 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
+  transition: top 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
 }
 .column[data-view='cards']:not([data-morph]) .column-rail {
   z-index: 3;
+}
+/* Beside the cards, the phone's page dots stood up, one per card, on a narrow pill in the middle of the room between
+   the head and the foot (wide/RailDots). The selected card's is the long one, the best card's orange; the cards in view have darker
+   dots than those scrolled away. A click on one selects its card. Only with the cards, and not while they turn into
+   rows */
+.rail-dots {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--column-head) + (100% - var(--column-head) - var(--column-foot)) / 2);
+  left: calc(100% + 6px);
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 18px;
+  padding: 5.5px 0;
+  /* a narrow pill of its own, as solid as the controls: the map's prices never show through the dots */
+  border-radius: 999px;
+  background: var(--control);
+  box-shadow: var(--shadow-control);
+  transition:
+    top 0.24s cubic-bezier(0.25, 0.4, 0.2, 1),
+    opacity 0.2s,
+    visibility 0.2s;
+}
+.column > .rail-dots {
+  pointer-events: none;
+}
+.column:not([data-view='cards']) .rail-dots,
+.column[data-morph] .rail-dots {
+  visibility: hidden;
+  opacity: 0;
+}
+.rail-dots button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  /* the dots are 5 px apart, as on the phone; each one answers the mouse over half the gap on either side */
+  padding: 2.5px 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.rail-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--ink);
+  opacity: 0.24;
+  transition:
+    height 0.3s var(--spring),
+    opacity 0.2s,
+    transform 0.2s var(--spring);
+}
+.rail-dots [data-seen] i {
+  opacity: 0.5;
+}
+.rail-dots [data-on] i {
+  height: 18px;
+  opacity: 1;
+}
+.rail-dots [data-best] i {
+  background: var(--accent);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .rail-dots button:hover i {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  .rail-dots button[data-on]:hover i {
+    transform: none;
+  }
 }
 .column-slot {
   flex: none;
@@ -1168,8 +1242,10 @@
 .column-morph {
   z-index: 3;
   overflow: hidden;
-  /* like the cards themselves: what comes from above comes from under the head */
-  clip-path: inset(calc(var(--column-head) - 14px) 0 0 0);
+  top: 0;
+  bottom: 0;
+  /* cut like the cards and the rows themselves, along the head's and the foot's edges */
+  clip-path: inset(var(--column-head) 0 var(--column-foot) 0);
 }
 .column > .column-morph {
   pointer-events: none;
@@ -1226,142 +1302,6 @@
   will-change: auto;
 }
 
-/* ================= PREVIEW ONLY, to settle before merging: two treatments of the column's top and bottom edges
-   (WideLayout, `data-edges`). Nothing may show past the head's or the foot's corners ================= */
-
-/* ---------- 1: the head and the foot slip away while the stations scroll down, and come back on a scroll up, as a
-   phone browser's bars do (WideLayout, `data-tucked`). The cards run to the window's top and bottom edges. Mid-way
-   the head hangs from the window's top edge, square below, and the foot stands on its bottom edge, square above:
-   what passes under them is cut along a straight line. At the top of the cards, and at their end, they float as
-   before. Only transform and opacity move ---------- */
-.column[data-edges='1'] .column-head,
-.column[data-edges='1'] .column-foot {
-  will-change: transform;
-  transition:
-    transform 0.34s cubic-bezier(0.2, 0.85, 0.25, 1),
-    opacity 0.22s,
-    box-shadow 0.2s,
-    border-radius 0.3s,
-    height 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
-}
-.column[data-edges='1'][data-tucked] .column-head {
-  transform: translateY(calc(-1 * (var(--column-head) + var(--wide-edge) + 24px)));
-}
-.column[data-edges='1'][data-tucked] .column-foot {
-  transform: translateY(calc(var(--column-foot) + var(--wide-edge) + 24px));
-}
-/* the list's head and foot are its panel's top and bottom: they fade as they go, rather than cross the map */
-.column[data-edges='1'][data-view='list'][data-tucked] .column-head,
-.column[data-edges='1'][data-view='list'][data-tucked] .column-foot {
-  opacity: 0;
-}
-/* the strips that close the gap to the window's edges, while the head hangs from it and the foot stands on it */
-.column[data-edges='1'] .column-head::before,
-.column[data-edges='1'] .column-foot::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: var(--wide-edge);
-  opacity: 0;
-  transition: opacity 0.2s;
-  pointer-events: none;
-}
-.column[data-edges='1'] .column-head::before {
-  bottom: 100%;
-  background: var(--bg) var(--relief) top center / 100% 340px no-repeat;
-}
-.column[data-edges='1'] .column-foot::before {
-  top: 100%;
-  background: var(--floor);
-}
-.column[data-edges='1'][data-view='cards'][data-scrolled] .column-head {
-  border-radius: 0;
-  /* its relief goes on from the strip above it */
-  background-position: center calc(-1 * var(--wide-edge));
-  box-shadow:
-    0 1px 0 var(--line),
-    0 8px 14px -10px rgba(20, 23, 28, 0.35);
-}
-.column[data-edges='1'][data-view='cards'][data-more] .column-foot {
-  border-radius: 0;
-  box-shadow:
-    0 -1px 0 var(--line),
-    0 -8px 14px -10px rgba(20, 23, 28, 0.3);
-}
-.column[data-edges='1'][data-view='cards'][data-scrolled] .column-head::before,
-.column[data-edges='1'][data-view='cards'][data-more] .column-foot::before {
-  opacity: 1;
-}
-.column[data-edges='1'][data-view='cards'][data-scrolled] .column-head::after {
-  opacity: 0;
-}
-.column[data-edges='1'] .column-rail {
-  top: calc(-1 * var(--wide-edge));
-  bottom: calc(-1 * var(--wide-edge));
-  padding-top: calc(var(--wide-edge) + var(--column-head) + var(--rail-top));
-  padding-bottom: calc(var(--wide-edge) + var(--column-foot) + 16px);
-  scroll-padding: calc(var(--wide-edge) + var(--column-head)) 0 calc(var(--wide-edge) + var(--column-foot));
-}
-/* the rows run the panel's whole height, under the head and the foot */
-.column[data-edges='1'] .column-list {
-  top: 0;
-  height: calc(100dvh - 2 * var(--wide-edge));
-  padding: var(--column-head) 0 var(--column-foot);
-  scroll-padding: var(--column-head) 0 var(--column-foot);
-}
-/* the mouse up at the window's top edge brings the head back */
-.column-reveal {
-  display: none;
-}
-.column[data-edges='1'][data-tucked] .column-reveal {
-  display: block;
-  position: absolute;
-  z-index: 5;
-  top: calc(-1 * var(--wide-edge));
-  left: 0;
-  right: 0;
-  height: calc(var(--wide-edge) + 8px);
-}
-
-/* ---------- 3: one solid panel, in both views. The head is its top and the foot its bottom, both with a straight
-   edge; the cards scroll between them, on the panel's floor, and are cut along those edges. A hairline and a short
-   shadow show under the head only once stations pass under it, and above the foot while more wait below ---------- */
-.column[data-edges='3'] .column-head {
-  border-radius: 26px 26px 0 0;
-}
-.column[data-edges='3'][data-scrolled] .column-head {
-  box-shadow:
-    0 1px 0 var(--line),
-    0 8px 14px -10px rgba(20, 23, 28, 0.35);
-}
-.column[data-edges='3'] .column-foot {
-  border-radius: 0 0 26px 26px;
-  box-shadow: none;
-}
-.column[data-edges='3'][data-more] .column-foot {
-  box-shadow:
-    0 -1px 0 var(--line),
-    0 -8px 14px -10px rgba(20, 23, 28, 0.3);
-}
-.column[data-edges='3'] .column-rail {
-  top: var(--column-head);
-  bottom: var(--column-foot);
-  left: 0;
-  right: 0;
-  padding: var(--rail-top) 10px 16px;
-}
-.column[data-edges='3'] .column-slot {
-  margin: -18px -10px -30px;
-  padding: 18px 10px 30px;
-}
-.column[data-edges='3'] .column-morph {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  clip-path: inset(var(--column-head) 0 var(--column-foot) 0);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .edge-tag,
   .map-tip,
@@ -1371,17 +1311,9 @@
   /* the head grows for a picked reference at once */
   .column-head,
   .column-list,
-  .column-rail {
+  .column-rail,
+  .rail-dots i {
     transition: none;
-  }
-  /* the head and the foot do not slide away and back: they fade where they are */
-  .column[data-edges='1'] .column-head,
-  .column[data-edges='1'] .column-foot {
-    transition: opacity 0.16s;
-  }
-  .column[data-edges='1'][data-tucked] .column-head,
-  .column[data-edges='1'][data-tucked] .column-foot {
-    opacity: 0;
   }
   /* details do not unfold: they are there, and fade in; they go at once */
   .unfold,
