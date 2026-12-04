@@ -201,6 +201,47 @@
   transform: scale(0.4);
 }
 
+/* Wide screens: the price of the station pointed at steps forward, whether the mouse is on it or on the station's
+   row or card in the column ("hover", set by PriceMap). It never covers the best fill-up's sign. A light tag takes
+   the look of a sign meanwhile. */
+.station-map .price-sign.hover:not(.best) {
+  z-index: 5 !important;
+}
+.price-sign.hover span {
+  transform: scale(1.3);
+}
+.price-sign.on.hover span {
+  transform: scale(1.46);
+}
+.price-sign.quiet.hover span {
+  background: var(--pill);
+  color: var(--on-pill);
+  box-shadow: var(--shadow-map);
+}
+@media (hover: hover) {
+  .wide .price-sign:not(.mini):not(.gone):hover span {
+    transform: scale(1.3);
+  }
+  .wide .price-sign.on:not(.mini):not(.gone):hover span {
+    transform: scale(1.46);
+  }
+  .wide .price-sign.quiet:not(.mini):hover span {
+    background: var(--pill);
+    color: var(--on-pill);
+    box-shadow: var(--shadow-map);
+  }
+}
+/* a station pointed at that has no price on the map right now gets a sign meanwhile ("temp"): it rises into place */
+.price-sign.temp span {
+  animation: sign-rise 0.24s var(--spring) backwards;
+}
+@keyframes sign-rise {
+  from {
+    transform: translateY(6px) scale(0.6);
+    opacity: 0;
+  }
+}
+
 /* stations without a card: a quiet light tag that floats over their dot */
 .station-map .price-sign.quiet {
   z-index: 2;
@@ -375,10 +416,11 @@
 [data-band='area'] .price-sign.quiet span {
   opacity: 0;
 }
-/* over the whole province the best fill-up's sign is the one sign left: it is always on the map */
-[data-band='region'] .price-sign:not(.best) {
+/* over the whole province no station's price is on the map, the best fill-up's included: the map is about
+   regions there. The one pointed at in the column still shows meanwhile ("hover", wide screens) */
+[data-band='region'] .price-sign:not(.hover) {
   pointer-events: none;
 }
-[data-band='region'] .price-sign:not(.best) span {
+[data-band='region'] .price-sign:not(.hover) span {
   opacity: 0;
 }

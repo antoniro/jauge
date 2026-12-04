@@ -102,12 +102,14 @@ export function forgetUnpricedSelection(screen: Screen, stations: Station[], fue
 /**
  * A selected station whose card is no longer shown (a smaller radius put it past the limit, it lost its price, or
  * nothing is ranked any more) is let go, and its card folds: the card that was open does not silently become
- * another station's, and putting the setting back does not bring it back.
+ * another station's, and putting the setting back does not bring it back. In the overview of a place, where a wide
+ * screen lets any listed station be looked at, it is kept while the station is listed.
  */
 export function forgetHiddenSelection(screen: Screen, shown: Shown): Screen {
   const { selectedId } = screen
   if (selectedId == null) return screen
   if (shown.kind === 'ranking' && shown.cards.some((ranked) => ranked.station.id === selectedId)) return screen
+  if (shown.kind === 'overview' && shown.stations.some((station) => station.id === selectedId)) return screen
   return { ...screen, selectedId: null, unfolded: false }
 }
 
@@ -155,12 +157,42 @@ export function frontCard(shown: Shown, selectedId: string | null): number {
 export const select = (screen: Screen, id: string | null): Screen => ({ ...screen, selectedId: id })
 
 /**
+ * The station the screen is about: the one whose card is in front, or, in the overview of a place, the one the
+ * person selected there (the cheapest until they do). Null when nothing is listed.
+ */
+export function activeStation(shown: Shown, selectedId: string | null): string | null {
+  if (shown.kind === 'ranking') return shown.cards[frontCard(shown, selectedId)]?.station.id ?? null
+  if (shown.kind !== 'overview') return null
+  return (shown.stations.find((station) => station.id === selectedId) ?? shown.stations[0])?.id ?? null
+}
+
+/**
+ * Wide screens: a station is looked at (a click on its card, its row or its price on the map, or the arrow keys).
+ * It becomes the selected one, and that is all: the reference and the starting point stay. Details that were open
+ * on another station (`activeId`, the one selected until now) close.
+ */
+export const inspect = (screen: Screen, id: string, activeId: string | null): Screen => ({
+  ...screen,
+  selectedId: id,
+  unfolded: screen.unfolded && id === activeId,
+})
+
+/**
+ * Wide screens: the details of a station open, on purpose (its round chevron button, or Enter), and it becomes the
+ * selected one; open already, they close.
+ */
+export const toggleDetails = (screen: Screen, id: string, activeId: string | null): Screen =>
+  screen.unfolded && id === activeId ? fold(screen) : { ...screen, selectedId: id, unfolded: true }
+
+/**
  * A station was tapped, on the map or in the list. One that has a card comes forward.
- * Any other becomes the reference (and in a place chosen by hand, the starting point).
+ * Any other becomes the reference (and in a place chosen by hand, the starting point). Starting from a station
+ * of an overview closes the details open there (a wide screen): they were about the overview's row, and while
+ * the ranking is on its way they would open on another row.
  */
 export function pick(screen: Screen, shown: Shown, id: string, around: Around): Screen {
   if (shown.kind === 'nothing') return screen
-  const closed = { ...screen, listOpen: false }
+  const closed = { ...screen, listOpen: false, unfolded: screen.unfolded && shown.kind !== 'overview' }
   const hasCard = shown.kind === 'ranking' && shown.cards.some((ranked) => ranked.station.id === id)
   return hasCard ? select(closed, id) : makeReference(closed, id, around)
 }

@@ -155,11 +155,16 @@ function cardsOf({ list, reference, kept }: Ranking, referencePicked: boolean, s
   return selected && !cards.includes(selected) ? [...cards, selected] : cards
 }
 
-/** The stations that get a solid sign on the map, most important first. */
-export function signsOf(shown: Shown): Station[] {
+/**
+ * The stations that get a solid sign on the map, most important first. In an overview, the station being looked at
+ * (`selectedId`, wide screens) gets one too, like any selected station.
+ */
+export function signsOf(shown: Shown, selectedId: string | null = null): Station[] {
   if (shown.kind === 'ranking') return shown.cards.map((ranked) => ranked.station)
-  if (shown.kind === 'overview') return shown.stations.slice(0, OVERVIEW_SIGNS)
-  return []
+  if (shown.kind !== 'overview') return []
+  const lowest = shown.stations.slice(0, OVERVIEW_SIGNS)
+  const selected = shown.stations.find((station) => station.id === selectedId)
+  return selected && !lowest.includes(selected) ? [...lowest, selected] : lowest
 }
 
 /** What the place chip says. */

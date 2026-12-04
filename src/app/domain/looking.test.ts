@@ -108,6 +108,14 @@ describe('solid signs on the map', () => {
       's7',
     ])
   })
+  it('go to the station looked at in an overview as well, when it is not among the cheapest few', () => {
+    const many = Array.from({ length: 12 }, (_, i) => station(`s${i}`, 0.001, 140 + i))
+    const overview = show(many, atPlace(), choices)
+    expect(signsOf(overview, 's10').map((s) => s.id)).toEqual(['s0', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 's10'])
+    // one of the cheapest few, or a station that is not listed, changes nothing
+    expect(signsOf(overview, 's3')).toEqual(signsOf(overview))
+    expect(signsOf(overview, 'elsewhere')).toEqual(signsOf(overview))
+  })
   it('go to nobody when nothing is shown', () => {
     expect(signsOf({ kind: 'nothing' })).toEqual([])
   })

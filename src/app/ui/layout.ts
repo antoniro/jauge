@@ -1,6 +1,5 @@
 // What the phone layout and the wide layout share: what they are given, and the sizes the layout code and the
 // styles must agree on. The sizes are written here only: the styles read them as CSS variables (`cssVariables`).
-import type { ReactNode } from 'react'
 import type { Shown } from '../domain/looking'
 import type { Screen } from '../state/screen'
 import type { Settings } from '../state/settings'
@@ -19,12 +18,15 @@ export interface LayoutProps {
   actions: Actions
   /** when the prices date from, if they are not current */
   outOfDateSince: number | null
-  /** the station list, the same rows in both layouts */
-  list: ReactNode
 }
 
-/** From this width on, the list sits beside the map instead of under it. */
-export const WIDE_FROM = 900
+/**
+ * From this width on, the stations stand in a column beside the map (docs/adr/0010). Under it the window gets the
+ * phone's layout: the column and the controls would leave too little of the map.
+ */
+export const WIDE_FROM = 1200
+/** From this width on, the first-open screen is set in the middle of the window instead of across it. */
+export const ROOMY_FROM = 900
 
 /** A folded card. Every card is the same height when folded (its content sets it; styles/card.css). */
 export const CARD_HEIGHT = 232
@@ -50,19 +52,42 @@ export const PHONE = {
 }
 
 export const WIDE = {
-  panelWidth: 420,
-  /** the strip at the top of the map where "Chercher ici" and short messages appear */
-  topStrip: 70,
-  /** between the panel and what sits beside it on the map */
-  gap: 24,
-  cardWidth: 400,
-  /** under the docked card */
-  dockBottom: 28,
-  /** a sheet opens as a second panel beside the list */
-  sheetGap: 12,
+  /** between the window's edges and what floats over the map */
+  edge: 16,
+  /** the row of controls at the top of the map; "Chercher ici" and short messages appear under it */
+  controls: 76,
+  /** what the map keeps clear under that row: a selected sign stands taller than the others */
+  signRoom: 30,
+  /** the column's head: the name and the two views, then the count */
+  head: 76,
+  /** the column's foot: where the prices come from */
+  foot: 28,
+  /** a folded card of the column (its content sets it; styles/card.css, styles/wide.css) */
+  card: 221,
+  /** between the head and the first card: its label stands on its top edge */
+  railTop: 20,
+  /** between two cards */
+  railGap: 14,
+  /** left clear between the last whole card and the foot */
+  railBottom: 8,
+  /** a row of the list (its content sets it; styles/list.css): what Page Up and Page Down count in */
+  row: 113,
+  /** the place search on the first-open screen: a panel in the middle of the window */
   sheetWidth: 400,
-  /** left clear above an unfolded card */
-  headroom: 36,
+}
+
+/**
+ * How wide the column of stations is. A laptop gets the tight one; a big monitor a slightly wider one, never a
+ * wide one: the map takes the rest.
+ */
+export function columnWidth(screenWidth: number) {
+  return screenWidth < 1400 ? 356 : screenWidth < 1800 ? 380 : screenWidth < 2300 ? 400 : 420
+}
+
+/** How many folded cards the column shows whole, one above the other, between its head and its foot. */
+export function cardsThatFit(screenHeight: number) {
+  const room = screenHeight - 2 * WIDE.edge - WIDE.head - WIDE.railTop - WIDE.foot - WIDE.railBottom
+  return Math.floor((room + WIDE.railGap) / (WIDE.card + WIDE.railGap))
 }
 
 /**
@@ -81,35 +106,49 @@ const px = (value: number) => `${value}px`
 export const cssVariables = {
   '--top-controls': px(PHONE.topControls),
   '--list-peek': px(PHONE.listPeek),
-  '--panel-width': px(WIDE.panelWidth),
-  '--panel-gap': px(WIDE.gap),
-  '--docked-card-width': px(WIDE.cardWidth),
-  '--dock-bottom': px(WIDE.dockBottom),
-  '--sheet-gap': px(WIDE.sheetGap),
+  '--wide-edge': px(WIDE.edge),
+  '--wide-controls': px(WIDE.controls),
+  '--column-head': px(WIDE.head),
+  '--column-foot': px(WIDE.foot),
+  '--rail-top': px(WIDE.railTop),
+  '--rail-gap': px(WIDE.railGap),
   '--sheet-width': px(WIDE.sheetWidth),
 } as React.CSSProperties
+
+/** The one size of the wide layout that follows the window. */
+export const wideVariables = (screenWidth: number) =>
+  ({ '--column-width': px(columnWidth(screenWidth)) }) as React.CSSProperties
+
+/** The least the price report of a wide screen keeps under it and around it, in px. */
+const REPORT_AIR = 8
+
+/**
+ * How far from the bottom of the window the price report of a wide screen hangs: its bottom edge level with the
+ * button that opened it, as long as it stays whole in the window, under the row of controls. A window too short
+ * for both keeps it clear of the bottom edge.
+ */
+export function reportBottom(buttonBottom: number, panelHeight: number, screenHeight: number) {
+  const level = screenHeight - buttonBottom - REPORT_AIR
+  const highest = screenHeight - WIDE.controls - REPORT_AIR - panelHeight
+  return Math.max(WIDE.edge, Math.min(level, highest))
+}
 
 interface Covering {
   /** the cards are showing */
   cards: boolean
-  /** the list has something in it (on a phone, its head shows) */
+  /** the list has something in it: its head shows */
   list: boolean
-  /** the card in front shows its details */
-  unfolded: boolean
-  /** a sheet is open */
-  sheet: boolean
 }
 
-/** How much of the map is covered on each side, so that the map can frame what it shows in the part left clear. */
-export function mapCover(wide: boolean, { cards, list, unfolded, sheet }: Covering) {
-  if (!wide) {
-    const underCards = PHONE.listPeek + PHONE.railGap + CARD_HEIGHT
-    return { top: PHONE.topControls, bottom: cards ? underCards : list ? PHONE.listPeek : 0, left: 0 }
+/**
+ * How much of the map is covered on each side, so that the map can frame what it shows in the part left clear.
+ * On a wide screen that part never changes: details open inside the column, and what opens from a control hangs
+ * over the map without the map making room for it.
+ */
+export function mapCover(wideWidth: number | null, { cards, list }: Covering) {
+  if (wideWidth != null) {
+    return { top: WIDE.controls + WIDE.signRoom, bottom: WIDE.edge, left: WIDE.edge + columnWidth(wideWidth) }
   }
-  const besidePanel = WIDE.panelWidth + WIDE.gap
-  let left = WIDE.panelWidth
-  if (sheet) left += WIDE.sheetGap + WIDE.sheetWidth
-  // unfolded, the docked card is as tall as the map: it covers a column instead of a corner
-  else if (cards && unfolded) left = besidePanel + WIDE.cardWidth
-  return { top: WIDE.topStrip, bottom: cards && !unfolded ? WIDE.dockBottom + CARD_HEIGHT : 0, left }
+  const underCards = PHONE.listPeek + PHONE.railGap + CARD_HEIGHT
+  return { top: PHONE.topControls, bottom: cards ? underCards : list ? PHONE.listPeek : 0, left: 0 }
 }

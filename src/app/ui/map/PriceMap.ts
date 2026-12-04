@@ -7,9 +7,9 @@
 //   area    dots and one bubble per town with its lowest price (per named part of a big town, several towns
 //           together from further out), plus the solid signs: all of them up close, from further out only the
 //           best, the reference and the selected one
-//   region  the whole province: one bubble per administrative region with its lowest price, and the best sign
-// Every station selling the fuel has a small dot where it is, at every zoom; the best fill-up's sign is always
-// on the map, and everything else makes way for it.
+//   region  the whole province: one bubble per administrative region with its lowest price, and no sign at all
+// Every station selling the fuel has a small dot where it is, at every zoom; wherever signs are shown, the best
+// fill-up's is, and everything else makes way for it.
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
@@ -29,6 +29,8 @@ import { middle } from '../../domain/places'
 import { estimatedKm, straightKm } from '../../domain/ranking'
 import type { Fuel, Point, Station } from '../../domain/station'
 import { TOWN_PARTS } from '../../domain/townParts'
+import type { Pointed, Spot } from '../../state/pointed'
+import { clamp } from '../clamp'
 import type { Box } from './declutter'
 import {
   QUIET_LIFT,
@@ -121,6 +123,13 @@ const BY_PERSON: MovedBy = { by: 'person' }
 const TOWN_ZOOM = 11
 /** A place is never shown closer than this, however small it is. */
 const OVERVIEW_ZOOM = 13.2
+/** A station looked at where nothing is ranked (the overview of a place) is shown at least this close. */
+const STATION_ZOOM = 13.6
+/**
+ * A station pointed at from the column that the map does not show: its price waits at the edge of the map, this far
+ * inside what the controls and the column leave clear, in px.
+ */
+const EDGE_TAG = { beside: 40, above: 8, below: 26 }
 
 /** While the map moves, what it shows (which bubbles, which tags) is worked out again this often, in ms. */
 const REDRAW_MS = 100
@@ -210,6 +219,10 @@ export class PriceMap {
    * or drive out of the part of it left clear.
    */
   onCentred: (centred: boolean) => void = () => {}
+  /** The mouse came onto a station's price (its sign or its tag), or left it. */
+  onPointed: (id: string | null) => void = () => {}
+  /** Where the station pointed at is on the map, each time that changes; null when none is. */
+  onSpot: (spot: Spot | null) => void = () => {}
 
   private readonly map: maplibregl.Map
   private readonly box: HTMLElement
@@ -265,6 +278,11 @@ export class PriceMap {
   private asPlaced = false
   /** the person asked to see something before the prices arrived */
   private owed = false
+  /** the station pointed at (`pointAt`), and the price lit up for it: its own, or one put there meanwhile */
+  private pointed: Pointed | null = null
+  private lit: { id: string; el: HTMLElement; temp: maplibregl.Marker | null } | null = null
+  /** the price the mouse is on */
+  private under: HTMLElement | null = null
 
   constructor(box: HTMLElement, dark: boolean) {
     this.box = box
@@ -320,7 +338,10 @@ export class PriceMap {
         this.drawDots()
         sync(this.signs, new Map(signs.map((s) => [s.id, { station: s, price: s.prices[fuel]! }])), (sign) =>
           this.pin(
-            priceSign(sign.station, sign.price, false, () => this.onPick(sign.station.id)),
+            this.pointable(
+              priceSign(sign.station, sign.price, false, () => this.onPick(sign.station.id)),
+              sign.station.id,
+            ),
             sign.station,
           ),
         )
@@ -427,6 +448,10 @@ export class PriceMap {
       } else {
         this.fit(new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected)), 14.2, 850, start)
       }
+    } else if (selected) {
+      // a station looked at where nothing is ranked (the overview of a place, on a wide screen): there is no
+      // starting point to frame it with, so the map goes to the station, close enough to read the prices around it
+      this.ease({ center: lngLat(selected), zoom: Math.max(this.map.getZoom(), STATION_ZOOM) }, 850)
     } else if (bounds) this.fit(bounds, OVERVIEW_ZOOM, 900)
     // a position with nothing ranked around it (the prices are not there yet, or no station sells the fuel)
     else if (this.position) this.centreOn(this.position, OVERVIEW_ZOOM, 850)
@@ -494,6 +519,7 @@ export class PriceMap {
     map.on('move', () => {
       if (performance.now() - this.drawnAt >= REDRAW_MS) this.draw()
       else this.declutter()
+      this.tellSpot()
     })
     map.on('moveend', () => this.draw())
     // place names are only known once the map has finished drawing them
@@ -502,6 +528,108 @@ export class PriceMap {
     const waiting = this.waiting!
     this.waiting = null
     for (const run of waiting) run()
+  }
+
+  // ---------- the station pointed at (wide screens) ----------
+
+  /**
+   * A station is pointed at, in the column (its row, its card) or on the map itself, or none is any more. Pointed
+   * at from the column, its price on the map stands out; one that has no price on the map right now (a dot, or
+   * nothing from far out) gets a sign meanwhile. The map never moves for this: it says where the station is
+   * (`onSpot`), and keeps saying it while it moves.
+   */
+  pointAt(pointed: Pointed | null) {
+    this.pointed = pointed
+    this.whenReady(() => {
+      this.light()
+      this.tellSpot()
+    })
+  }
+
+  /** Makes the price of the station pointed at from the column stand out, and no other. */
+  private light() {
+    const id = this.pointed?.from === 'column' ? this.pointed.id : null
+    const tag = id ? (this.signs.get(id) ?? this.quietTags.get(id)) : undefined
+    const own = tag && this.readable(tag.el) ? tag.el : null
+    const { lit } = this
+    if (lit && lit.id === id && (own ? lit.el === own : lit.temp != null)) return
+    lit?.el.classList.remove('hover')
+    lit?.temp?.remove()
+    this.lit = null
+    if (!id) return
+    if (own) {
+      own.classList.add('hover')
+      this.lit = { id, el: own, temp: null }
+      return
+    }
+    const station = this.stations.find((s) => s.id === id)
+    const price = station?.prices[this.fuel]
+    if (!station || price == null) return
+    const el = priceSign(station, price, false, () => this.onPick(id))
+    el.classList.add('hover', 'temp')
+    el.classList.toggle('best', id === this.marks.bestId)
+    this.lit = { id, el, temp: this.pin(el, station) }
+  }
+
+  /**
+   * Is this price on the map, whole, right now? Not one shrunk to a dot, on its way out, or hidden this far out:
+   * over the whole province no station's price is, the best fill-up's included.
+   */
+  private readable(el: HTMLElement) {
+    const { classList } = el
+    if (!el.isConnected || ['mini', 'gone', 'leaving', 'entering'].some((name) => classList.contains(name)))
+      return false
+    return classList.contains('quiet') ? this.band === 'near' : this.band !== 'region'
+  }
+
+  /** Says where the station pointed at is (`onSpot`). */
+  private tellSpot() {
+    const { pointed } = this
+    if (!pointed) return this.onSpot(null)
+    const frame = this.box.getBoundingClientRect()
+    if (pointed.from === 'map') {
+      // the middle of the top edge of the price the mouse is on
+      const price = this.under?.firstElementChild?.getBoundingClientRect()
+      if (!price) return this.onSpot(null)
+      const x = price.left + price.width / 2 - frame.left
+      const under = price.bottom - frame.top
+      return this.onSpot({ ...pointed, x, y: price.top - frame.top, under, outside: false, towards: 90 })
+    }
+    const station = this.stations.find((s) => s.id === pointed.id)
+    if (!station) return this.onSpot(null)
+    const { clientWidth: width, clientHeight: height } = this.box
+    const { top, bottom, left } = this.cover
+    const at = this.map.project(lngLat(station))
+    // shown: in what the controls and the column leave clear, not just somewhere under them
+    const outside = at.x < left || at.x > width || at.y < top || at.y > height - bottom
+    if (!outside) return this.onSpot({ ...pointed, x: at.x, y: at.y, outside, towards: 0 })
+    // the nearest spot of the edge of what the controls and the column leave clear
+    const x = clamp(at.x, left + EDGE_TAG.beside, Math.max(left, width - EDGE_TAG.beside))
+    const y = clamp(at.y, top + EDGE_TAG.above, Math.max(top, height - bottom - EDGE_TAG.below))
+    this.onSpot({ ...pointed, x, y, outside, towards: (Math.atan2(at.y - y, at.x - x) * 180) / Math.PI })
+  }
+
+  /** A station's price says when the mouse comes onto it and when it leaves. A finger is not a mouse. */
+  private pointable(el: HTMLElement, id: string) {
+    el.dataset.id = id
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return
+      this.under = el
+      this.onPointed(id)
+    })
+    el.addEventListener('pointerleave', () => {
+      if (this.under !== el) return
+      this.under = null
+      this.onPointed(null)
+    })
+    return el
+  }
+
+  /** A price taken off the map while the mouse is on it never says the mouse left: the map says it for it. */
+  private dropStalePointer() {
+    if (!this.under || this.readable(this.under)) return
+    this.under = null
+    this.onPointed(null)
   }
 
   private pin(el: HTMLElement, at: Point, anchor: 'bottom' | 'center' = 'bottom', lift = 0) {
@@ -646,6 +774,9 @@ export class PriceMap {
     this.drawQuietPrices()
     this.drawAreaPrices()
     this.declutter()
+    // the price that was lit up, or under the mouse, may just have left the map
+    this.light()
+    this.dropStalePointer()
   }
 
   private updateBand() {
@@ -767,7 +898,10 @@ export class PriceMap {
     }
     sync(this.quietTags, wanted, ({ station, price }) =>
       this.pin(
-        priceSign(station, price, true, () => this.onPick(station.id)),
+        this.pointable(
+          priceSign(station, price, true, () => this.onPick(station.id)),
+          station.id,
+        ),
         station,
         'bottom',
         QUIET_LIFT,
@@ -883,9 +1017,9 @@ export class PriceMap {
       const { x, y } = this.map.project(tag.marker.getLngLat())
       return { x, y, best: id === bestId, selected: id === selectedId, reference: id === referenceId }
     })
-    // over the whole province only the best sign is left; from further out than a town, where the person's
-    // stations are all on one spot, only the ones that stand out
-    const keep = this.band === 'region' ? 'best' : zoom < LOCAL_FROM_ZOOM ? 'standouts' : 'all'
+    // over the whole province no sign is left; from further out than a town, where the person's stations are all
+    // on one spot, only the ones that stand out
+    const keep = this.band === 'region' ? 'none' : zoom < LOCAL_FROM_ZOOM ? 'standouts' : 'all'
     const { placed, taken } = placeSigns(at, lift, keep)
     const dots: { tag: Tag; x: number; y: number; rank: number }[] = []
     tags.forEach(({ tag }, i) => {
@@ -911,7 +1045,8 @@ export class PriceMap {
 
   /**
    * Whatever would sit on top of something more important steps back: a sign shrinks to a dot ("mini"), a tag or
-   * a bubble hides. The best fill-up's sign is the most important thing on the map: it never steps back. A dot is
+   * a bubble hides. The best fill-up's sign is the most important thing on the map: it never steps back (over the
+   * whole province no sign is shown, that one included). A dot is
    * drawn whole and alone, or not at all: one that would reach under a sign or a bubble, or touch another dot (the
    * person's own included), is taken off the map ("gone" for a sign's dot, faded away for a small one). The sign
    * beside it stands for both stations: several on one spot are one sign and a dot or two, not a black heap.
@@ -933,7 +1068,7 @@ export class PriceMap {
     const byPrice = (tags: Map<string, Tag>) => [...tags.values()].sort(cheapestFirst)
 
     if (this.band === 'region') {
-      // the best sign is still there, and nothing covers it: a region's bubble moves aside for it like a town's
+      // no sign this far out (`settleSigns` takes them off); a bubble still moves aside for one, were there any
       const { taken: signAndCredits, signs } = this.settleSigns()
       taken.push(...signAndCredits)
       // the regions closest to the person keep their bubble

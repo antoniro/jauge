@@ -81,8 +81,16 @@ The Station with the highest Real savings in the Search radius. Shown as "Le mei
 _Avoid_: Best deal, cheapest, winner
 
 **Selected station**:
-The Station whose card is in front and which the map is showing. Selecting a Station does not change the Reference station.
-_Avoid_: Chosen station, favourite, target
+The Station whose card is in front and which the map is showing. Selecting a Station does not change the Reference station. On a computer, selecting is all a click on a Station does, whatever the Station: its Details stay closed, and only "Ma référence" changes the Reference station.
+_Avoid_: Chosen station, favourite, target, active station
+
+**Details**:
+What a Station's card unfolds to show (on a computer, a row of the list too): where its Real savings come from, its other Fuel types, its Price history, "Ma référence" and "Prix inexact ?". On a computer they open only on purpose, from the Station's round chevron button or with Enter, and close when another Station is selected.
+_Avoid_: Station page, panel, expanded view
+
+**Fill-up cost**:
+What the Fill volume costs at a Station's Posted price: "66,55 $ pour ton plein de 50 L". Shown on a computer for the Selected station of an Overview, where nothing is compared yet. It is a price to pay, not Real savings.
+_Avoid_: Total, amount (the amount of a card is its Real savings)
 
 **Better option**:
 On a Reference station the person picked: the Best fill-up, when it saves at least $0.50 more. Shown as "meilleure option".
@@ -103,7 +111,7 @@ What the person sees after choosing a Place and before picking a Starting point:
 _Avoid_: Browse mode, explore
 
 **Starting point**:
-Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). A Station tapped too far from the Position to be the Reference station becomes the Starting point in its town, as if that town had been chosen by hand.
+Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). On a computer a click in an Overview only selects, and "Partir d'ici" on the Selected station makes it the Starting point. A Station tapped too far from the Position to be the Reference station becomes the Starting point in its town, as if that town had been chosen by hand.
 _Avoid_: Origin, anchor, home
 
 **Area price**:
@@ -117,3 +125,13 @@ _Avoid_: Neighbourhood (smaller than what is meant), district
 **Place weight**:
 How much a place counts on the map: how many Stations it has, whatever their Fuel type. A Town part weighs the Stations of its town nearer its name than the middle of the town or another part's name. Where two Area prices would overlap, a place with three times the weight of the other (counting 2 more on each side) keeps the space, whatever the prices; from far out, only places heavy enough get an Area price at all.
 _Avoid_: Size, importance, population, known city
+
+## On a computer
+
+**Column**:
+On a computer (a window 1200 px wide or more), where the Stations stand: one column at the left of the map, with the name and the station count at its head and the source of the prices at its foot.
+_Avoid_: Side panel, sidebar, drawer
+
+**View**:
+One of the two ways the Column shows a ranking, chosen with the switch in its head: "Fiches", the Stations' cards one above the other, or "Liste", one row per Station. The Column opens on the cards when the window shows at least three of them whole; the View the person chose is kept.
+_Avoid_: Mode, tab, layout

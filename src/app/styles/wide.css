@@ -1,155 +1,1120 @@
-/* Wide screens (900 px and more): the list in a panel on the left, the selected card docked on the map, sheets as a second panel beside the list, the first-open screen centred. */
+/* Wide screens (a computer, 1200 px and more): the same tokens and the same pieces as the phone; only where they sit
+   changes. One column of stations at the left, as cards or as a list; a click selects a station, its round chevron
+   button opens its details where it is; the map has the rest. The controls stay at the top of the map and what
+   they open hangs under them. Also the first-open screen set in the middle of a roomy window. */
 
-/* ---------- side panel: name, controls, count, list, source ---------- */
-.side-panel {
+/* The selected station is the one on lit paper, raised; the others rest a step back.
+     the list: rows lie flat on the column's floor (the concrete of its head); the selected row is a raised card.
+     the cards: every card is raised (they stand on the map); the selected one is the white one, in front.
+   Inside a surface the app's own tokens are pointed at these, so everything on it follows. */
+:root[data-theme='light'] .wide {
+  --floor: var(--bg);
+  --rest: var(--surface-2);
+  --rest-2: color-mix(in oklab, var(--ink) 8%, var(--surface-2));
+  --lit: var(--surface);
+  --lit-2: var(--surface-2);
+}
+:root[data-theme='dark'] .wide {
+  --floor: var(--bg);
+  --rest: var(--surface);
+  --rest-2: var(--surface-2);
+  --lit: color-mix(in oklab, var(--ink) 9%, var(--surface-2));
+  --lit-2: color-mix(in oklab, var(--ink) 17%, var(--surface-2));
+}
+
+/* ================= the controls over the map ================= */
+
+/* one row at the top of the map: where to look at its left, beside the column; the fill-up and the settings at its
+   right. They never move, whatever opens */
+.wide-controls {
+  position: absolute;
+  z-index: 10;
+  top: var(--wide-edge);
+  left: calc(var(--wide-edge) + var(--column-width) + 12px);
+  right: var(--wide-edge);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.wide-controls > *,
+.wide-controls-end > * {
+  pointer-events: auto;
+}
+.wide-controls-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.wide-controls .chip {
+  height: 44px;
+  padding: 0 13px 0 14px;
+}
+.popover-anchor {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+/* the button for the map's credits sits under the settings, clear of the row */
+.wide .station-map .maplibregl-ctrl-bottom-right {
+  top: calc(var(--wide-controls) - 6px);
+  right: calc(var(--wide-edge) - 6px);
+}
+
+/* ---------- with a mouse, every pressable thing answers it ---------- */
+.wide button,
+.wide a {
+  cursor: pointer;
+}
+.wide button:disabled {
+  cursor: default;
+}
+@media (hover: hover) {
+  .wide .chip,
+  .wide .settings-button,
+  .wide .recentre,
+  .wide .outline-button,
+  .wide .go-button {
+    transition:
+      transform 0.18s var(--spring),
+      box-shadow 0.18s,
+      background 0.18s,
+      color 0.18s;
+  }
+  /* the controls over the map darken a touch (they are moved by other things: no lift) */
+  .wide .chip:hover,
+  .wide .settings-button:hover,
+  .wide .recentre:hover {
+    background: color-mix(in oklab, var(--ink) 7%, var(--control));
+  }
+  .wide .go-button:hover {
+    transform: scale(1.02);
+  }
+  .wide .outline-button:not(:disabled):not([aria-pressed='true']):hover {
+    background: var(--surface-2);
+  }
+  .wide button.compare-row:hover {
+    background: color-mix(in oklab, var(--ink) 9%, var(--surface));
+  }
+  .wide button.compare-row.better:hover {
+    background: color-mix(in oklab, var(--accent) 88%, #000);
+  }
+  .wide .place-row:hover {
+    background: var(--surface-2);
+  }
+  .wide .area-bubble:hover > span {
+    transform: translateY(-2px) scale(1.05);
+  }
+  .wide .segmented button:not([aria-checked='true']):hover {
+    color: var(--ink);
+  }
+}
+.wide ::selection {
+  background: color-mix(in oklab, var(--accent) 32%, transparent);
+}
+.wide input {
+  caret-color: var(--accent);
+}
+
+/* ================= over the map ================= */
+
+/* the price under the mouse says whose it is, and what it would save */
+.map-tip {
+  position: absolute;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  /* MapHints puts it: above its price, or under it where there is no room above */
+  translate: -50% -100%;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: tip-in 0.16s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+}
+.map-tip > span {
+  display: flex;
+  flex-direction: column;
+}
+.map-tip b {
+  font-size: 14px;
+  font-weight: 660;
+  line-height: 1.2;
+}
+.map-tip small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.map-tip em {
+  margin-left: 6px;
+  font: 800 20px/1 var(--font-num);
+}
+.map-tip em[data-gain] {
+  color: var(--gain);
+}
+.map-tip em[data-neg] {
+  color: var(--loss);
+}
+.map-tip .map-tip-ref {
+  padding: 5px 9px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font: 650 12px/1 var(--font-ui);
+}
+
+/* a station pointed at in the column that the map does not show: its price waits at the edge, with an arrow
+   toward it */
+.edge-tag {
+  position: absolute;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px 1px 9px;
+  border-radius: 9px;
+  background: var(--pill);
+  color: var(--on-pill);
+  box-shadow: var(--shadow-1);
+  font: 700 15px/1 var(--font-num);
+  letter-spacing: 0.02em;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: edge-in 0.2s var(--spring) backwards;
+}
+.edge-tag[data-best] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.edge-tag i {
+  display: grid;
+}
+@keyframes edge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+/* back to my position: a corner of its own, at the bottom right of the map */
+.wide .recentre {
+  right: var(--wide-edge);
+  bottom: 24px;
+}
+/* "Chercher ici" and short messages: under the row of controls, over the part of the map left clear */
+.wide .search-here {
+  top: calc(var(--wide-controls) + 6px);
+  left: calc(var(--wide-edge) + var(--column-width) + (100% - var(--wide-edge) - var(--column-width)) / 2);
+}
+.wide .toast {
+  top: calc(var(--wide-controls) + 6px);
+  left: calc(var(--wide-edge) + var(--column-width) + 12px);
+  right: auto;
+}
+
+/* ================= what opens from a control hangs beside it, over the map only ================= */
+.popover-away {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+}
+.popover {
+  position: absolute;
+  z-index: 12;
+  top: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+}
+/* the keyboard is in it: what is in it shows where */
+.popover:focus {
+  outline: none;
+}
+.popover-body {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--ink) 25%, transparent) transparent;
+  border-radius: 28px;
+}
+/* the place search: under the place chip, beside the column */
+.popover-place {
+  left: 0;
+  width: 360px;
+  max-height: min(560px, calc(100dvh - var(--wide-controls) - var(--wide-edge)));
+  transform-origin: 60px -10px;
+}
+.popover-place .popover-body {
+  padding: 16px 12px 12px;
+}
+.popover-place .place-search {
+  min-height: 0;
+}
+.popover-place .search-field {
+  margin: 0 4px 8px;
+}
+/* the field itself shows it is being typed in: no ring inside it */
+.popover-place .search-field input:focus-visible {
+  outline: none;
+}
+
+/* the settings: one narrow column under their button, set tighter than on the phone so they fit a short window */
+.popover-settings {
+  right: 0;
+  width: 372px;
+  max-height: calc(100dvh - var(--wide-controls) - var(--wide-edge));
+  transform-origin: calc(100% - 22px) -10px;
+}
+.popover-settings .popover-body {
+  padding: 13px 18px 16px;
+}
+.popover-settings .sheet-close {
+  top: 10px;
+  right: 12px;
+}
+.popover-settings .settings h2 {
+  margin: 0 0 6px;
+}
+.popover-settings .settings section {
+  margin-top: 0;
+  padding-bottom: 9px;
+}
+.popover-settings .settings section:last-child {
+  padding-bottom: 0;
+}
+.popover-settings .settings h3 {
+  margin-bottom: 4px;
+}
+.popover-settings .segmented button {
+  height: 34px;
+}
+.popover-settings .car-sizes button {
+  height: 44px;
+  border-radius: 14px;
+}
+.popover-settings .settings-stepper {
+  padding: 3px;
+}
+.popover-settings .settings-stepper button {
+  width: 36px;
+  height: 36px;
+}
+.popover-settings .car-sizes + .settings-stepper,
+.popover-settings .segmented + .settings-stepper,
+.popover-settings .car-sizes + .segmented,
+.popover-settings .settings-stepper + .settings-stepper {
+  margin-top: 6px;
+}
+/* a taller window has the room: the controls are as tall as the phone's */
+@media (min-height: 840px) {
+  .popover-settings .popover-body {
+    padding: 18px 20px 20px;
+  }
+  .popover-settings .settings h2 {
+    margin-bottom: 14px;
+  }
+  .popover-settings .settings section {
+    padding-bottom: 14px;
+  }
+  .popover-settings .settings h3 {
+    margin-bottom: 7px;
+  }
+  .popover-settings .segmented button {
+    height: 38px;
+  }
+  .popover-settings .car-sizes button {
+    height: 56px;
+    border-radius: 16px;
+  }
+  .popover-settings .settings-stepper button {
+    width: 40px;
+    height: 40px;
+  }
+  .popover-settings .car-sizes + .settings-stepper,
+  .popover-settings .segmented + .settings-stepper,
+  .popover-settings .car-sizes + .segmented,
+  .popover-settings .settings-stepper + .settings-stepper {
+    margin-top: 8px;
+  }
+}
+/* "Prix inexact ?": beside the column, level with the button that opened it (WideLayout sets how high) */
+.popover-report {
+  top: auto;
+  bottom: var(--wide-edge);
+  left: calc(var(--wide-edge) + var(--column-width) + 12px);
+  width: 344px;
+  transform-origin: 0 calc(100% - 30px);
+}
+.popover-report .popover-body {
+  padding: 18px 20px 20px;
+}
+
+/* ================= the column: the stations, as cards or as a list ================= */
+.column {
   position: absolute;
   z-index: 8;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: var(--panel-width);
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  box-shadow: 10px 0 30px -14px rgba(0, 0, 0, 0.3);
+  top: var(--wide-edge);
+  bottom: var(--wide-edge);
+  left: var(--wide-edge);
+  width: var(--column-width);
+  pointer-events: none;
 }
-.side-panel-top {
-  flex: none;
-  padding: 18px 18px 14px;
+.column > * {
+  pointer-events: auto;
+}
+/* the list's panel; as cards, all that is left of it is under the head (the cards stand on the map, as on the phone) */
+.column-panel {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: 26px;
+  background: var(--floor);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  will-change: height;
+}
+
+/* ---------- its head: the name and the two views, then the count ---------- */
+:root[data-theme='light'] .column-head {
+  --relief: url('./relief/list-light.png');
+}
+:root[data-theme='dark'] .column-head {
+  --relief: url('./relief/list-dark.png');
+}
+.column-head {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: center;
+  gap: 5px;
+  height: var(--column-head);
+  padding: 0 12px 2px 18px;
+  border-radius: 26px 26px 0 0;
+  background: var(--bg) var(--relief) top center / 100% 340px no-repeat;
+  transition:
+    box-shadow 0.2s,
+    border-radius 0.3s;
+}
+.column[data-view='list'] .column-head {
   box-shadow: 0 1px 0 var(--line);
 }
-.side-panel-top > div {
+.column:not([data-view='list']) .column-head {
+  border-radius: 26px;
+}
+.column-head > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+  min-height: 36px;
 }
-/* the controls lie flat in the panel instead of floating over the map */
-.side-panel-top .place-chip,
-.side-panel-top .settings-button {
-  background: var(--surface-2);
-  box-shadow: none;
-}
-/* there is room for the fill-up whole: the three fuels and the litres stay in view, across the panel */
-.side-panel-top .fuel-switch {
-  flex: 1;
-  background: var(--surface-2);
-  box-shadow: none;
-}
-.side-panel-top .fuel-option {
-  flex: auto;
-  padding: 0 8px;
-}
-.side-panel-count {
+.column-count {
   margin: 0;
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
   font-size: 14px;
+  line-height: 1.3;
   color: var(--ink-2);
+  white-space: nowrap;
 }
-.side-panel-count b {
+.column-count b {
   font-size: 16px;
   font-weight: 680;
   color: var(--ink);
 }
-.side-panel-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.column-count span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.side-panel-source {
-  flex: none;
+
+/* ---------- its foot: where the prices come from, always in view. Under the list it is the panel's last line;
+   under the cards, a strip of its own on the map. It does not move between the two ---------- */
+.column-foot {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--column-foot);
   margin: 0;
-  padding: 10px 18px 12px;
-  box-shadow: inset 0 1px 0 var(--line);
+  padding: 0 14px;
+  border-radius: 0 0 26px 26px;
+  background: var(--floor);
+  box-shadow: 0 -1px 0 var(--line);
   font-size: 12px;
   line-height: 1.3;
   color: var(--ink-2);
-  text-align: center;
+  white-space: nowrap;
+  transition:
+    box-shadow 0.2s,
+    border-radius 0.3s;
 }
-.wide .station-list {
-  padding-top: 6px;
+.column:not([data-view='list']) .column-foot {
+  border-radius: 14px;
+  box-shadow: var(--shadow-1);
 }
 
-/* ---------- over the map ---------- */
-.card-dock {
+/* the two views, side by side: the one in use is filled in, and the fill slides to the other */
+.view-switch {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 9%, transparent);
+}
+.view-switch::before {
+  content: '';
   position: absolute;
-  z-index: 6;
-  left: calc(var(--panel-width) + var(--panel-gap));
-  bottom: var(--dock-bottom);
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: var(--pill);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.08);
 }
-.card-dock .station-card {
+.view-switch[data-view='cards']::before {
+  transform: translateX(100%);
+}
+.view-switch button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 13px 0 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 620;
+  color: var(--ink-2);
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.view-switch button::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+.view-switch button[aria-checked='true'] {
+  color: var(--on-pill);
+}
+@media (hover: hover) {
+  .view-switch button:not([aria-checked='true']):hover {
+    color: var(--ink);
+  }
+}
+
+/* ---------- the list: the phone's rows, at the phone's size ---------- */
+.column-list {
+  position: absolute;
+  top: var(--column-head);
+  left: 0;
+  right: 0;
+  /* as tall as the open list, whatever the panel is doing: the rows are in place before it unrolls */
+  height: calc(100dvh - 2 * var(--wide-edge) - var(--column-head) - var(--column-foot));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  /* the column is kept in step by hand while details open and close (wide/useFollow) */
+  overflow-anchor: none;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--ink) 22%, transparent) transparent;
+}
+.column .station-list {
+  padding: 6px 8px 20px;
+}
+/* a row and what it unfolds are one block: flat on the floor, or, for the selected station, one raised card */
+.column .station-list li {
+  position: relative;
+  border-radius: 20px;
+  transition:
+    background-color 0.16s,
+    box-shadow 0.2s;
+}
+@media (hover: hover) {
+  /* under the mouse, or its price on the map is: a tint, and nothing more */
+  .column .station-list li:hover,
+  .column .station-list li[data-hover] {
+    background-color: color-mix(in oklab, var(--ink) 5%, transparent);
+  }
+  /* the badge leans toward the mouse a little: the row is alive under it */
+  .column .station-list li:hover .list-row .brand-badge,
+  .column .station-list li[data-hover] .list-row .brand-badge {
+    transform: scale(1.08);
+  }
+}
+/* the selected station (its sign is the tall one on the map): the one raised card of the list, on lit paper */
+.column .station-list li[data-on],
+.morph-box[data-on] {
+  --surface: var(--lit);
+  --surface-2: var(--lit-2);
+}
+.column .station-list li[data-on] {
+  z-index: 1;
+  background-color: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+/* the rule above the selected row and the one under it step aside */
+.column .station-list li[data-on],
+.column .station-list li[data-on] + li {
+  background-image: none;
+}
+/* the selected station when it is not one of the ranked ones: last, a little apart, without a rank */
+.column .station-list li[data-kept] {
+  margin-top: 10px;
+}
+.column .list-credit {
+  margin-top: -8px;
+  padding: 0 16px 18px;
+}
+.list-row-wrap {
+  position: relative;
+}
+/* a row lies on the floor or on its own raised card: it has no ground of its own */
+.column .list-row[data-on] {
+  background: none;
+}
+.column .list-row:focus-visible {
+  outline-offset: -2px;
+}
+.column .list-row .brand-badge {
+  transition: transform 0.24s var(--spring);
+}
+.column .list-row-rank {
+  color: var(--ink-2);
+}
+.column .list-row[data-on] .list-row-rank {
+  color: var(--ink);
+}
+.column .list-row[data-best] .list-row-rank {
+  color: var(--on-accent);
+}
+.column .list-row-main small em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the price takes the colour of what the station is, as on its card and its sign */
+.column .list-row[data-best] .list-row-price {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.column .list-row[data-ref] .list-row-price {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+/* in an overview the row is one line: the chevron button stands at its end, after the price */
+.column .list-row.plain {
+  padding-right: 54px;
+}
+/* the second line: the bar takes what the amount leaves; the chevron button stands in the room kept at its end */
+.column .list-row-low {
+  grid-column: 3 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  padding-right: 42px;
+}
+.column .list-row-bar {
+  flex: 1;
+  background: color-mix(in oklab, var(--ink) 10%, transparent);
+}
+.column .list-row-savings {
+  flex: none;
+  min-width: 70px;
+}
+.column .list-row-ref {
+  flex: none;
+}
+/* The way into a station's details, and out: the phone card's round chevron, at the end of the row. A real button,
+   apart from the row: the row selects, this opens. On the selected station it is the one black button of the list */
+.row-open {
+  position: absolute;
+  right: 12px;
+  bottom: 13px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--ink) 9%, transparent);
+  color: var(--ink);
+  transition:
+    transform 0.2s var(--spring),
+    background 0.16s,
+    color 0.16s;
+}
+.row-open::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.row-open svg,
+.station-card[data-column] .card-chevron svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
+  transition: transform 0.28s cubic-bezier(0.25, 0.4, 0.2, 1);
+}
+.list-row.plain + .row-open {
+  bottom: calc(50% - 16px);
+}
+.list-row[data-on] + .row-open {
+  background: var(--pill);
+  color: var(--on-pill);
+}
+.row-open[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.row-open:active {
+  transform: scale(0.9);
+}
+@media (hover: hover) {
+  .row-open:hover {
+    background: color-mix(in oklab, var(--ink) 18%, transparent);
+    transform: scale(1.08);
+  }
+  .list-row[data-on] + .row-open:hover {
+    background: var(--pill);
+  }
+}
+
+/* ---------- what a row unfolds to show, under it ---------- */
+/* A curtain: the content is laid out whole from the start and only uncovered, so nothing in it moves or reflows.
+   The row above keeps its place; the rows below follow the edge down, and back up. Quick, and it lands softly:
+   no bounce at the end of something this tall. (FOLD_MS in ui/motion.ts covers the way back.) */
+.unfold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.22s cubic-bezier(0.3, 0.3, 0.2, 1);
+}
+.unfold[data-open] {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.25, 0.4, 0.2, 1);
+}
+.unfold-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+.unfold-inner {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.unfold[data-open] .unfold-inner {
+  opacity: 1;
+  transition: opacity 0.18s 0.04s;
+}
+/* the details of a station: the card's own blocks, without the card around them */
+.row-more .unfold-inner {
+  padding: 0 12px 12px;
+}
+.station-card.flat {
+  width: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.station-card.flat .card-where {
+  margin: -4px 0 10px 4px;
+  font-size: 13px;
+}
+.station-card.flat .compare-row {
+  margin-top: 0;
+}
+.station-card.flat .card-more-inner {
+  max-height: none;
+  padding-top: 8px;
+  overflow: visible;
+  opacity: 1;
+  transition: none;
+}
+.station-card.flat > .card-more-inner:first-child {
+  padding-top: 0;
+}
+.station-card.flat .card-actions:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+/* In the overview of a place nothing is compared yet. The selected row says what the fill-up costs there, in plain
+   ink, and offers to start comparing from there */
+.row-start .unfold-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px 14px 16px;
+}
+.row-cost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.row-cost b {
+  font: 800 25px/1 var(--font-num);
+  white-space: nowrap;
+}
+.row-cost > span {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 15px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.row-cost > span > span {
+  display: flex;
+  align-items: center;
+  gap: 0.26em;
+}
+.row-cost > span .odometer {
+  font-family: inherit;
+}
+.row-start .outline-button {
+  height: 38px;
+  padding: 0 14px 0 11px;
+}
+
+/* ---------- the cards: the phone's folded cards, one above the other ---------- */
+.column-rail,
+.column-morph {
+  position: absolute;
+  /* past the column on each side, so that nothing cuts the cards' shadows; from under the head down to the foot */
+  top: 0;
+  bottom: calc(var(--column-foot) + 4px);
+  left: calc(-1 * var(--wide-edge));
+  right: -30px;
+}
+.column-rail {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rail-gap);
+  padding: calc(var(--column-head) + var(--rail-top)) 30px 12px var(--wide-edge);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-width: none;
+  /* a card that goes under the foot fades out just above it */
+  mask-image: linear-gradient(to top, transparent, #000 14px);
+}
+.column-slot {
+  flex: none;
+  transition: translate 0.24s var(--spring);
+}
+.column-slot .station-card,
+.morph-box .station-card {
+  width: 100%;
+  cursor: pointer;
+}
+/* a card that is not the selected one rests: a step smaller, from its left edge, lower, on paper a step back.
+   The selected one is the white card in front */
+.column-slot .station-card {
+  transform-origin: 0 0;
+  transition:
+    opacity 0.2s,
+    background-color 0.18s,
+    box-shadow 0.2s;
+}
+.column-slot .station-card:not([data-on]),
+.morph-box:not([data-on]) > .station-card {
+  --surface: var(--rest);
+  --surface-2: var(--rest-2);
+}
+.column-slot .station-card[data-on],
+.morph-box[data-on] > .station-card {
+  --surface: var(--lit);
+  --surface-2: var(--lit-2);
+}
+.column-slot .station-card:not([data-on]) {
+  box-shadow: var(--shadow-1);
+}
+.column-slot .station-card[data-open] {
+  cursor: default;
+}
+.column-slot .station-card:focus-visible {
+  outline-width: 3px;
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  /* under the mouse, or its price on the map is: it leans out a little, and nothing more */
+  .column-slot:has(.station-card:not([data-on])):hover,
+  .column-slot[data-hover]:has(.station-card:not([data-on])) {
+    translate: 6px 0;
+  }
+}
+/* the name row is not a button here: the card selects, the chevron opens */
+.station-card[data-column] .card-head {
+  cursor: inherit;
+}
+/* the place of a card in the ranking, where the best one and the reference carry their label */
+.card-rank {
+  position: absolute;
+  top: -13px;
+  left: 18px;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0 7px 1px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  font: 750 16px/1 var(--font-num);
+  color: var(--ink);
+}
+/* The way into the card's details, and out: the phone card's round chevron, here a real button. On the selected
+   card it is black: the one black button of the column */
+.station-card[data-column] .card-chevron {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  margin: -2px 0;
+  background: color-mix(in oklab, var(--ink) 9%, transparent);
   transform: none;
-  width: var(--docked-card-width);
+  transition:
+    transform 0.2s var(--spring),
+    background 0.16s,
+    color 0.16s;
 }
-/* on a wide screen the card is read from further away: the answer is set larger */
-.card-dock .card-figures {
+.station-card[data-column] .card-chevron::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.station-card[data-column][data-on] .card-chevron {
+  background: var(--pill);
+  color: var(--on-pill);
+}
+.station-card[data-column][data-open] .card-chevron svg {
+  transform: rotate(180deg);
+}
+.station-card[data-column] .card-chevron:active {
+  transform: scale(0.9);
+}
+@media (hover: hover) {
+  .station-card[data-column] .card-chevron:hover {
+    transform: scale(1.08);
+  }
+  .station-card[data-column]:not([data-on]) .card-chevron:hover {
+    background: color-mix(in oklab, var(--ink) 18%, transparent);
+  }
+}
+/* its details unfold as a row's do: quick, the top edge still, a soft landing */
+.station-card[data-column] .card-more {
+  transition: grid-template-rows 0.22s cubic-bezier(0.3, 0.3, 0.2, 1);
+}
+.station-card[data-column][data-open] .card-more {
+  transition: grid-template-rows 0.28s cubic-bezier(0.25, 0.4, 0.2, 1);
+}
+.station-card[data-column] .card-more-inner {
+  /* unfolded in the column, the card is as tall as its details: the column scrolls, not the card */
+  max-height: none;
+  overflow: visible;
+  transition: opacity 0.12s;
+}
+.station-card[data-column][data-open] .card-more-inner {
+  transition: opacity 0.18s 0.04s;
+}
+/* read from further away than a phone: the answer is set larger */
+.station-card[data-column] .card-figures {
   min-height: 41px;
 }
-.card-dock .card-savings b {
+.station-card[data-column] .card-savings b {
   font-size: 40px;
   line-height: 40px;
 }
-.card-dock .card-savings[data-long] b,
-.card-dock .card-savings[data-verdict] b {
+.station-card[data-column] .card-savings[data-long] b,
+.station-card[data-column] .card-savings[data-verdict] b {
   font-size: 34px;
 }
+/* (the reference's card with a better station around keeps its own, shorter line: styles/card.css) */
+.station-card[data-column] .card-figures:has(> [data-verdict='better']) {
+  min-height: 0;
+}
 /* the two short lines beside the amount grow with it */
-.card-dock .card-savings .saving-words {
+.station-card[data-column] .card-savings .saving-words {
   font-size: 14px;
   line-height: 17px;
 }
 /* "Il y a mieux" only leads to the orange row; the saving in that row is the answer, larger here like any other */
-.card-dock .card-savings[data-verdict='better'] b {
+.station-card[data-column] .card-savings[data-verdict='better'] b {
   font-size: 24px;
   line-height: 28px;
 }
 /* the orange row is larger too, and still leaves the card as tall as the others */
-.card-dock .compare-row.better {
+.station-card[data-column] .compare-row.better {
   height: 52px;
   margin-top: 7px;
 }
-.card-dock .compare-row.better > span {
+.station-card[data-column] .compare-row.better > span {
   padding-bottom: 2px;
 }
-.card-dock .compare-row.better .price-pill {
+.station-card[data-column] .compare-row.better .price-pill {
   padding: 3px 9px 4px;
   font-size: 17px;
 }
-.card-dock .compare-row.better > strong {
+.station-card[data-column] .compare-row.better > strong {
   font-size: 28px;
 }
-/* level with the docked card, at the far edge of the map; in a window so narrow that an unfolded card nearly
-   reaches that edge, it sits in the middle of what is left */
-.wide .recentre {
-  right: clamp(
-    6px,
-    (100% - var(--panel-width) - var(--panel-gap) - var(--docked-card-width) - 44px) / 2,
-    var(--panel-gap)
-  );
-  bottom: var(--dock-bottom);
+
+/* which of the two views is in view; while one turns into the other, copies play it (wide/viewMorph) */
+.column:not([data-view='cards']) .column-rail,
+.column[data-morph] .column-rail {
+  visibility: hidden;
 }
-.wide .search-here {
-  top: 20px;
-  left: calc(var(--panel-width) + (100% - var(--panel-width)) / 2);
+.column:not([data-view='list']):not([data-morph]) .column-list {
+  visibility: hidden;
 }
-.wide .toast {
-  left: calc(var(--panel-width) + var(--panel-gap));
-  right: auto;
-  top: 20px;
+.column[data-morph] .station-list li.has-card {
+  visibility: hidden;
+}
+.column[data-morph] .station-list li:not(.has-card),
+.column[data-morph] .list-credit {
+  opacity: var(--rows-in, 0);
+  translate: 0 calc((1 - var(--rows-in, 0)) * 22px);
+}
+.column-morph {
+  z-index: 3;
+  overflow: hidden;
+  /* like the cards themselves: what comes from above comes from under the head */
+  clip-path: inset(calc(var(--column-head) - 14px) 0 0 0);
+}
+.column > .column-morph {
+  pointer-events: none;
+}
+/* a resting card on its way to a flat row (--flat goes from 0 to 1), or back; the selected one stays lit */
+.morph-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: color-mix(in oklab, var(--floor) calc(var(--flat, 0) * 100%), var(--rest));
+  will-change: transform, width, height;
+}
+.morph-box[data-on] {
+  background: var(--lit);
+}
+.morph-box > i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-2);
+}
+.morph-box > .station-card,
+.morph-box > .list-row-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.morph-box > .station-card {
+  background: none;
+  box-shadow: none;
+}
+.morph-box > .station-card,
+.morph-box > .list-row-wrap,
+.morph-box * {
+  transition: none !important;
+  animation: none !important;
 }
 
-/* ---------- sheets: a second panel that slides out from behind the list, so the list stays visible ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .edge-tag,
+  .map-tip {
+    animation: none;
+  }
+  /* details do not unfold: they are there, and fade in; they go at once */
+  .unfold,
+  .unfold[data-open],
+  .station-card[data-column] .card-more,
+  .station-card[data-column][data-open] .card-more,
+  .view-switch::before,
+  .column-slot,
+  .row-open,
+  .row-open svg,
+  .station-card[data-column] .card-chevron,
+  .station-card[data-column] .card-chevron svg {
+    transition: none;
+  }
+  .unfold:not([data-open]) .unfold-inner,
+  .station-card[data-column]:not([data-open]) .card-more-inner {
+    transition: none;
+  }
+}
+
+/* A narrower window (under 1400 px) has the narrower column. The rows keep their height; their badge and their
+   type are a step smaller and their price is written without its "¢/L", as on the map's signs, so that station
+   names stay whole */
+@media (max-width: 1399px) {
+  .column .list-row {
+    grid-template-columns: 28px 42px minmax(0, 1fr) auto;
+    column-gap: 10px;
+    padding-right: 10px;
+  }
+  .column .list-row.plain {
+    padding-right: 52px;
+  }
+  .column .list-row .brand-badge {
+    width: 42px;
+    height: 42px;
+  }
+  .column .list-row-main b {
+    font-size: 16px;
+  }
+  .column .list-row-price {
+    padding: 6px 11px 7px;
+    font-size: 20px;
+  }
+  .column .list-row-price small {
+    display: none;
+  }
+  .row-open {
+    right: 10px;
+  }
+}
+
+/* ================= the first-open screen, set in the middle of a roomy window ================= */
+/* its place search: a panel in the middle of the window, over the first-open screen */
 .sheet[data-wide] {
-  z-index: 7;
+  z-index: 21;
   top: 12px;
   bottom: 12px;
-  left: calc(var(--panel-width) + var(--sheet-gap));
+  left: calc(50% - var(--sheet-width) / 2);
   right: auto;
   width: var(--sheet-width);
   max-height: none;
@@ -166,13 +1131,7 @@
 .sheet[data-wide] .grab-handle {
   display: none;
 }
-/* on the first-open screen there is no list to sit beside: the panel comes to the middle, above it */
-.welcome ~ .sheet[data-wide] {
-  z-index: 21;
-  left: calc(50% - var(--sheet-width) / 2);
-}
 
-/* ---------- first open ---------- */
 :root[data-theme='light'] .welcome[data-wide] {
   --relief: url('./relief/welcome-wide-light.png');
 }

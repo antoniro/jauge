@@ -2,7 +2,7 @@
 // The rules themselves are in screen.ts and in domain/looking.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { REFUSED, devicePosition, followDevicePosition } from '../data/position'
-import type { Choices, Looking } from '../domain/looking'
+import type { Choices, Looking, Shown } from '../domain/looking'
 import { reachOf, show, startOf } from '../domain/looking'
 import type { Place } from '../domain/places'
 import type { Fuel, Point, Station } from '../domain/station'
@@ -178,7 +178,9 @@ export function useScreen(stations: Station[], choices: Choices) {
   const askMap = (how: MapRequest['how']) => setMapAsked(({ count }) => ({ count: count + 1, how }))
   const showOnMap = () => askMap('frame')
 
-  const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, frontId))
+  /** the station the screen is about: the card in front, or the station looked at in the overview of a place */
+  const activeId = screens.activeStation(shown, selectedId)
+  const openSheet = (sheet: Sheet | null) => setScreen((s) => screens.openSheet(s, sheet, activeId))
 
   /** Asks the device where the person is. When it cannot say, the place search opens: the app never guesses. */
   const askDevice = useCallback(() => {
@@ -264,6 +266,8 @@ export function useScreen(stations: Station[], choices: Choices) {
     held,
     /** index of the card in front, -1 when there are no cards */
     front,
+    /** the station the screen is about: the one in front, or the one looked at in the overview of a place */
+    activeId,
     /** the station the open price report is about */
     report,
     locating,
@@ -291,6 +295,33 @@ export function useScreen(stations: Station[], choices: Choices) {
       select: (id: string) => {
         showOnMap()
         setScreen((s) => screens.select(s, id))
+      },
+      /**
+       * Wide screens: a station is looked at (a click on its card, its row or its price on the map, the arrow
+       * keys). It becomes the selected one and the map goes to it, also when it was selected already; details open
+       * on another station close. The reference stays: any listed station can be looked at this way. A station that
+       * is not listed and would get no card (too far to be compared from here, or outside the overview) is picked
+       * instead, as on a phone (`pick`).
+       */
+      inspect: (id: string) => {
+        if (shown.kind === 'nothing') return
+        const selectable = (now: Shown) =>
+          now.kind === 'overview'
+            ? now.stations.some((station) => station.id === id)
+            : now.kind === 'ranking' && now.cards.some((ranked) => ranked.station.id === id)
+        const listed = selectable(shown) || selectable(show(stations, ranked, choices, id, roads))
+        showOnMap()
+        setPin((now) => (now?.id === id ? now : null))
+        setScreen((s) => (listed ? screens.inspect(s, id, activeId) : screens.pick(s, shown, id, around)))
+      },
+      /**
+       * Wide screens: a station's details open on purpose (its round chevron button, or Enter), or close when they
+       * are open. Opening them selects the station: the map goes to it then, and at no other time.
+       */
+      toggleDetails: (id: string) => {
+        if (id !== activeId) showOnMap()
+        setPin((now) => (now?.id === id ? now : null))
+        setScreen((s) => screens.toggleDetails(s, id, activeId))
       },
       backToBest: () => {
         if (shown.kind !== 'ranking') return

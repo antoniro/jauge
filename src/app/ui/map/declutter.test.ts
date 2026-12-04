@@ -534,21 +534,22 @@ describe("the best fill-up's sign", () => {
     expect(placed[0].gone).toBe(false)
     expect(placed.map(({ rank }) => rank)).toEqual([3, 0, 3])
   })
-  it('is the one sign left over the whole province; from further out than a town, those that stand out', () => {
+  it('is off the map with the others over the whole province; from further out than a town, those that stand out stay', () => {
     const signs = [
       { x: 200, y: 200, best: true },
       { x: 204, y: 200, selected: true },
       { x: 196, y: 200, reference: true },
       { x: 600, y: 200 },
     ]
-    const whole = (keep: 'all' | 'standouts' | 'best') => placeSigns(signs, 3, keep).placed.map((s) => s.place != null)
+    const whole = (keep: 'all' | 'standouts' | 'none') => placeSigns(signs, 3, keep).placed.map((s) => s.place != null)
     expect(whole('all')).toEqual([true, true, true, true])
     expect(whole('standouts')).toEqual([true, true, true, false])
-    expect(whole('best')).toEqual([true, false, false, false])
+    expect(whole('none')).toEqual([false, false, false, false])
     // those the map does not show at that zoom are off it, not shrunk to a dot, and take no room
-    const province = placeSigns(signs, 3, 'best')
-    expect(province.placed.map((s) => s.gone)).toEqual([false, true, true, true])
-    expect(province.taken).toHaveLength(1)
+    expect(placeSigns(signs, 3, 'standouts').placed.map((s) => s.gone)).toEqual([false, false, false, true])
+    const province = placeSigns(signs, 3, 'none')
+    expect(province.placed.map((s) => s.gone)).toEqual([true, true, true, true])
+    expect(province.taken).toHaveLength(0)
   })
   it('wears the look of the reference when it is the reference too, and still does not move', () => {
     const both = { x: 200, y: 200, best: true, reference: true }

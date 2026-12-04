@@ -1,4 +1,4 @@
-// Phone: the fill-up as one chip beside the settings button, "Régulier | 50 L ▾": what you buy and how much of it.
+// The fill-up as one chip beside the settings button, "Régulier | 50 L ▾": what you buy and how much of it.
 // It opens a small menu under it holding the two controls themselves, the fuel switch and the litres stepper.
 // Both act at once and nothing in the menu closes it: a tap anywhere else, the chip again or Escape does.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
@@ -23,9 +23,11 @@ interface Props {
   litres: number
   onFuel: (fuel: Fuel) => void
   onLitres: (litres: number) => void
+  /** its menu opens: whatever else hangs from the controls beside it steps aside (a wide screen's settings) */
+  onOpen?: () => void
 }
 
-export function FuelChip({ fuel, litres, onFuel, onLitres }: Props) {
+export function FuelChip({ fuel, litres, onFuel, onLitres, onOpen }: Props) {
   const still = useReducedMotion()
   const [open, setOpen] = useState(false)
   /** what the chip and the menu show: the fuel just picked, a moment before the app has taken it */
@@ -87,7 +89,8 @@ export function FuelChip({ fuel, litres, onFuel, onLitres }: Props) {
   /**
    * A touch anywhere else closes the menu as the finger lands, and does nothing more: the tap that this touch
    * becomes when the finger lifts is taken before anything hears it, so it does not also press the card or the map
-   * that was under the finger. The tap after it goes through.
+   * that was under the finger. The tap after it goes through: the next press ends the wait, even when no tap came
+   * of this one (with a mouse, a press on what closes under it is not a click).
    */
   const untaken = useRef(() => {})
   useEffect(() => () => untaken.current(), [])
@@ -100,12 +103,15 @@ export function FuelChip({ fuel, litres, onFuel, onLitres }: Props) {
       untaken.current()
     }
     const giveUp = window.setTimeout(() => untaken.current(), 700)
+    const nextPress = () => untaken.current()
     untaken.current = () => {
       removeEventListener('click', take, true)
+      removeEventListener('pointerdown', nextPress, true)
       clearTimeout(giveUp)
       untaken.current = () => {}
     }
     addEventListener('click', take, true)
+    addEventListener('pointerdown', nextPress, true)
   }
   const pick = (picked: Fuel) => {
     clearTimeout(timer.current)
@@ -131,7 +137,10 @@ export function FuelChip({ fuel, litres, onFuel, onLitres }: Props) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Ton plein : ${FUEL_LABEL[shown]}, ${litres} litres. Changer`}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) onOpen?.()
+          setOpen(!open)
+        }}
       >
         <motion.span layout="position" className="chip-icon">
           <IconPump />

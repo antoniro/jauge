@@ -17,7 +17,7 @@ import './styles/welcome.css'
 import './styles/settings.css'
 import './styles/wide.css'
 import type { LayoutProps } from './ui/layout'
-import { mapCover } from './ui/layout'
+import { ROOMY_FROM, mapCover, wideVariables } from './ui/layout'
 import { PhoneLayout } from './ui/PhoneLayout'
 import { PlaceSearch } from './ui/PlaceSearch'
 import { Recentre } from './ui/Recentre'
@@ -25,7 +25,6 @@ import { ReportPrice } from './ui/ReportPrice'
 import { SearchHere } from './ui/SearchHere'
 import { Settings } from './ui/Settings'
 import { Sheet } from './ui/Sheet'
-import { StationList } from './ui/StationList'
 import { Toast } from './ui/Toast'
 import type { Controls } from './ui/TopControls'
 import { Welcome } from './ui/Welcome'
@@ -41,7 +40,7 @@ interface Props {
   settings: SettingsType
   onSettings: ChangeSettings
   dark: boolean
-  /** the list sits beside the map instead of under it */
+  /** a computer: the stations stand in a column beside the map (ui/WideLayout); else the phone's layout */
   wide: boolean
   width: number
   height: number
@@ -57,7 +56,10 @@ export default function MainScreen({
   width,
   height,
 }: Props) {
-  const { screen, shown, held, front, report, locating, notice, mapAsked, actions } = useScreen(stations, settings)
+  const { screen, shown, held, front, activeId, report, locating, notice, mapAsked, actions } = useScreen(
+    stations,
+    settings,
+  )
   // while a new starting point waits for its road distances, a request to the map waits with it: the map then
   // frames what is shown once they are in, not what was shown before
   const [asked, setAsked] = useState(mapAsked)
@@ -67,11 +69,18 @@ export default function MainScreen({
   const [centred, setCentred] = useState(false)
   const { fuel } = settings
   const towns = useMemo(() => townsWithStations(stations), [stations])
-  const signs = useMemo(() => signsOf(shown), [shown])
+  const signs = useMemo(() => signsOf(shown, screen.selectedId), [shown, screen.selectedId])
 
   const ranking = shown.kind === 'ranking' ? shown : null
-  const selected = ranking?.cards[front] ?? null
-  const unfolded = ranking != null && screen.unfolded
+  /**
+   * The station the map shows as selected: the one whose card is in front; in the overview of a place, the one the
+   * person selected there (a wide screen), and none until they do: the overview is about the place.
+   */
+  const selected = useMemo(() => {
+    if (shown.kind === 'ranking') return shown.cards[front]?.station ?? null
+    if (shown.kind !== 'overview') return null
+    return shown.stations.find((station) => station.id === screen.selectedId) ?? null
+  }, [shown, front, screen.selectedId])
 
   const controls: Controls = {
     placeName: placeName(looking),
@@ -97,25 +106,23 @@ export default function MainScreen({
     settings,
     actions,
     outOfDateSince,
-    list: (
-      <StationList
-        fuel={fuel}
-        shown={shown}
-        selectedId={selected?.station.id}
-        onPick={actions.pick}
-        onUnfold={actions.unfold}
-      />
-    ),
   }
-  const cover = mapCover(wide, {
-    cards: ranking != null,
-    list: shown.kind !== 'nothing',
-    unfolded,
-    sheet: sheet != null,
-  })
+  const cover = mapCover(wide ? width : null, { cards: ranking != null, list: shown.kind !== 'nothing' })
 
   return (
-    <div className={wide ? 'main-screen wide' : 'main-screen'}>
+    <div className={wide ? 'main-screen wide' : 'main-screen'} style={wide ? wideVariables(width) : undefined}>
+      {/* before the map in the page: with the keyboard, the controls and the stations come before the map's prices */}
+      {wide && (
+        <WideLayout
+          {...layout}
+          activeId={activeId}
+          stations={stations}
+          towns={towns}
+          report={report}
+          locating={locating}
+          onSettingsChange={onSettings}
+        />
+      )}
       <Suspense>
         <StationMap
           dark={dark}
@@ -124,7 +131,7 @@ export default function MainScreen({
           signs={signs}
           bestId={ranking ? ranking.best.station.id : signs[0]?.id}
           referenceId={ranking?.reference.station.id}
-          selected={selected?.station ?? null}
+          selected={selected}
           position={looking.at === 'position' ? looking.position : null}
           asked={asked}
           start={ranking?.start ?? null}
@@ -132,35 +139,54 @@ export default function MainScreen({
           coverTop={cover.top}
           coverBottom={cover.bottom}
           coverLeft={cover.left}
-          onPick={actions.pick}
+          // on a wide screen a click on a price only selects its station; on a phone a tap picks it
+          onPick={wide ? actions.inspect : actions.pick}
           onAway={actions.wander}
           onCentred={setCentred}
         />
       </Suspense>
       <Toast text={notice} />
-      {wide ? <WideLayout {...layout} /> : <PhoneLayout {...layout} />}
+      {!wide && <PhoneLayout {...layout} />}
       <Recentre
         shown={looking.at === 'position' && (wide || !screen.listOpen)}
         centred={centred}
         lift={wide ? 0 : cover.bottom}
         onRecentre={actions.showOnMap}
       />
-      <SearchHere place={ranking && !screen.listOpen ? screen.away : null} onSearch={actions.searchHere} />
+      {/* the phone's open list covers the map; a wide screen has no such list, whatever a narrower window left open */}
+      <SearchHere place={ranking && (wide || !screen.listOpen) ? screen.away : null} onSearch={actions.searchHere} />
 
       <AnimatePresence>
         {screen.welcome && (
-          <Welcome key="welcome" wide={wide} locating={locating} onNear={actions.locate} onChoose={controls.onPlace} />
+          <Welcome
+            key="welcome"
+            wide={width >= ROOMY_FROM}
+            locating={locating}
+            onNear={actions.locate}
+            onChoose={controls.onPlace}
+          />
         )}
       </AnimatePresence>
-      <Sheet open={sheet === 'place'} onClose={actions.closeSheet} wide={wide} label="Choisir un endroit">
+      {/* On a wide screen what opens hangs from its control (WideLayout); only the place search of the first-open
+          screen, which covers those controls, is a panel of its own, in the middle of the window */}
+      <Sheet
+        open={sheet === 'place' && (!wide || screen.welcome)}
+        onClose={actions.closeSheet}
+        wide={wide}
+        label="Choisir un endroit"
+      >
         <PlaceSearch towns={towns} locating={locating} onTown={actions.lookAtPlace} onMyPosition={actions.locate} />
       </Sheet>
-      <Sheet open={sheet === 'settings'} onClose={actions.closeSheet} wide={wide} label="Réglages">
-        <Settings settings={settings} onChange={onSettings} onFuel={controls.onFuel} />
-      </Sheet>
-      <Sheet open={report != null} onClose={actions.closeSheet} wide={wide} label="Signaler un prix inexact">
-        {report && <ReportPrice fuel={fuel} ranked={report} />}
-      </Sheet>
+      {!wide && (
+        <>
+          <Sheet open={sheet === 'settings'} onClose={actions.closeSheet} wide={false} label="Réglages">
+            <Settings settings={settings} onChange={onSettings} onFuel={controls.onFuel} />
+          </Sheet>
+          <Sheet open={report != null} onClose={actions.closeSheet} wide={false} label="Signaler un prix inexact">
+            {report && <ReportPrice fuel={fuel} ranked={report} />}
+          </Sheet>
+        </>
+      )}
     </div>
   )
 }

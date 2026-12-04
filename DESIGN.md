@@ -193,7 +193,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 
 - **Béton** (`beton` / `nuit-beton`): the page behind everything, and the welcome screen.
 - **Papier** (`papier` / `nuit-papier`): anything raised: cards, sheets, chips, the list.
-- **Papier 2** (`papier-2` / `nuit-papier-2`): an inset inside a raised thing: the comparison row in a card, the chart block, a search field, a segmented control's track.
+- **Papier 2** (`papier-2` / `nuit-papier-2`): an inset inside a raised thing: the comparison row in a card, the chart block, a search field, a segmented control's track. On a computer, also the paper of a card that is not the selected one.
 - **Commande** (`commande` / `nuit-commande`): the controls that float over the map: the place chip, the fill-up chip, the settings button, the button back to my position. On the pale map it is Papier, and the Control shadow lifts it. On the dark map a shadow shows little, so the tone does the lifting: a clear step lighter than the map, than its roads and than Papier (1.6:1 against the map's land, where Papier is 1.04:1), with text and icons still in Asphalte (9:1). A control is never the colour of the map it sits on.
 - **Asphalte** (`asphalte` / `nuit-asphalte`): text and icons.
 - **Gravier** (`gravier` / `nuit-gravier`): secondary text. This is the lightest grey allowed for text.
@@ -219,8 +219,8 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 ### Hierarchy
 
 - **Display** (`display`, `display-thin`): the welcome screen only. Three stacked lines, thin, heavy, thin: "Le plein / moins cher, / détour compris."
-- **Amount** (`amount`): the answer on a card, usually the savings. 34 px, or 28 px when it has more than five characters or is words ("Rien de mieux"). On a wide screen the docked card is read from further away: 40 px and 34 px. "Il y a mieux" is not the answer, only the words that lead to it, so it is smaller: 20 px, 24 px on a wide screen. The answer is then the saving in the orange row under it: 24 px, 28 px on a wide screen, whatever its length.
-- **Price** (`price`): a price inside a sign or pill, always followed by a small "¢/L". 15 px on map signs, 20 to 21 px in pills. On the reference's card its own pill is a step smaller, 19 px, because the price to look at there is the better station's. In a grey comparison row the price stands alone, without "¢/L", at 16 px. In the orange row it keeps its "¢/L": 16 px, 17 px on a wide screen.
+- **Amount** (`amount`): the answer on a card, usually the savings. 34 px, or 28 px when it has more than five characters or is words ("Rien de mieux"). On a computer a card is read from further away: 40 px and 34 px. "Il y a mieux" is not the answer, only the words that lead to it, so it is smaller: 20 px, 24 px on a computer. The answer is then the saving in the orange row under it: 24 px, 28 px on a computer, whatever its length.
+- **Price** (`price`): a price inside a sign or pill, always followed by a small "¢/L". 15 px on map signs, 20 to 21 px in pills. On the reference's card its own pill is a step smaller, 19 px, because the price to look at there is the better station's. In a grey comparison row the price stands alone, without "¢/L", at 16 px. In the orange row it keeps its "¢/L": 16 px, 17 px on a computer. In the list of a computer narrower than 1400 px, a row's price stands alone too, so that station names stay whole.
 - **Title** (`title`): a station's name.
 - **Body** (`body`): buttons and inputs.
 - **Secondary** (`secondary`): addresses, distances, the words beside an amount.
@@ -248,13 +248,18 @@ With a position, one round button sits on the map itself, at its right edge, 24 
 
 The map keeps the selected station and the starting point clear of these layers.
 
-**Wide screens.** A 420 px panel on the left holds the name, the place chip and the settings button, then the fill-up in full view on one row (the fuel switch across the panel, the litres stepper beside it: no chip and no menu here), and the full list, with the source line pinned at its bottom. The map takes the rest. The selected station's card is docked at the bottom left of the map, 400 px wide, with its answer set larger (see Typography). Place search and settings open as a second panel beside the list. Nothing dims the map. The button back to my position sits in the bottom right corner of the map, level with the docked card.
+**A computer** (a window 1200 px wide or more; a narrower one gets the phone's layout). The map fills the window. Two things sit on it, 16 px from its edges:
 
-![Wide screen](docs/design/img/wide.webp)
+1. At the left, one column of stations. Its width follows the window, and stays narrow so that the map keeps the room: 356 px under 1400 px of window, 380 px up to 1800, 400 px up to 2300, 420 px beyond. Top to bottom: its head, 76 px on the relief (the name, a two-sided "Liste | Fiches" switch, then the station count); the stations; its foot, 28 px, with the source line. The stations are shown one of two ways. As **cards** ("Fiches"): the phone's cards, one above the other, 14 px apart, standing on the map; they scroll beneath the head and the foot, which are then two strips of their own. As a **list** ("Liste"): the phone's rows on one panel from the head down to the foot. A window that shows three whole cards opens on the cards (from about 860 px of height), a shorter one on the list.
+2. Across the top of the map, one row of controls, 44 px tall: the place chip at the left, right beside the column; the fill-up chip and the settings button at the right. What they open hangs under them (see Sheets and panels).
+
+The button back to my position has the bottom right corner of the map. "Chercher ici" and short messages appear under the row of controls. Nothing dims the map, and nothing ever covers the column.
+
+**The selected station on a computer.** One station is selected, and it must be unmistakable, since a click only selects. In the cards: the selected card is white (Papier), full size, with the High shadow; the others rest a step back: 94% of their size from their left edge, on Papier 2, with the Low shadow. In the list: the rows lie flat on the column's floor (Béton), parted by hairlines; the selected row is a raised white card (Papier, Low shadow), with whatever it unfolds inside the same card. In the dark the selected one is the lighter surface (Papier 2 lightened by a tenth of Asphalte), the others stay on Papier. The round chevron button of the selected station is solid Enseigne, the one black button of the column; on the others it is a faint disc. The mouse over a station is weaker than all of this: a 5% tint on a row, a card leaning 6 px to the right.
 
 **Spacing.** Multiples of 4 px. 8 px between related items, 12 px between groups inside a card, 16 px of padding inside cards, 20 px inside sheets.
 
-**Touch.** Every control is at least 44 px tall or has a 44 px hit area. Smaller-looking controls (the 26 px card labels, the 40 px chips, the 34 px buttons of the wide screen's litres stepper) extend their hit area invisibly.
+**Touch.** Every control is at least 44 px tall or has a 44 px hit area. Smaller-looking controls (the 26 px card labels, the 40 px chips, the 32 px chevron buttons and the 30 px view switch of a computer) extend their hit area invisibly.
 
 ## Elevation & Depth
 
@@ -292,7 +297,7 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 
 - **With a card** (`price-tag`): Enseigne background, the price in Big Shoulders, pointer underneath. The best one is Cône (`price-tag-best`). The selected one is 1.38 times larger.
 - **The dot**: every station has a small grey dot where it is (Asphalte, see-through, with an outline in the map's colour; it grows from 1.5 px to 7 px across the zooms), with or without a card. A sign is lifted until its pointer ends on the outer edge of the dot, so the dot always shows under it. The dotted line to the selected station is drawn over the dots: it ends in the middle of that station's dot.
-- **The best sign is always there.** It is on the map at every zoom, the whole province included, and it is drawn above everything else on the map. Nothing takes its place and nothing covers it.
+- **The best sign is always there**, wherever signs are shown: at every zoom but the whole province, where the map is about regions and shows no sign at all. It is drawn above everything else on the map. Nothing takes its place and nothing covers it.
 - **Reference**: Papier background, 2 px Asphalte outline, the word "Référence" above the price.
 - **Without a card** (`price-tag-quiet`): Papier tag with Asphalte numbers at the same size as a sign, with a fine outline, over the station's grey dot. It differs from a sign by its colour, not by being hard to read. Shown when zoomed in, or as soon as the screen holds few enough stations to read them all.
 - **Town and region bubbles**: Papier with a hairline and the Map shadow, like the light tags: they are part of the map, not controls. A place name in Caption over its lowest price. A name wider than 88 px takes two centred lines of about the same length, cut after a hyphen or a space; it is never cut short with an ellipsis unless two lines are not enough. Shown when zoomed out: towns in between, regions for the whole province.
@@ -313,6 +318,7 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **Way back**, top edge, right: an orange "Meilleur plein" pill on any selected card that is not the best.
 - **Unfolded**: the card grows upward in place. Under the comparison row appear where the savings come from (price difference, detour), the other two fuels, the price chart, then "Ma référence" and "Prix inexact ?". "Y aller" stays at the bottom. The chevron turns.
 - **Motion**: 0.42 s, `cubic-bezier(.16, 1, .3, 1)`, the content fading in just after. Neighbouring cards are 94% scale; on a phone they fade out and the map dims while a card is unfolded.
+- **In the column of a computer** the card is the same, with three differences. Its chevron is a real button, 34 px, the one way into its details and out (the card itself only selects); it points down when the details are closed and turns over when they are open. A card that carries no label shows its rank in the label's place, a small Papier disc with the number in Big Shoulders. And it unfolds downward, quicker and without a bounce: 0.28 s to open (`cubic-bezier(.25, .4, .2, 1)`), 0.22 s to fold back, the content laid out once and only uncovered, so that nothing in it moves; with reduced motion it is simply there after a short fade. It has no "Meilleur plein" shortcut: the best card is the first of the column.
 - The best card's "Y aller" is Cône (`button-go`); every other card's is Enseigne (`button-go-quiet`).
 
 ### Price chart
@@ -330,30 +336,37 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **Main** (`button-go`): Cône pill, 44 px in cards, 52 to 56 px in sheets and on the welcome screen. Pressed: scales to 95%.
 - **Quiet main** (`button-go-quiet`): same shape in Enseigne.
 - **Outline** (`button-outline`): 1.5 px Asphalte outline. Selected: filled Enseigne. Used for "Ma référence" and "Prix inexact ?".
-- **Round**: a circle with one icon. Over the map it is 44 px in Commande (settings, back to my position); inside a sheet or the panel of a wide screen it lies flat on Papier 2 (close, settings).
+- **Round**: a circle with one icon. Over the map it is 44 px in Commande (settings, back to my position); inside a sheet or a panel it lies flat on Papier 2 (close). The chevron button of a computer's cards and rows is one too, 32 to 34 px: a faint disc, solid Enseigne on the selected station.
 - **Back to my position**: the round button on the map, with a target icon and no word. Its icon is its state, as in any maps app: the target with its centre filled in while the map is on the person, the bare outline of the target once the map was moved away. The centre pops in with the spring when the map comes back.
 - **Focus**: 2 px Cône outline, 2 px offset, on every control.
 
 ### Chips and switches
 
-- **Chip** (`chip`): a Commande pill, 40 px tall, holding what is chosen and a small down arrow in Gravier. It opens the choice. In the panel of a wide screen it lies flat on Papier 2 instead.
+- **Chip** (`chip`): a Commande pill, 40 px tall (44 px in the row of controls of a computer), holding what is chosen and a small down arrow in Gravier. It opens the choice.
 - **Place chip**: pin or target icon in orange, the place name. Opens the place search.
-- **Fill-up chip** (phone): a pump icon in Gravier, the fuel, a thin upright line, then the litres written as the stepper writes them (the number in Big Shoulders, a quiet "L"). Its arrow turns over while its menu is open. When the fuel changes the chip takes its new width with a spring and the new word rises into place; the litres roll.
-- **Fill-up menu** (phone): a Papier panel with 28 px corners, 238 px wide, hanging 8 px under the fill-up chip, its right edge on the chip's. Two Papier 2 tracks, 6 px apart: the fuel switch, and under it the litres stepper. It grows out of the chip (from 86%, with a quick spring) and its two rows arrive in turn, 0.05 s apart; it leaves faster than it came (0.14 s). It opens with its values in place: nothing rolls until the person changes something.
-- **Fuel switch**: the three fuels side by side in a pill; the selected one sits on an Enseigne thumb that slides between them. In the fill-up menu on a phone, and across the panel on a wide screen.
-- **Litres stepper**: minus, the number and "L", plus, on a Papier 2 track with two round Papier buttons (44 px). The number rolls. The same one in the fill-up menu and in the settings; beside the fuel switch of a wide screen it is smaller (34 px buttons), as tall as the switch.
+- **Fill-up chip**: a pump icon in Gravier, the fuel, a thin upright line, then the litres written as the stepper writes them (the number in Big Shoulders, a quiet "L"). Its arrow turns over while its menu is open. When the fuel changes the chip takes its new width with a spring and the new word rises into place; the litres roll.
+- **Fill-up menu**: a Papier panel with 28 px corners, 238 px wide, hanging 8 px under the fill-up chip, its right edge on the chip's. Two Papier 2 tracks, 6 px apart: the fuel switch, and under it the litres stepper. It grows out of the chip (from 86%, with a quick spring) and its two rows arrive in turn, 0.05 s apart; it leaves faster than it came (0.14 s). It opens with its values in place: nothing rolls until the person changes something.
+- **Fuel switch**: the three fuels side by side in a pill; the selected one sits on an Enseigne thumb that slides between them. In the fill-up menu.
+- **Litres stepper**: minus, the number and "L", plus, on a Papier 2 track with two round Papier buttons (44 px). The number rolls. The same one in the fill-up menu and in the settings.
 - **Segmented control**: Papier 2 track, selected option on Enseigne. Used in settings and on the chart.
+- **View switch** (computer): two sides in a pill, "Liste" and "Fiches", each with its icon, in the column's head. The side in use sits on an Enseigne thumb that slides to the other (0.42 s, a slight overshoot). The track is a 9% tint of Asphalte, so it shows on the relief.
 - **Car size**: three vehicles from the icon sets: a small car, a car and an SUV. Each stands for a range of consumption; the highlighted one follows the number.
 
 ### List rows
 
 ![The list](docs/design/img/list.webp)
 
-Two lines per station: rank, badge, name, distance and town, price pill; under them a bar whose length is the savings, and the signed amount. The best row has a Cône rank and bar. The reference row shows an outlined "Référence" tag instead of an amount. The selected row sits on Papier 2. In an overview (see behaviour), rows are a single line with no bar and no amount. Distances are written "4,2 km" when measured by road and "≈ 4,2 km" when estimated. Under the last row, when distances are by road, "Routes © les contributeurs d’OpenStreetMap" (linked to OpenStreetMap's copyright page) is set like the source line.
+Two lines per station: rank, badge, name, distance and town, price pill; under them a bar whose length is the savings, and the signed amount. The best row has a Cône rank and bar. The reference row shows an outlined "Référence" tag instead of an amount. The selected row sits on Papier 2.
+
+On a computer the rows are the same, in the column, with a round chevron button at the end of the second line (in an overview, at the end of the row): the row selects, the button opens the details under it. The selected row is a raised white card (see Layout), and the price pill takes the colour of what the station is, as on its card: Cône for the best, outlined for the reference. In an overview the selected row has a second line: what the fill-up costs there in Big Shoulders 25 px, plain Asphalte ("66,55 $", then "pour ton plein / de 50 L" on two short lines in Gravier), and an outlined "Partir d'ici" button, 38 px, at its right end. In an overview (see behaviour), rows are a single line with no bar and no amount. Distances are written "4,2 km" when measured by road and "≈ 4,2 km" when estimated. Under the last row, when distances are by road, "Routes © les contributeurs d’OpenStreetMap" (linked to OpenStreetMap's copyright page) is set like the source line.
 
 ### Sheets and panels
 
-On a phone, a sheet rises from the bottom over a 42% black scrim, with a grab handle and a round close button; dragging it down closes it. On wide screens the same content is a floating panel beside the list, with no scrim.
+On a phone, a sheet rises from the bottom over a 42% black scrim, with a grab handle and a round close button; dragging it down closes it.
+
+On a computer nothing rises and nothing dims: what a control opens hangs beside that control, as a Papier panel with 28 px corners and the High shadow, and grows out of it (from 90%, with the quick spring of the fill-up menu; it leaves in 0.14 s). The place search, 360 px wide, hangs under the place chip. The settings, one column 372 px wide, hang under their button, right edges aligned, set a little tighter than on a phone so that they fit a short window. The price report, 344 px wide, sits beside the column of stations, level with the "Prix inexact ?" button that opened it. They are over the map only: none reaches the column.
+
+**On the map, with a mouse.** The price under the mouse grows a little (1.3 times; a light tag takes the look of a sign), and a small Papier tip with 14 px corners and the Low shadow stands above it: the station's badge (22 px), its name in bold over how far it is, and what it would save in Big Shoulders 20 px, in Gain or Perte ("Référence" in an outlined pill on the reference). The price of the station under the mouse in the column grows the same way. When the map does not show that station, a small Enseigne tag (Cône for the best fill-up) with its price and an arrow toward it waits at the edge of the map.
 
 ### Icons
 
@@ -392,5 +405,5 @@ The app icon is an upright fuel gauge: F on top, E at the bottom, an orange need
 - **Don't** write labels in capital letters or join facts with middle dots.
 - **Don't** use Gravier pâle for text that carries information.
 - **Don't** draw a curve through prices that never existed; the chart's ramps connect real prices only.
-- **Don't** cover the list or the selected card with another panel on wide screens.
+- **Don't** cover the column of stations with another panel on a computer, and don't move the map because something opened.
 - **Don't** show a brand as initials, draw a logo ourselves, or alter a real one: no recolouring, cropping, stretching or redrawing. The one exception is written down in `src/app/assets/logos/LOGOS.md`: Petro-Canada's leaf, shown without the name under it.
