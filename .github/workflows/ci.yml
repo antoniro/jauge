@@ -1,5 +1,5 @@
 # Checks every change to the code: formatting, lint, types, the tests, the build, and the main flows in a real browser.
-# On main, when everything passes, publishes the app to GitHub Pages (https://antoniro.github.io/jauge/).
+# On main, when everything passes, publishes the app to GitHub Pages (https://jauge.ca/).
 name: Checks
 
 on:
@@ -57,8 +57,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # the site lives under /jauge/ on github.io
-      - run: npx vite build --base /jauge/
+      # the site lives at the root of jauge.ca
+      - run: npx vite build --base /
       # the road tiles, built every three months by roads.yml and published as a release (docs/roads.md)
       - name: Add the road tiles
         env:
