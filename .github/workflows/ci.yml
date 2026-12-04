@@ -35,6 +35,14 @@ jobs:
       - run: npx playwright test --ignore-snapshots
         env:
           CI: 'true'
+      # what a failed browser test leaves behind: its page as text and a trace of every step
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Only what passed the checks is published.
   build-site:

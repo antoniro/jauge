@@ -19,6 +19,12 @@ export default defineConfig({
     timezoneId: 'America/Toronto',
     colorScheme: 'light',
     reducedMotion: 'reduce',
+    // A step that waits for something that never comes fails on its own, under its name, instead of using up
+    // the whole test timeout without saying where it was stuck.
+    actionTimeout: 10_000,
+    navigationTimeout: 15_000,
+    // on CI, what happened up to a failure is kept, to be read with `npx playwright show-trace`
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
   },
   webServer: {
     command: `npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
