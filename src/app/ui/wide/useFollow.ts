@@ -12,6 +12,17 @@ const FOLLOW_MS = 340
 /** How long the selected station takes to glide into view, in ms. */
 const GLIDE_MS = 260
 
+/**
+ * How far down `el` stands in what scrolls (from the top of its content), by its laid out box: not moved by a scale
+ * or a lean. A card's offsets are counted from its slot, which keeps room around it (styles/wide.css).
+ */
+export function topIn(scroller: HTMLElement, el: HTMLElement) {
+  let top = 0
+  for (let at: Element | null = el; at instanceof HTMLElement && at !== scroller; at = at.offsetParent)
+    top += at.offsetTop
+  return top
+}
+
 /** Puts what scrolls at `top`, at once. */
 const put = (scroller: HTMLElement, top: number) => scroller.scrollTo({ top, behavior: 'instant' })
 
@@ -33,8 +44,8 @@ interface Following {
   below: number
   /** nothing moves by itself: the column is put where it ends */
   still: boolean
-  /** not now: the two views are turning into each other */
-  paused: boolean
+  /** not now: the two views are turning into each other (read when something changes, not a reason to look again) */
+  paused: RefObject<boolean>
 }
 
 export function useFollow({
@@ -56,7 +67,7 @@ export function useFollow({
     const scroller = box.current
     was.current = { openId, activeId, box: scroller }
     const el = selector ? scroller?.querySelector<HTMLElement>(selector) : null
-    if (!scroller || !el || paused) return
+    if (!scroller || !el || paused.current) return
     const opening = openId === activeId && before.openId !== openId
     const folding = before.openId != null && before.openId !== openId
     // what is about to unfold is already in the page, closed: its details, and the strip of a row just selected
@@ -66,12 +77,12 @@ export function useFollow({
     const hidden = strip ? Math.max(0, strip.offsetHeight - (strip.parentElement?.offsetHeight ?? 0)) : 0
     const grows = still ? 0 : (details?.offsetHeight ?? 0) + hidden
     const height = el.offsetHeight
-    const from = el.offsetTop - scroller.scrollTop
+    const from = topIn(scroller, el) - scroller.scrollTop
     // where its top edge ends: where it is, unless its bottom would be out of view; never above what covers the top
     const to = Math.max(above, Math.min(from, scroller.clientHeight - below - height - grows))
     // another view was just put in the place of this one: it opens on the selected station
     if (still || before.box !== scroller) {
-      put(scroller, el.offsetTop - to)
+      put(scroller, topIn(scroller, el) - to)
       return
     }
     if (Math.abs(to - from) < 1 && !folding) return
@@ -86,7 +97,7 @@ export function useFollow({
       const t = Math.min(1, (performance.now() - started) / (grows ? FOLLOW_MS : GLIDE_MS))
       // in step with the unfolding itself; with nothing unfolding, a short glide
       const done = grows ? clamp((el.offsetHeight - height) / grows, 0, 1) : 1 - (1 - t) ** 3
-      const wanted = el.offsetTop - (from + (to - from) * (t === 1 ? 1 : done))
+      const wanted = topIn(scroller, el) - (from + (to - from) * (t === 1 ? 1 : done))
       if (Math.abs(scroller.scrollTop - wanted) > 0.5) put(scroller, wanted)
       if (t < 1) frame = requestAnimationFrame(step)
       else stop()

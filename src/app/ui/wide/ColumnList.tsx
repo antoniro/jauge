@@ -3,6 +3,7 @@
 // of a place, by posted price, and the selected row offers to start from its station.
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
+import { memo, useRef } from 'react'
 import { fmtMoney, fmtPrice } from '../../domain/format'
 import type { Shown } from '../../domain/looking'
 import { fillCents } from '../../domain/ranking'
@@ -17,6 +18,7 @@ import { LIVE_ROWS, listedIn, rankedRowName } from '../rows'
 import { OverviewRow, RankedRow, RoadCredit } from '../StationList'
 import { OverviewDetails, RankedDetails } from './RowDetails'
 import { Unfold } from './Unfold'
+import { useSkippedSize } from './useSkippedSize'
 
 interface Props {
   shown: Shown
@@ -32,8 +34,24 @@ interface Props {
   onDetails: (id: string) => void
 }
 
-export function ColumnList({ shown, settings, actions, activeId, openId, onStation, onDetails }: Props) {
+/**
+ * Drawn again only when what it shows changes: not when the column switches between its two views, which would cost
+ * the switch its first frames.
+ */
+export const ColumnList = memo(function ColumnList({
+  shown,
+  settings,
+  actions,
+  activeId,
+  openId,
+  onStation,
+  onDetails,
+}: Props) {
   const spring = useReducedMotion() ? STILL : SPRING
+  const rows = useRef<HTMLOListElement>(null)
+  // the rows out of view are skipped, at the height of a plain row (not the selected one, nor one with its details
+  // open, nor the one kept apart at the end)
+  useSkippedSize(rows, '--row-size', (li) => !li.matches('[data-on], [data-open], [data-kept]'))
   /** the row's place in the list: the selected one is raised, and its price on the map lights up with the row */
   const place = (id: string) => ({
     'data-row': id,
@@ -78,7 +96,7 @@ export function ColumnList({ shown, settings, actions, activeId, openId, onStati
   if (shown.kind === 'overview') {
     const { fuel, fillLitres } = settings
     return (
-      <ol className="station-list">
+      <ol ref={rows} className="station-list">
         {shown.stations.map((station, i) => {
           const { id } = station
           const price = station.prices[fuel]!
@@ -135,7 +153,7 @@ export function ColumnList({ shown, settings, actions, activeId, openId, onStati
   const hasCard = new Set(shown.cards.map((ranked) => ranked.station.id))
   return (
     <>
-      <ol className="station-list">
+      <ol ref={rows} className="station-list">
         {listedIn(shown).map((ranked, i) => {
           const { id } = ranked.station
           const rank = ranked === shown.kept ? null : i + 1
@@ -179,4 +197,4 @@ export function ColumnList({ shown, settings, actions, activeId, openId, onStati
       <RoadCredit shown={shown} />
     </>
   )
-}
+})

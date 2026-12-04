@@ -7,10 +7,10 @@
 //     another station is selected.
 //   - The place, the fill-up and the settings stay at the top of the map; what they open hangs under them, over
 //     the map only. The map never moves because something opened or closed.
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
-import type { AnimationPlaybackControls } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import type { RefObject } from 'react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { RankingShown } from '../domain/looking'
 import type { Town } from '../domain/places'
 import type { Station } from '../domain/station'
 import type { Reported } from '../state/screen'
@@ -32,20 +32,29 @@ import { PlaceChip, SettingsButton } from './TopControls'
 import { ColumnList } from './wide/ColumnList'
 import { MapHints } from './wide/MapHints'
 import { Popover, ReportPopover } from './wide/Popover'
-import { useFollow } from './wide/useFollow'
+import { topIn, useFollow } from './wide/useFollow'
+import { useSkippedSize } from './wide/useSkippedSize'
 import { useStationKeys } from './wide/useStationKeys'
 import type { View } from './wide/ViewSwitch'
 import { ViewSwitch } from './wide/ViewSwitch'
 import type { ColumnState } from './wide/viewMorph'
-import { morphs, viewMorph } from './wide/viewMorph'
+import { along, morphs, play, springPath, viewMorph } from './wide/viewMorph'
 import { Wordmark } from './Wordmark'
 
 /** How the list's panel unrolls from under the column's head, and rolls back up. */
-const MORPH = { type: 'spring', stiffness: 250, damping: 29, mass: 1 } as const
+const MORPH = { stiffness: 250, damping: 29, mass: 1 }
 /** The view the person chose themselves, kept between visits; until they choose, the window decides. */
 const VIEW_KEY = 'jauge.view'
 /** The cards are the view the column opens on when the window shows at least this many of them whole. */
 const CARDS_FROM = 3
+
+/**
+ * How far the list's panel is rolled up under the column's head, in px, once it has unrolled `v` of the way: at 0
+ * only the head shows (the cards stand on the map), at 1 the list goes down to the foot. `full` is the column's
+ * height. The panel only slides: up inside a frame that cuts it at the top of the column, the list sliding down in it
+ * as much, so that the list stays where it is and is only uncovered (styles/wide.css).
+ */
+const rolledUp = (full: number, v: number) => (full - WIDE.head) * (1 - clamp(v, 0, 1.02))
 
 function chosenView(): View | null {
   const kept = recall<unknown>(VIEW_KEY)
@@ -108,13 +117,21 @@ export function WideLayout(props: WideProps) {
   const list = useRef<HTMLDivElement>(null)
   const rail = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
-  /** how far the list's panel has unrolled: 0 = only the head (the cards stand on the map), 1 = down to the foot */
-  const unrolled = useMotionValue(listed ? 1 : 0)
+  const panel = useRef<HTMLElement>(null)
   const full = height - 2 * WIDE.edge
-  const panelHeight = useTransform(unrolled, (v) => WIDE.head + (full - WIDE.head) * clamp(v, 0, 1.02))
+  /** where the panel rests in the view in use */
+  const rolled = rolledUp(full, listed ? 1 : 0)
   const was = useRef<ColumnState>({ view, ranked: ranking != null, detailsOpen: openId != null })
-  const playing = useRef<AnimationPlaybackControls | null>(null)
-  const [morphing, setMorphing] = useState(false)
+  const column = useRef<HTMLElement>(null)
+  /**
+   * The two views are turning into each other. Kept out of React's state, and the column's `data-morph` set by hand:
+   * the copies go and the real cards or rows come back in the same frame (waiting for React to draw the column again
+   * left it empty for a moment), and nothing is drawn again for it.
+   */
+  const morphing = useRef(false)
+  const endMorph = useRef<(() => void) | null>(null)
+  /** while it plays: how far it is (0 the cards, 1 the list), for a switch back to start from there */
+  const reached = useRef<(() => number) | null>(null)
   useLayoutEffect(() => {
     const before = was.current
     was.current = { view, ranked: ranking != null, detailsOpen: openId != null }
@@ -123,11 +140,17 @@ export function WideLayout(props: WideProps) {
     const rows = list.current
     const cards = rail.current
     const copies = layer.current
-    playing.current?.stop()
-    const done = () => {
-      copies?.replaceChildren()
-      rows?.style.removeProperty('--rows-in')
-      setMorphing(false)
+    const box = column.current
+    const roll = panel.current
+    const from = reached.current?.() ?? (listed ? 0 : 1)
+    endMorph.current?.()
+    // the cards turn into rows, and back, only between the two views of a ranking (`morphs`)
+    const plays = !still && morphs(before, { view, ranked: ranking != null }) && !!(rows && cards && copies && roll)
+    // while it plays both views are laid out, to be measured (styles/wide.css): set before anything is read, so
+    // that one layout does
+    if (plays && box) {
+      box.dataset.morph = ''
+      morphing.current = true
     }
     // each view opens on the selected station: its row, or its card
     const find = (box: HTMLElement | null, name: string) =>
@@ -136,22 +159,41 @@ export function WideLayout(props: WideProps) {
       const top = find(rows, 'data-row')?.offsetTop ?? 0
       rows.scrollTop = top + WIDE.row > rows.clientHeight - 24 ? top - rows.clientHeight / 2 + WIDE.row / 2 : 0
     } else if (cards) {
-      const card = find(cards, 'data-slot')
-      const top = card?.offsetTop ?? 0
+      const card = find(cards, 'data-slot')?.querySelector<HTMLElement>('.station-card')
+      const top = card ? topIn(cards, card) : 0
       const hidden = top + (card?.offsetHeight ?? 0) > cards.clientHeight - 24
       cards.scrollTop = hidden ? top - WIDE.head - WIDE.railTop : 0
     }
-    // the cards turn into rows, and back, only between the two views of a ranking (`morphs`)
-    if (still || !morphs(before, { view, ranked: ranking != null }) || !rows || !cards || !copies) {
-      unrolled.jump(listed ? 1 : 0)
-      return done()
+    // (otherwise the panel is where its style puts it)
+    if (!plays || !rows || !cards || !copies || !box || !roll) return
+    const path = springPath(from, listed ? 1 : 0, MORPH)
+    // the rows are measured where the list shows them (the panel and the list may already rest rolled up, for the
+    // cards)
+    const [panelAt, listAt] = [roll.style.transform, rows.style.transform]
+    roll.style.transform = rows.style.transform = 'none'
+    const copied = viewMorph(cards, rows, copies, path)
+    roll.style.transform = panelAt
+    rows.style.transform = listAt
+    const playing = [
+      ...copied,
+      play(roll, path, (v) => ({ transform: `translateY(${-rolledUp(full, v)}px)` })),
+      play(rows, path, (v) => ({ transform: `translateY(${rolledUp(full, v)}px)` })),
+    ]
+    // the cards going are skipped once measured: their copies play them. (The rows going stay: the panel rolls up
+    // over them)
+    if (listed) box.dataset.morph = 'list'
+    const timed = playing[playing.length - 1]
+    reached.current = () => along(path, Number(timed.currentTime ?? 0))
+    endMorph.current = () => {
+      for (const one of playing) one.cancel()
+      copies.replaceChildren()
+      delete box.dataset.morph
+      morphing.current = false
+      reached.current = null
+      endMorph.current = null
     }
-    copies.replaceChildren()
-    const draw = viewMorph(cards, rows, copies)
-    setMorphing(true)
-    draw(unrolled.get())
-    playing.current = animate(unrolled, listed ? 1 : 0, { ...MORPH, onUpdate: draw, onComplete: done })
-  }, [view, listed, ranking, openId, unrolled, still, activeId])
+    timed.onfinish = () => endMorph.current?.()
+  }, [view, listed, ranking, openId, still, activeId, full])
 
   /** the stations the column shows, in its order: the arrow keys walk through them */
   const ids =
@@ -163,7 +205,7 @@ export function WideLayout(props: WideProps) {
   const escaped = activeId ? CSS.escape(activeId) : ''
   useFollow({
     box: listed ? list : rail,
-    selector: !activeId ? null : listed ? `[data-row="${escaped}"]` : `[data-slot="${escaped}"]`,
+    selector: !activeId ? null : listed ? `[data-row="${escaped}"]` : `[data-slot="${escaped}"] > .station-card`,
     detailsSelector: listed ? '.row-more .unfold-inner' : '.card-more-inner',
     startSelector: shown.kind === 'overview' ? '.row-start .unfold-inner' : undefined,
     activeId,
@@ -184,10 +226,10 @@ export function WideLayout(props: WideProps) {
   })
 
   const top = useRef<HTMLElement>(null)
-  const column = useRef<HTMLElement>(null)
   useLitFromMap(column)
+  // the cards out of view are skipped, at the height of a card with its details closed (they are all as tall)
+  useSkippedSize(rail, '--card-size', (slot) => !slot.querySelector('.station-card[data-open]'))
   const opener = (selector: string) => () => top.current?.querySelector<HTMLElement>(selector) ?? null
-  const rankOf = (id: string) => (ranking ? ranking.list.findIndex((ranked) => ranked.station.id === id) + 1 : 0)
 
   return (
     <>
@@ -234,7 +276,7 @@ export function WideLayout(props: WideProps) {
         </div>
       </header>
 
-      <aside ref={column} className="column" aria-label="Stations" data-view={view} data-morph={morphing || undefined}>
+      <aside ref={column} className="column" aria-label="Stations" data-view={view}>
         {/* first in the column: the keyboard reaches the two views before the stations they show */}
         <div className="column-head">
           <div>
@@ -250,55 +292,41 @@ export function WideLayout(props: WideProps) {
         </div>
         {/* the cards, one above the other: they stand on the map, and pass beneath the column's head and foot */}
         {ranking && (
-          <div ref={rail} className="column-rail" role="group" inert={listed} aria-label="Les meilleures stations">
-            {ranking.cards.map((ranked, i) => {
-              const { id } = ranked.station
-              return (
-                <div
-                  key={id}
-                  className="column-slot"
-                  data-slot={id}
-                  // its price on the map lights up with the card, as with its row
-                  onMouseEnter={() => pointed.set({ id, from: 'column' })}
-                  onMouseLeave={() => pointed.set(null)}
-                  // the keyboard on a card points at its station, as the mouse does (and as on a row)
-                  onFocus={(e) =>
-                    e.target.matches('.station-card:focus-visible') && pointed.set({ id, from: 'column' })
-                  }
-                  onBlur={(e) => e.target.matches('.station-card') && pointed.set(null)}
-                >
-                  <StationCard
-                    ranked={ranked}
-                    front={i === front}
-                    unfolded={screen.unfolded}
-                    settings={settings}
-                    shown={ranking}
-                    actions={actions}
-                    column={{
-                      rank: rankOf(id) || undefined,
-                      onStation: actions.inspect,
-                      onDetails: actions.toggleDetails,
-                    }}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        )}
-        {/* under the head, the list's panel: it rolls up under the head when the cards show */}
-        <motion.section className="column-panel" style={{ height: panelHeight }}>
-          <motion.div ref={list} className="column-list" inert={!listed} layoutScroll>
-            <ColumnList
-              shown={shown}
+          <div ref={rail} className="column-rail" role="group" aria-label="Les meilleures stations">
+            <RailCards
+              ranking={ranking}
+              front={front}
+              unfolded={screen.unfolded}
               settings={settings}
               actions={actions}
-              activeId={activeId}
-              openId={openId}
-              onStation={actions.inspect}
-              onDetails={actions.toggleDetails}
             />
-          </motion.div>
-        </motion.section>
+          </div>
+        )}
+        {/* under the head, the list's panel: it rolls up under the head when the cards show (`rolledUp`) */}
+        <div className="column-roll">
+          <section
+            ref={panel}
+            className="column-panel"
+            style={{ transform: rolled ? `translateY(${-rolled}px)` : undefined }}
+          >
+            <motion.div
+              ref={list}
+              className="column-list"
+              style={{ transform: rolled ? `translateY(${rolled}px)` : undefined }}
+              layoutScroll
+            >
+              <ColumnList
+                shown={shown}
+                settings={settings}
+                actions={actions}
+                activeId={activeId}
+                openId={openId}
+                onStation={actions.inspect}
+                onDetails={actions.toggleDetails}
+              />
+            </motion.div>
+          </section>
+        </div>
         {/* the copies that play the cards turning into rows (viewMorph): over the panel, under the head */}
         <div ref={layer} className="column-morph" aria-hidden inert />
         <SourceLine className="column-foot" outOfDateSince={outOfDateSince} />
@@ -318,3 +346,49 @@ export function WideLayout(props: WideProps) {
     </>
   )
 }
+
+interface RailProps {
+  ranking: RankingShown
+  front: number
+  unfolded: boolean
+  settings: LayoutProps['settings']
+  actions: LayoutProps['actions']
+}
+
+/**
+ * The cards of the column, one above the other. Drawn again only when what they show changes: not when the column
+ * switches between its two views, which would cost the switch its first frames.
+ */
+const RailCards = memo(function RailCards({ ranking, front, unfolded, settings, actions }: RailProps) {
+  return ranking.cards.map((ranked, i) => {
+    const { id } = ranked.station
+    const rank = ranking.list.findIndex((listed) => listed.station.id === id) + 1
+    return (
+      <div
+        key={id}
+        className="column-slot"
+        data-slot={id}
+        // its price on the map lights up with the card, as with its row
+        onMouseEnter={() => pointed.set({ id, from: 'column' })}
+        onMouseLeave={() => pointed.set(null)}
+        // the keyboard on a card points at its station, as the mouse does (and as on a row)
+        onFocus={(e) => e.target.matches('.station-card:focus-visible') && pointed.set({ id, from: 'column' })}
+        onBlur={(e) => e.target.matches('.station-card') && pointed.set(null)}
+      >
+        <StationCard
+          ranked={ranked}
+          front={i === front}
+          unfolded={unfolded}
+          settings={settings}
+          shown={ranking}
+          actions={actions}
+          column={{
+            rank: rank || undefined,
+            onStation: actions.inspect,
+            onDetails: actions.toggleDetails,
+          }}
+        />
+      </div>
+    )
+  })
+})

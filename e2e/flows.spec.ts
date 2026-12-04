@@ -2560,7 +2560,8 @@ test.describe('on a wide screen', () => {
     expect(over.bottom).toBeGreaterThanOrEqual(price.top - 14)
     const row = page.locator(`.station-list li[data-row="${one.id}"]`)
     await expect(row).toHaveAttribute('data-hover')
-    await expect(tip.locator('b')).toHaveText(await row.locator('.list-row-main b').innerText())
+    // (its row may be out of view, skipped: what it says is read from the page, not from what is drawn)
+    await expect(tip.locator('b')).toHaveText((await row.locator('.list-row-main b').textContent()) ?? '-')
     // the mouse on a row: its price on the map stands out; the map has not moved
     const dot = await page.locator('.position-dot').boundingBox()
     await rows(page).nth(1).hover()

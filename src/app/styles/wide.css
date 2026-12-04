@@ -378,18 +378,30 @@
 .column > * {
   pointer-events: auto;
 }
-/* the list's panel; as cards, all that is left of it is under the head (the cards stand on the map, as on the phone) */
-.column-panel {
+/* The list's panel; as cards, all that is left of it is under the head (the cards stand on the map, as on the phone).
+   It rolls up and down by sliding only (WideLayout, `rolledUp`): inside this frame, which cuts it at the top of the
+   column and leaves room for its shadow on the other sides, while the list slides the other way in it */
+.column > .column-roll {
   position: absolute;
   z-index: 2;
   top: 0;
-  left: 0;
-  right: 0;
+  left: -60px;
+  right: -60px;
+  bottom: -80px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.column-panel {
+  position: absolute;
+  top: 0;
+  left: 60px;
+  right: 60px;
+  bottom: 80px;
   border-radius: 26px;
   background: var(--floor);
   box-shadow: var(--shadow-2);
   overflow: hidden;
-  will-change: height;
+  pointer-events: auto;
 }
 
 /* ---------- its head: the name and the two views, then the count ---------- */
@@ -419,6 +431,17 @@
 }
 .column[data-view='list'] .column-head {
   box-shadow: 0 1px 0 var(--line);
+}
+/* the part of the panel's shadow above the column, which the panel's frame cuts off: the head casts it instead */
+.column-head::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 26px;
+  box-shadow: var(--shadow-2);
+  clip-path: inset(-80px -80px 100% -80px);
+  pointer-events: none;
 }
 .column:not([data-view='list']) .column-head {
   border-radius: 26px;
@@ -588,6 +611,14 @@
 .column .station-list li[data-on],
 .column .station-list li[data-on] + li {
   background-image: none;
+}
+/* A row out of view is skipped: not laid out, not drawn, until it comes near. Whatever moves in the list (details
+   unfolding, the rows sliding to a new rank) then only costs the few rows in view. Skipped, a row keeps the height
+   it had, or, never drawn yet, the height of a row (measured on one in view: wide/ColumnList), so that the list is
+   as tall as it is and nothing jumps when they come in */
+.column .station-list > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--row-size, 114px);
 }
 /* the selected station when it is not one of the ranked ones: last, a little apart, without a rank */
 .column .station-list li[data-kept] {
@@ -835,6 +866,20 @@
 .column-slot {
   flex: none;
   transition: translate 0.24s var(--spring);
+  /* A card out of view is skipped, as a row of the list is (wide/useSkippedSize). Skipped or not, nothing of it may
+     show past its slot: the slot keeps room around the card for its label above it, its shadow and the lean under
+     the mouse, room it gives back to the cards around it. Only the card answers the mouse there */
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--card-size, 221px);
+  margin: -18px -30px -30px calc(-1 * var(--wide-edge));
+  padding: 18px 30px 30px var(--wide-edge);
+  pointer-events: none;
+}
+.column-slot > * {
+  pointer-events: auto;
+}
+.column-rail:has(.station-card[data-open]) > .column-slot {
+  will-change: transform;
 }
 .column-slot .station-card,
 .morph-box .station-card {
@@ -851,12 +896,12 @@
     box-shadow 0.2s;
 }
 .column-slot .station-card:not([data-on]),
-.morph-box:not([data-on]) > .station-card {
+.morph-box:not([data-on]) .station-card {
   --surface: var(--rest);
   --surface-2: var(--rest-2);
 }
 .column-slot .station-card[data-on],
-.morph-box[data-on] > .station-card {
+.morph-box[data-on] .station-card {
   --surface: var(--lit);
   --surface-2: var(--lit-2);
 }
@@ -993,21 +1038,25 @@
   font-size: 28px;
 }
 
-/* which of the two views is in view; while one turns into the other, copies play it (wide/viewMorph) */
-.column:not([data-view='cards']) .column-rail,
-.column[data-morph] .column-rail {
-  visibility: hidden;
-}
+/* which of the two views is in view; while one turns into the other, copies play it (wide/viewMorph).
+   The view out of use is skipped whole (content-visibility): it is not drawn, cannot be reached with the keyboard or
+   the mouse, and is left out for screen readers. Switching costs one element, where hiding it element by element
+   (visibility, inert) restyled the two thousand of the other view. While the copies play, both views are laid out,
+   to be measured, and only what the copies stand for is see-through (opacity changes nothing inside); the cards
+   going are skipped once measured (WideLayout sets `data-morph` to 'list') */
+.column:not([data-view='cards']):not([data-morph]) .column-rail,
 .column:not([data-view='list']):not([data-morph]) .column-list {
-  visibility: hidden;
+  content-visibility: hidden;
+}
+.column[data-morph] .column-rail {
+  opacity: 0;
+  pointer-events: none;
+}
+.column[data-morph='list'] .column-rail {
+  content-visibility: hidden;
 }
 .column[data-morph] .station-list li.has-card {
-  visibility: hidden;
-}
-.column[data-morph] .station-list li:not(.has-card),
-.column[data-morph] .list-credit {
-  opacity: var(--rows-in, 0);
-  translate: 0 calc((1 - var(--rows-in, 0)) * 22px);
+  opacity: 0;
 }
 .column-morph {
   z-index: 3;
@@ -1018,39 +1067,56 @@
 .column > .column-morph {
   pointer-events: none;
 }
-/* a resting card on its way to a flat row (--flat goes from 0 to 1), or back; the selected one stays lit */
+/* A resting card on its way to a flat row, or back; the selected one stays lit. Every part of it is drawn once and
+   only moved, stretched and faded (wide/viewMorph): its shadow, the card's paper and the row's (the floor's colour
+   for a resting card), the card's face in a window that cuts it where the box ends, and the row's face */
 .morph-box {
   position: absolute;
   top: 0;
   left: 0;
-  background: color-mix(in oklab, var(--floor) calc(var(--flat, 0) * 100%), var(--rest));
-  will-change: transform, width, height;
 }
-.morph-box[data-on] {
-  background: var(--lit);
-}
-.morph-box > i {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--shadow-2);
-}
-.morph-box > .station-card,
-.morph-box > .list-row-wrap {
+.morph-box > *,
+.morph-cut > .station-card {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
 }
-.morph-box > .station-card {
+.morph-shade {
+  box-shadow: var(--shadow-2);
+}
+.morph-paper {
+  background: var(--rest);
+}
+.morph-box[data-on] > .morph-paper {
+  background: var(--lit);
+}
+.morph-paper[data-floor] {
+  background: var(--floor);
+}
+.morph-box > .morph-cut {
+  top: -20px;
+  left: -20px;
+  overflow: hidden;
+}
+.morph-cut > .station-card {
+  top: 20px;
+  left: 20px;
   background: none;
   box-shadow: none;
 }
-.morph-box > .station-card,
-.morph-box > .list-row-wrap,
+.morph-box .station-card,
+.morph-box .list-row-wrap,
 .morph-box * {
   transition: none !important;
   animation: none !important;
+}
+
+/* Few layers of their own: the GPU keeps one for each, and every frame of any motion in the column pays for all of
+   them. The rolling digits and the rows' bars only move for a moment: they do without (the phone keeps them) */
+.wide .odometer-strip,
+.wide .list-row-bar i {
+  will-change: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

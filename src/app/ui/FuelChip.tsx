@@ -126,11 +126,17 @@ export function FuelChip({ fuel, litres, onFuel, onLitres, onOpen }: Props) {
     transition: still ? STILL : { ...POP, delay: 0.04 + i * 0.05 },
   })
 
+  // The chip changes size only with what it says, or opened: only then does it measure itself and what is in it.
+  // Measuring on every drawing of the screen around it measured the whole page (motion measures every element with
+  // a layout animation at once), in the middle of other motions
+  const dependency = `${shown} ${litres} ${open}`
+
   return (
     <div ref={root} className="fuel-picker" data-open={open || undefined}>
       <motion.button
         ref={chip}
         layout
+        layoutDependency={dependency}
         transition={still ? STILL : POP}
         style={{ borderRadius: 20 }}
         className="chip fuel-chip"
@@ -142,7 +148,7 @@ export function FuelChip({ fuel, litres, onFuel, onLitres, onOpen }: Props) {
           setOpen(!open)
         }}
       >
-        <motion.span layout="position" className="chip-icon">
+        <motion.span layout="position" layoutDependency={dependency} className="chip-icon">
           <IconPump />
         </motion.span>
         <span className="fuel-chip-word">
@@ -150,6 +156,7 @@ export function FuelChip({ fuel, litres, onFuel, onLitres, onOpen }: Props) {
             <motion.span
               key={shown}
               layout="position"
+              layoutDependency={dependency}
               initial={still ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               // the old word only fades, and fast: the chip is already changing width around it
@@ -161,14 +168,14 @@ export function FuelChip({ fuel, litres, onFuel, onLitres, onOpen }: Props) {
           </AnimatePresence>
         </span>
         {/* the same thin line as between a distance and a town in the list */}
-        <motion.i layout="position" className="fuel-chip-rule" />
-        <motion.span layout="position" className="fuel-chip-litres">
+        <motion.i layout="position" layoutDependency={dependency} className="fuel-chip-rule" />
+        <motion.span layout="position" layoutDependency={dependency} className="fuel-chip-litres">
           <b>
             <Odometer value={String(litres)} settled />
           </b>
           L
         </motion.span>
-        <motion.span layout="position" className="chip-arrow">
+        <motion.span layout="position" layoutDependency={dependency} className="chip-arrow">
           <IconDown />
         </motion.span>
       </motion.button>
