@@ -49,11 +49,19 @@ How many litres the person plans to buy on this stop. It defaults to 50 L and th
 _Avoid_: Tank size, tank capacity
 
 **Fuel consumption**:
-How much fuel the person's vehicle uses, in litres per 100 km. It defaults to 8 L/100 km and the person can change it.
+How much fuel the person's vehicle uses, in litres per 100 km. It defaults to 8 L/100 km on average and the person can change it. It is also known, or worked out, for town and highway driving apart: a regular car burns 1.32 times more in town than on the highway, and the average is 55 % town and 45 % highway, as in Natural Resources Canada's ratings; the person can set both (a hybrid burns less in town).
 _Avoid_: Mileage, efficiency, MPG
 
+**Road distance**:
+How far a Station is from the Starting point by road: the length of the fastest route, the one a GPS app picks, measured on the phone from OpenStreetMap's roads. Part of it is highway driving (roads driven at 80 km/h or more), the rest town driving. Written without "≈".
+_Avoid_: Driving distance, route length, real distance
+
+**Estimated distance**:
+A Station's distance when no Road distance is known: the straight line multiplied by 1.3. Always written with "≈", and its driving burns the average Fuel consumption.
+_Avoid_: Approximate distance, straight-line distance (that is the line before the 1.3)
+
 **Search radius**:
-How far around the Starting point the app looks for Stations to rank (and, in an Overview, how far around the middle of the Place it lists them). It defaults to 10 km, widens to 25 km when fewer than 5 Stations are found, and the person can change it. When the Reference station is picked or lies beyond it, the Stations compared reach past the Reference station by the same distance, but never past the farthest a Reference station can be.
+How far around the Starting point the app looks for Stations to rank, by Road distance (and, in an Overview, how far around the middle of the Place it lists them, by Estimated distance). It defaults to 10 km, widens to 25 km when fewer than 5 Stations are found, and the person can change it. When the Reference station is picked or lies beyond it, the Stations compared reach past the Reference station by the same distance, but never past the farthest a Reference station can be.
 _Avoid_: Range, zone, area
 
 **Reference station**:
@@ -61,7 +69,7 @@ The Station every other one is compared against: the one the person would have g
 _Avoid_: Baseline station, default station, nearest
 
 **Detour cost**:
-What the extra driving to reach a Station costs, compared with going to the Reference station, counting the trip there and back. It is negative for a Station closer than the Reference station: the driving saved.
+What the extra driving to reach a Station costs, compared with going to the Reference station, counting the trip there and back: the litres it burns (town and highway kilometres each at their own Fuel consumption), at the Reference station's Posted price. It is negative for a Station closer than the Reference station, or reached on roads that burn less: the driving saved.
 _Avoid_: Travel cost, driving cost
 
 **Real savings**:

@@ -42,13 +42,13 @@ Decided for the first version:
 - A reference station: the closest one by default, or one the person picks. See `docs/design/behaviour.md`.
 - Looking at another place without pretending the person is there.
 - Each station's details: where the savings come from, its other fuels, its price history, directions, and a way to report a wrong price to the Régie.
-- Settings: fuel, fill volume, vehicle consumption, search radius, directions app, language, theme.
+- Settings: fuel, fill volume, vehicle consumption (on average, or in town and on the highway), search radius, directions app, language, theme.
 - Works on phones and on wide screens.
 
 Constraints:
 
 - Usable within 1 second on a three-year-old mid-range Android phone; 60 frames per second; every animation can be skipped; reduced-motion users get simple fades.
-- Distances are straight-line distance multiplied by 1.3 and always shown with "≈". Real driving distance is not decided yet.
+- Distances are road distances, the fastest route as a GPS app picks it, measured on the phone from OpenStreetMap's roads, which a GitHub job refreshes every three months (`docs/adr/0008`). Where none is known, the estimate (straight line × 1.3) is shown with "≈". The detour's fuel counts town and highway driving apart (`docs/adr/0009`).
 - The Régie publishes no price history. Jauge collects its own, starting the day its job first runs, and says "since <date>" where history is short.
 - Visits are counted only with a cookieless counter, mentioned in the privacy note.
 
@@ -56,7 +56,6 @@ Open:
 
 - How long to keep detailed price history (every change is kept for now; see `docs/data.md`).
 - Which service provides place search and official boundaries for area prices.
-- Whether distances should come from a routing service.
 
 Terms used in the code, the interface and these documents are defined in `GLOSSARY.md`.
 
