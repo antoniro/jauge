@@ -25,12 +25,16 @@ CAR_HIGHWAYS = {
     'motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link',
     'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'service',
 }
+# Every tag profile.mjs reads, the ones for one direction (`:forward`, `:backward`) too (profile.test.mjs checks it).
 WAY_KEYS = (
     'highway', 'junction', 'oneway', 'oneway:vehicle', 'oneway:motor_vehicle', 'oneway:motorcar',
-    'maxspeed', 'maxspeed:forward', 'maxspeed:backward', 'maxspeed:advisory',
-    'source:maxspeed', 'maxspeed:type', 'access', 'vehicle', 'motor_vehicle', 'motorcar', 'service', 'surface',
-    'tracktype', 'smoothness', 'width', 'lanes', 'area', 'side_road', 'impassable', 'status', 'construction', 'proposed',
-    'route',
+    'maxspeed', 'maxspeed:forward', 'maxspeed:backward', 'maxspeed:advisory', 'maxspeed:advisory:forward',
+    'maxspeed:advisory:backward', 'source:maxspeed', 'source:maxspeed:forward', 'source:maxspeed:backward',
+    'maxspeed:type', 'maxspeed:type:forward', 'maxspeed:type:backward',
+    'access', 'access:forward', 'access:backward', 'vehicle', 'vehicle:forward', 'vehicle:backward',
+    'motor_vehicle', 'motor_vehicle:forward', 'motor_vehicle:backward', 'motorcar', 'motorcar:forward',
+    'motorcar:backward', 'service', 'surface', 'tracktype', 'smoothness', 'width', 'lanes', 'area', 'side_road',
+    'impassable', 'status', 'construction', 'proposed', 'route',
 )
 NODE_KEYS = ('barrier', 'access', 'vehicle', 'motor_vehicle', 'motorcar', 'bollard', 'kerb', 'highway')
 

@@ -74,11 +74,12 @@ jobs:
           version=$(node -p "require(process.env.RUNNER_TEMP + '/roads/index.json').version")
           file="$RUNNER_TEMP/roads-$version.tar.gz"
           tar -czf "$file" -C "$RUNNER_TEMP/roads" .
+          # the version is the date of the OpenStreetMap data and a fingerprint of the tiles: a release that exists
+          # already holds these very tiles, and is never replaced (phones may be reading it)
           if gh release view "roads-$version" > /dev/null 2>&1; then
-            # the same OpenStreetMap data built again (a run by hand): the file is replaced
-            gh release upload "roads-$version" "$file" --clobber
+            echo "Road tiles $version are already published."
           else
             gh release create "roads-$version" "$file" --title "Road tiles $version" \
-              --notes "Quebec's roads from OpenStreetMap data of $version (© OpenStreetMap contributors, ODbL), for the app's road distances. See docs/roads.md."
+              --notes "Quebec's roads from OpenStreetMap data of ${version%-*} (© OpenStreetMap contributors, ODbL), for the app's road distances. See docs/roads.md."
           fi
           gh workflow run ci.yml --ref main

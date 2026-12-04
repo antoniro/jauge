@@ -77,6 +77,11 @@ const SMOOTHNESS_SPEEDS = { intermediate: 80, bad: 40, very_bad: 20, horrible: 1
 
 /** OSRM: who may use a road, most specific first. */
 const ACCESS_KEYS = ['motorcar', 'motor_vehicle', 'vehicle', 'access']
+/**
+ * Closed to cars. OSRM lets a route start or end on "private", "delivery" and "customers" roads, never pass through;
+ * without a search that can tell the ends of a route from its middle, they are left out too. "destination" (no
+ * through traffic), which ordinary streets often carry, is kept.
+ */
 const ACCESS_BLACKLIST = new Set([
   'no',
   'agricultural',
@@ -87,11 +92,6 @@ const ACCESS_BLACKLIST = new Set([
   'private',
   'delivery',
 ])
-/**
- * OSRM lets a route start or end on these, never pass through. Without a search that can tell the ends of a route
- * from its middle, they are left out, except "destination" (no through traffic), which ordinary streets often carry.
- */
-const RESTRICTED = new Set(['private', 'delivery', 'customers'])
 /** OSRM: service roads closed to cars. Parking aisles, driveways and drive-throughs are left out to keep tiles small. */
 const SERVICE_LEFT_OUT = new Set([
   'emergency_access',
@@ -177,9 +177,8 @@ export function carWay(tags) {
   // OSRM access, per direction
   const forwardAccess = directional(tags, ACCESS_KEYS, 'forward')
   const backwardAccess = directional(tags, ACCESS_KEYS, 'backward')
-  const closed = (access) => access != null && (ACCESS_BLACKLIST.has(access) || RESTRICTED.has(access))
-  let forward = !closed(forwardAccess)
-  let backward = !closed(backwardAccess)
+  let forward = !ACCESS_BLACKLIST.has(forwardAccess)
+  let backward = !ACCESS_BLACKLIST.has(backwardAccess)
 
   // OSRM oneway: the most specific tag, then the implied one-ways (motorways, roundabouts)
   const oneway =
