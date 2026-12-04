@@ -1,0 +1,341 @@
+// The road network around the person, put together from tiles, and the one search that gives every station's road
+// distance from where they start: the fastest route, as a GPS app picks it (docs/adr/0008).
+//
+// Runs in the worker (worker.ts) and in the build script (scripts/roads/build.mjs), which is why it imports with
+// file extensions and nothing from the rest of the app.
+import type { RawTile } from './tile.ts'
+import { CLASS_MASK, FIRST_STREET_CLASS, HIGHWAY, ONEWAY, UNITS, chordM, neighbour, tileKey } from './tile.ts'
+
+interface LatLon {
+  lat: number
+  lon: number
+}
+
+export interface Network {
+  /** junctions */
+  V: number
+  lat: Int32Array
+  lon: Int32Array
+  /** junctions where a road leaves the area covered */
+  border: Uint32Array
+  /** edges, each from its first end `eu` to its second `ev` */
+  E: number
+  eu: Int32Array
+  ev: Int32Array
+  /** metres */
+  len: Float32Array
+  flags: Uint8Array
+  /** km/h the route is chosen by */
+  rate: Uint8Array
+  /** the moves a car can make from each junction (CSR): edges `eid[k]` to `to[k]` for k in off[v]..off[v+1] */
+  off: Uint32Array
+  to: Int32Array
+  eid: Int32Array
+  /** where each tile's edges start in `eu`/`ev`: a station matched to a tile's edge when the tiles were built */
+  firstEdge: Map<string, number>
+  /** the edges near each cell of a coarse grid, to find the road next to a point */
+  cells: Map<number, number[]>
+}
+
+/** Grid cells for finding the nearest road: 0.005 degree (about 500 m). */
+const CELL = 0.005 * UNITS
+const cellKey = (cx: number, cy: number) => cx * 100003 + cy
+
+/** Puts tiles together. An edge to a tile that is not among them is left out. */
+export function assemble(tiles: RawTile[]): Network {
+  const firstVertex = new Map<string, number>()
+  const firstEdge = new Map<string, number>()
+  let V = 0
+  let E = 0
+  for (const t of tiles) {
+    firstVertex.set(tileKey(t.x, t.y), V)
+    firstEdge.set(tileKey(t.x, t.y), E)
+    V += t.lat.length
+    E += t.from.length
+  }
+  const lat = new Int32Array(V)
+  const lon = new Int32Array(V)
+  const eu = new Int32Array(E)
+  const ev = new Int32Array(E)
+  const len = new Float32Array(E)
+  const flags = new Uint8Array(E)
+  const rate = new Uint8Array(E)
+  const borders: number[] = []
+  for (const t of tiles) {
+    const v0 = firstVertex.get(tileKey(t.x, t.y))!
+    const e0 = firstEdge.get(tileKey(t.x, t.y))!
+    lat.set(t.lat, v0)
+    lon.set(t.lon, v0)
+    flags.set(t.flags, e0)
+    rate.set(t.rate, e0)
+    for (const b of t.border) borders.push(v0 + b)
+    for (let e = 0; e < t.from.length; e++) {
+      eu[e0 + e] = v0 + t.from[e]
+      if (t.toTile[e] < 0) ev[e0 + e] = v0 + t.to[e]
+      else {
+        const [dx, dy] = neighbour(t.toTile[e])
+        const base = firstVertex.get(tileKey(t.x + dx, t.y + dy))
+        ev[e0 + e] = base == null ? -1 : base + t.to[e]
+      }
+    }
+    len.set(t.extra, e0)
+  }
+  // lengths once every junction is placed: the chord, plus what the tile says the road adds to it
+  for (let e = 0; e < E; e++) {
+    const u = eu[e]
+    const w = ev[e]
+    if (w >= 0) len[e] += Math.round(chordM(lat[u], lon[u], lat[w], lon[w]))
+  }
+
+  // the moves: along each edge, and back unless it is one-way
+  const off = new Uint32Array(V + 1)
+  for (let e = 0; e < E; e++) {
+    if (ev[e] < 0) continue
+    off[eu[e] + 1]++
+    if (!(flags[e] & ONEWAY)) off[ev[e] + 1]++
+  }
+  for (let v = 0; v < V; v++) off[v + 1] += off[v]
+  const fill = off.slice(0, V)
+  const to = new Int32Array(off[V])
+  const eid = new Int32Array(off[V])
+  for (let e = 0; e < E; e++) {
+    if (ev[e] < 0) continue
+    let k = fill[eu[e]]++
+    to[k] = ev[e]
+    eid[k] = e
+    if (!(flags[e] & ONEWAY)) {
+      k = fill[ev[e]]++
+      to[k] = eu[e]
+      eid[k] = e
+    }
+  }
+
+  const cells = new Map<number, number[]>()
+  for (let e = 0; e < E; e++) {
+    if (ev[e] < 0) continue
+    const a = eu[e]
+    const b = ev[e]
+    const x1 = Math.floor(Math.max(lon[a], lon[b]) / CELL)
+    const y1 = Math.floor(Math.max(lat[a], lat[b]) / CELL)
+    for (let cx = Math.floor(Math.min(lon[a], lon[b]) / CELL); cx <= x1; cx++)
+      for (let cy = Math.floor(Math.min(lat[a], lat[b]) / CELL); cy <= y1; cy++) {
+        const key = cellKey(cx, cy)
+        const list = cells.get(key)
+        if (list) list.push(e)
+        else cells.set(key, [e])
+      }
+  }
+  return { V, lat, lon, border: Uint32Array.from(borders), E, eu, ev, len, flags, rate, off, to, eid, firstEdge, cells }
+}
+
+/** A point put on the road: edge `e`, `t` of the way from its first end to its second, `offM` metres from the point. */
+export interface Snap {
+  e: number
+  t: number
+  offM: number
+}
+
+/** How far from a street a person or a station can be for a motorway beside them to be ignored. */
+export const STREET_WITHIN_M = 150
+
+/**
+ * The nearest road to a point, on the straight chord of its edges. Motorways and expressways only when no other road
+ * is within 150 m: someone standing beside the autoroute is on the street next to it. Null when no road is near
+ * (within about 3 km).
+ */
+export function snap(net: Network, p: LatLon): Snap | null {
+  const street = nearest(net, p, true)
+  return street && street.offM <= STREET_WITHIN_M ? street : (nearest(net, p, false) ?? street)
+}
+
+function nearest(net: Network, p: LatLon, streetsOnly: boolean): Snap | null {
+  const plat = p.lat * UNITS
+  const plon = p.lon * UNITS
+  // metres per unit, around the point
+  const ky = 1.11195
+  const kx = ky * Math.cos((p.lat * Math.PI) / 180)
+  const cx = Math.floor(plon / CELL)
+  const cy = Math.floor(plat / CELL)
+  let best: Snap | null = null
+  // rings of cells outward; a ring further out cannot hold a road closer than one already found in a nearer ring
+  for (let r = 0; r <= 6; r++) {
+    if (best && best.offM < (r - 1) * CELL * Math.min(kx, ky)) break
+    for (let x = cx - r; x <= cx + r; x++)
+      for (let y = cy - r; y <= cy + r; y++) {
+        if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue
+        for (const e of net.cells.get(cellKey(x, y)) ?? []) {
+          if (streetsOnly && (net.flags[e] & CLASS_MASK) < FIRST_STREET_CLASS) continue
+          const a = net.eu[e]
+          const b = net.ev[e]
+          const ax = (net.lon[a] - plon) * kx
+          const ay = (net.lat[a] - plat) * ky
+          const dx = (net.lon[b] - plon) * kx - ax
+          const dy = (net.lat[b] - plat) * ky - ay
+          const L = dx * dx + dy * dy
+          const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0
+          const offM = Math.hypot(ax + t * dx, ay + t * dy)
+          if (!best || offM < best.offM) best = { e, t, offM }
+        }
+      }
+  }
+  return best
+}
+
+/** A station's road distance: the length of the fastest route to it, and how much of it is highway driving. */
+export interface Reached {
+  km: number
+  highwayKm: number
+}
+
+/** The service road classes: a station's own lane, often drawn one-way. */
+const SERVICE_CLASS = 13
+/** Faster than any road is driven, km/h: a route out of the area covered cannot be quicker than this. */
+const TOP_KMH = 120
+/** Leaving the area and coming back in closer than this, in metres, is turning around, not going around. */
+const U_TURN_M = 500
+
+/**
+ * The fastest route from `start` to each target, by the speeds in the tiles. A target is null when no route was
+ * found among the tiles given, or when a route through a road leaving the area covered (Quebec) might be faster:
+ * the tiles do not know the roads out there, so the answer would be a guess.
+ * A station on a one-way service road (its own lane) is reached from either end: people drive in from the street.
+ */
+export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (Reached | null)[] {
+  const { V, eu, ev, len, flags, rate, off, to, eid } = net
+  const time = (e: number) => len[e] / rate[e]
+  const cost = new Float64Array(V).fill(Infinity)
+  const dist = new Float64Array(V)
+  const fast = new Float64Array(V)
+  const done = new Uint8Array(V)
+  const heap = new Heap()
+  const isFast = (e: number) => (flags[e] & HIGHWAY ? 1 : 0)
+
+  // leaving the start along its edge: forward, and backward unless it is one-way
+  const s = start.e
+  const seed = (v: number, part: number) => {
+    const c = time(s) * part
+    if (c < cost[v]) {
+      cost[v] = c
+      dist[v] = len[s] * part
+      fast[v] = len[s] * part * isFast(s)
+      heap.push(c, v)
+    }
+  }
+  seed(ev[s], 1 - start.t)
+  if (!(flags[s] & ONEWAY)) seed(eu[s], start.t)
+
+  // stop once both ends of every target's edge are settled
+  const wanted = new Set<number>()
+  for (const t of targets)
+    if (t) {
+      wanted.add(eu[t.e])
+      if (ev[t.e] >= 0) wanted.add(ev[t.e])
+    }
+  let left = wanted.size
+  const borderAt = new Set(net.border)
+  const borders: number[] = []
+  while (heap.size && left) {
+    const u = heap.pop()
+    if (done[u]) continue
+    done[u] = 1
+    if (wanted.has(u)) left--
+    if (borderAt.has(u)) borders.push(u)
+    for (let k = off[u]; k < off[u + 1]; k++) {
+      const v = to[k]
+      const e = eid[k]
+      const c = cost[u] + time(e)
+      if (c < cost[v]) {
+        cost[v] = c
+        dist[v] = dist[u] + len[e]
+        fast[v] = fast[u] + len[e] * isFast(e)
+        heap.push(c, v)
+      }
+    }
+  }
+
+  /**
+   * Could a route that leaves the area at border junction `b`, comes back in at another one `c`, and drives on to
+   * junction `at`, beat `best`? Out there it is counted at the fastest speed there is, in a straight line; back in,
+   * at least what our own route gains between `c` and `at` (or the straight line, whichever is longer).
+   */
+  const outsideFaster = (best: number, at: number) => {
+    for (const b of borders)
+      for (const c of net.border) {
+        const outM = chordM(net.lat[b], net.lon[b], net.lat[c], net.lon[c])
+        // out and straight back in (the other side of a divided road) is a U-turn, not a way around
+        if (outM < U_TURN_M) continue
+        const out = outM / TOP_KMH
+        const back = Math.max(chordM(net.lat[c], net.lon[c], net.lat[at], net.lon[at]) / TOP_KMH, best - cost[c])
+        if (cost[b] + out + back < best) return true
+      }
+    return false
+  }
+
+  return targets.map((target) => {
+    if (!target) return null
+    const e = target.e
+    const twoWay = !(flags[e] & ONEWAY) || (flags[e] & CLASS_MASK) === SERVICE_CLASS
+    let best = { cost: Infinity, m: 0, fastM: 0 }
+    const via = (v: number, part: number) => {
+      const c = cost[v] + time(e) * part
+      if (c < best.cost) best = { cost: c, m: dist[v] + len[e] * part, fastM: fast[v] + len[e] * part * isFast(e) }
+    }
+    via(eu[e], target.t)
+    if (twoWay) via(ev[e], 1 - target.t)
+    // on the start's own edge: straight along it, when its direction allows
+    if (e === s && (target.t >= start.t || twoWay)) {
+      const part = Math.abs(target.t - start.t)
+      if (time(e) * part < best.cost)
+        best = { cost: time(e) * part, m: len[e] * part, fastM: len[e] * part * isFast(e) }
+    }
+    if (best.cost === Infinity) return null
+    if (outsideFaster(best.cost, net.eu[e])) return null
+    return { km: best.m / 1000, highwayKm: best.fastM / 1000 }
+  })
+}
+
+/** A binary min-heap of junctions by cost. */
+class Heap {
+  private keys: number[] = []
+  private values: number[] = []
+  get size() {
+    return this.keys.length
+  }
+  push(key: number, value: number) {
+    const { keys, values } = this
+    let i = keys.length
+    keys.push(key)
+    values.push(value)
+    while (i > 0) {
+      const parent = (i - 1) >> 1
+      if (keys[parent] <= key) break
+      keys[i] = keys[parent]
+      values[i] = values[parent]
+      i = parent
+    }
+    keys[i] = key
+    values[i] = value
+  }
+  pop() {
+    const { keys, values } = this
+    const top = values[0]
+    const lastKey = keys.pop()!
+    const lastValue = values.pop()!
+    const n = keys.length
+    if (n) {
+      let i = 0
+      for (;;) {
+        let child = 2 * i + 1
+        if (child >= n) break
+        if (child + 1 < n && keys[child + 1] < keys[child]) child++
+        if (keys[child] >= lastKey) break
+        keys[i] = keys[child]
+        values[i] = values[child]
+        i = child
+      }
+      keys[i] = lastKey
+      values[i] = lastValue
+    }
+    return top
+  }
+}
