@@ -1,5 +1,5 @@
 // The settings sheet: the fill-up (fuel and litres, the same two as at the top of the screen), the car and what it
-// consumes, the search radius, the maps app for directions, the theme.
+// consumes, how the detour counts, the search radius, the maps app for directions, the theme.
 import { FUEL_LABEL } from '../domain/format'
 import type { CityHighway } from '../domain/fuel'
 import { averageChosen, consumptionOf, switchedTo } from '../domain/fuel'
@@ -124,6 +124,20 @@ export function Settings({ settings, onChange, onFuel }: Props) {
         ) : (
           <ConsumptionStepper value={consumption} onChange={(n) => onChange({ consumption: n })} />
         )}
+      </section>
+
+      <section>
+        {/* there and back for someone who goes to fill up and comes back; one way for someone on their way somewhere */}
+        <h3>Détour</h3>
+        <Segmented
+          label="Détour compté"
+          value={settings.detourCounted}
+          onChange={(detourCounted) => onChange({ detourCounted })}
+          options={[
+            { value: 'roundTrip', label: 'Aller-retour' },
+            { value: 'oneWay', label: 'Aller simple' },
+          ]}
+        />
       </section>
 
       <section>

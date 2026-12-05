@@ -42,7 +42,7 @@ Decided for the first version:
 - A reference station: the closest one by default, or one the person picks. See `docs/design/behaviour.md`.
 - Looking at another place without pretending the person is there.
 - Each station's details: where the savings come from, its other fuels, its price history, directions, and a way to report a wrong price to the Régie.
-- Settings: fuel, fill volume, vehicle consumption (on average, or in town and on the highway), search radius, directions app, language, theme.
+- Settings: fuel, fill volume, vehicle consumption (on average, or in town and on the highway), the detour counted there and back or one way, search radius, directions app, language, theme.
 - Works on phones and on wide screens.
 
 Constraints:

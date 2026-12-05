@@ -19,6 +19,7 @@ const DEFAULTS: Settings = {
   consumptionMode: 'average',
   consumptionSplit: null,
   radiusKm: null,
+  detourCounted: 'roundTrip',
   routeApp: 'google',
   theme: 'auto',
 }

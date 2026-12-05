@@ -562,6 +562,11 @@ button.compare-row.better:active {
   font-weight: 450;
   color: var(--ink-2);
 }
+/* "aller-retour" or "aller simple": how the detour was counted, which the amount depends on */
+.savings-why small b {
+  font-weight: 700;
+  color: var(--ink);
+}
 .savings-why em {
   flex: none;
   font: 750 20px/1 var(--font-num);
