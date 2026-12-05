@@ -1477,6 +1477,42 @@ test.describe('the map', () => {
     await expect(map).not.toHaveAttribute('data-saw-entering')
   })
 
+  test('while the app takes the map to a station, the prices step off it, and come back once it is there', async ({
+    page,
+  }, info) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openWithPosition(page)
+    await mapAtRest(page)
+    const tags = page.locator('.station-map .price-sign.quiet')
+    expect(await tags.count()).toBeGreaterThan(5)
+    // every frame while the map glides: the fewest light tags on the page, and whether the selected sign stayed
+    await page.evaluate(`{
+      const map = document.querySelector('.station-map')
+      map.dataset.fewestTags = '999'
+      const look = () => {
+        if (map.classList.contains('stowing')) {
+          map.dataset.glided = 'yes'
+          const count = map.querySelectorAll('.price-sign.quiet').length
+          map.dataset.fewestTags = String(Math.min(count, Number(map.dataset.fewestTags)))
+          if (!map.querySelector('.price-sign.on')) map.dataset.lostSelected = 'yes'
+        }
+        requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    }`)
+    await clickRow(page, info.project.name === 'wide', rowAt(page, 8))
+    const map = page.locator('.station-map')
+    await expect(map).toHaveAttribute('data-glided', 'yes')
+    await expect(map).not.toHaveClass(/stowing/)
+    await mapAtRest(page)
+    // on the way the light tags were off the page, the selected station's sign stayed
+    await expect(map).toHaveAttribute('data-fewest-tags', '0')
+    await expect(map).not.toHaveAttribute('data-lost-selected')
+    // once there, they are back, and none is left waiting
+    expect(await tags.count()).toBeGreaterThan(5)
+    await expect(page.locator('.station-map .held')).toHaveCount(0)
+  })
+
   for (const [where, open] of [
     ['around a position, every price shown', openWithPosition],
     ['in a town seen from further out, with its bubbles', openAtBrossard],

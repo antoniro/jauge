@@ -146,6 +146,21 @@ const REDRAW_MS = 100
  */
 const CALM_FRAME_MS = 40
 const CALM_WAIT_MS = 400
+/**
+ * While the app glides the camera somewhere, the prices and the bubbles step off the map: moved with it, each of
+ * them cost the page work every frame, and a slow phone dropped most of the glide's frames. They fade out in this
+ * time, in ms (styles/map.css), then leave the page until the camera stops.
+ */
+const STOW_MS = 130
+/**
+ * Once it stops, they come back one after the other, from the station in front outwards, over this long, in ms, in
+ * a few waves: each wave costs a slow phone a frame of work.
+ */
+const RETURN_SPREAD_MS = 180
+const RETURN_WAVES = 3
+/** A move smaller than this (px across, or zoom levels) is not worth taking them off for: they move with it. */
+const STOW_FROM_PX = 40
+const STOW_FROM_ZOOM = 0.2
 /** Waits for a moment when the page has nothing else to do; where the browser cannot say, a short while. */
 const whenIdle = (run: () => void) =>
   'requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 50)
@@ -298,8 +313,17 @@ export class PriceMap {
   private handMoves = 0
   /** the camera has been put somewhere once: from then on it glides instead of jumping */
   private placed = false
-  /** a glide asked for, waiting for a calm frame to start (`ease`) */
+  /** a glide asked for, waiting for a calm frame to start (`glide`), and whether one is waiting */
   private pendingGlide = 0
+  private waitingToGlide = false
+  /**
+   * The prices and bubbles while the app glides the camera (`stow`): fading out, off the page, or neither. The
+   * selected station's sign and the best one's stay ("kept"): two signs cost the glide nothing.
+   */
+  private stowed: 'fading' | 'off' | null = null
+  private stowTimer = 0
+  /** set while the prices and bubbles are put back: those made meanwhile wait to come in their turn ("held") */
+  private holding = false
   /** which working out of the town bubbles ahead of time is the current one (`workOutAreas`) */
   private areasTurn = 0
   /** what the camera was last put on (`subjectOf`), and whether it is still there: the person has not moved it since */
@@ -347,6 +371,9 @@ export class PriceMap {
       if ('originalEvent' in e && e.originalEvent) {
         // a glide still waiting to start would take the map from under the person's finger
         cancelAnimationFrame(this.pendingGlide)
+        this.waitingToGlide = false
+        // the prices come back at once: they move with the person's finger
+        this.unstow()
         this.movedByHand = true
         this.handMoves++
         // the camera is where they put it: from then on it glides from there
@@ -363,6 +390,7 @@ export class PriceMap {
     // any dot still fading stops there, and a glide still waiting never starts
     this.dotFades.clear()
     cancelAnimationFrame(this.pendingGlide)
+    clearTimeout(this.stowTimer)
     this.areasTurn++
     this.map.remove()
   }
@@ -404,6 +432,8 @@ export class PriceMap {
         el.classList.toggle('on', id === marks.selectedId)
         el.classList.toggle('ref', id === marks.referenceId)
       }
+      // gliding: what was just made, or is no longer the selected or best sign, stays off the map until it stops
+      if (this.stowed) this.keep()
       this.declutter()
     })
   }
@@ -482,8 +512,7 @@ export class PriceMap {
     const zoom = this.cameraFor(bounds, OVERVIEW_ZOOM)?.zoom
     if (zoom == null || zoom >= this.map.getZoom()) return
     // no centre and no padding given: the spot in the middle of what was in view stays there
-    cancelAnimationFrame(this.pendingGlide)
-    this.map.easeTo({ zoom, duration: reducedMotion() ? 0 : 700, essential: true }, BY_APP)
+    this.glide({ zoom, duration: reducedMotion() ? 0 : 700, essential: true }, BY_APP)
     // the camera is where the person was looking, not on the overview: it is theirs
     this.asPlaced = false
   }
@@ -568,12 +597,24 @@ export class PriceMap {
     })
     // While the map moves, MapLibre keeps every marker on its spot; which markers there are is worked out again
     // a few times a second, so bubbles and tags come and go with the finger and not once it has stopped.
+    // While the app glides the camera, the prices and bubbles are off the map (`stow`): only the signs that stay
+    // are placed again, a few times a second (the selected one shows as it comes into view).
     map.on('move', () => {
-      if (performance.now() - this.drawnAt >= REDRAW_MS) this.draw()
+      const due = performance.now() - this.drawnAt >= REDRAW_MS
+      if (this.stowed) {
+        if (due) this.placeKept()
+      } else if (due) this.draw()
       else this.declutter()
       this.tellSpot()
     })
-    map.on('moveend', () => this.draw())
+    map.on('moveend', () => {
+      if (!this.stowed) return this.draw()
+      // A glide that takes over from another ends that one first, and one may be waiting for a calm frame: the
+      // prices come back once the camera has truly stopped.
+      requestAnimationFrame(() => {
+        if (!this.map.isMoving() && !this.waitingToGlide) this.unstow()
+      })
+    })
     // place names are only known once the map has finished drawing them
     map.on('idle', () => this.reportAway())
 
@@ -600,6 +641,8 @@ export class PriceMap {
 
   /** Makes the price of the station pointed at from the column stand out, and no other. */
   private light() {
+    // gliding: the prices are off the map, and the one pointed at lights up once they are back
+    if (this.stowed) return
     const id = this.pointed?.from === 'column' ? this.pointed.id : null
     const tag = id ? (this.signs.get(id) ?? this.quietTags.get(id)) : undefined
     const own = tag && this.readable(tag.el) ? tag.el : null
@@ -629,7 +672,7 @@ export class PriceMap {
    */
   private readable(el: HTMLElement) {
     const { classList } = el
-    if (!el.isConnected || ['mini', 'gone', 'leaving', 'entering'].some((name) => classList.contains(name)))
+    if (!el.isConnected || ['mini', 'gone', 'leaving', 'entering', 'held'].some((name) => classList.contains(name)))
       return false
     return classList.contains('quiet') ? this.band === 'near' : this.band !== 'region'
   }
@@ -686,7 +729,139 @@ export class PriceMap {
   }
 
   private pin(el: HTMLElement, at: Point, anchor: 'bottom' | 'center' = 'bottom', lift = 0) {
-    return new maplibregl.Marker({ element: el, anchor, offset: [0, -lift] }).setLngLat(lngLat(at)).addTo(this.map)
+    // made while the prices are being put back after a glide: it comes in its turn with them (`unstow`)
+    if (this.holding) el.classList.add('held', 'back')
+    return new maplibregl.Marker({ element: el, anchor, offset: [0, -lift], opacity: this.holding ? 0 : 1 })
+      .setLngLat(lngLat(at))
+      .addTo(this.map)
+  }
+
+  // ---------- the prices and bubbles while the app glides the camera ----------
+
+  /** Every price and bubble on the map, or kept off it during a glide. */
+  private *tags() {
+    yield* this.signs.values()
+    yield* this.quietTags.values()
+    yield* this.areaBubbles.values()
+    yield* this.regionBubbles.values()
+  }
+
+  /**
+   * The app is about to glide the camera somewhere: the prices and the bubbles fade out, then leave the page until
+   * it stops (`unstow`), so that the glide moves only the map, its dots and its line. The person's dot stays, and so
+   * do the selected station's sign and the best one's. The fades are MapLibre's own opacity of each marker, which
+   * styles/map.css eases: a marker has a layer of its own, so they stay smooth however busy the page is.
+   */
+  private stow() {
+    if (!this.stowed) {
+      this.stowed = 'fading'
+      this.box.classList.add('stowing')
+      this.stowTimer = window.setTimeout(() => {
+        this.stowed = 'off'
+        this.keep()
+      }, STOW_MS)
+    }
+    // the price lit up for the column, and the one under the mouse, are leaving with the others
+    this.lit?.el.classList.remove('hover')
+    this.lit?.temp?.remove()
+    this.lit = null
+    this.keep()
+    if (this.under && !this.under.classList.contains('kept')) {
+      this.under = null
+      this.onPointed(null)
+    }
+  }
+
+  /** Marks the signs that stay during a glide and fades the others out; once faded, takes those off the page. */
+  private keep() {
+    const { selectedId, bestId } = this.marks
+    for (const [id, { el }] of this.signs) el.classList.toggle('kept', id === selectedId || id === bestId)
+    for (const { el, marker } of this.tags()) {
+      const kept = el.classList.contains('kept')
+      marker.setOpacity(kept ? 1 : 0)
+      if (this.stowed === 'off' && el.isConnected && !kept) marker.remove()
+    }
+    this.placeKept()
+  }
+
+  /** Gives the signs that stay during a glide their place where the camera is now (`settleSigns`). */
+  private placeKept() {
+    this.drawnAt = performance.now()
+    this.settleSigns()
+  }
+
+  /**
+   * The camera has stopped: the prices and the bubbles come back, worked out for where it is now, each growing into
+   * place, one after the other from the station in front outwards (from the middle of the map without one).
+   */
+  private unstow() {
+    if (!this.stowed) return
+    clearTimeout(this.stowTimer)
+    const off = this.stowed === 'off'
+    this.stowed = null
+    this.box.classList.remove('stowing')
+    for (const { el } of this.signs.values()) el.classList.remove('kept')
+    if (!off) {
+      // still fading out: they fade back in from where they are
+      for (const { marker } of this.tags()) marker.setOpacity(1)
+      return this.draw()
+    }
+    this.holding = true
+    for (const { el, marker } of this.tags()) {
+      if (el.isConnected) continue
+      el.classList.add('held', 'back')
+      marker.setOpacity(0).addTo(this.map)
+    }
+    this.draw()
+    this.holding = false
+    const show = ({ el, marker }: Tag) => {
+      el.classList.remove('held')
+      marker.setOpacity(1)
+    }
+    if (reducedMotion()) {
+      for (const tag of this.tags()) show(tag)
+      return
+    }
+    const { selectedId } = this.marks
+    const selected = selectedId ? this.stations.find((s) => s.id === selectedId) : undefined
+    const { width, height } = this.size
+    const { top, bottom, left, right } = this.padding
+    const from = selected
+      ? this.map.project(lngLat(selected))
+      : { x: (left + width - right) / 2, y: (top + height - bottom) / 2 }
+    const reach = Math.hypot(Math.max(from.x, width - from.x), Math.max(from.y, height - from.y)) || 1
+    const waiting = [...this.tags()]
+      .filter(({ el }) => el.classList.contains('held'))
+      .map((tag) => {
+        const { x, y } = this.map.project(tag.marker.getLngLat())
+        const wave = Math.round(Math.min(1, Math.hypot(x - from.x, y - from.y) / reach) * RETURN_WAVES)
+        return { tag, after: (wave * RETURN_SPREAD_MS) / RETURN_WAVES }
+      })
+      .sort((a, b) => a.after - b.after)
+    if (!waiting.length) return
+    const began = performance.now()
+    let next = 0
+    const step = (now: number) => {
+      // gliding again meanwhile: those still waiting stay off with the others
+      if (this.stowed) return
+      while (next < waiting.length && waiting[next].after <= now - began) show(waiting[next++].tag)
+      if (next < waiting.length) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+
+  /**
+   * Is the camera going far enough from where it is to take the prices off the map for the way? A small slide (a
+   * card unfolding) or a glide back onto what is already there moves them with the map instead.
+   */
+  private worthStowing({ center, zoom, padding }: maplibregl.EaseToOptions) {
+    if (zoom != null && Math.abs(zoom - this.map.getZoom()) >= STOW_FROM_ZOOM) return true
+    if (center == null) return false
+    const { width, height } = this.size
+    const { top = 0, bottom = 0, left = 0, right = 0 } = (padding ?? this.map.getPadding()) as maplibregl.PaddingOptions
+    const at = this.map.project(maplibregl.LngLat.convert(center))
+    const goal = { x: (left + width - right) / 2, y: (top + height - bottom) / 2 }
+    return Math.hypot(at.x - goal.x, at.y - goal.y) >= STOW_FROM_PX
   }
 
   // ---------- camera ----------
@@ -701,29 +876,41 @@ export class PriceMap {
     // does. Gliding straight across at the same zoom would cross country whose tiles are not there, and the map
     // would arrive empty and fill in by blocks. Rising, it shows the few tiles of a wide view, which stay under
     // the closer ones until those arrive.
-    cancelAnimationFrame(this.pendingGlide)
-    if (!duration) return void this.map.easeTo({ ...options, duration }, BY_APP)
-    const far = this.farOff(camera)
-    this.whenCalm(() => {
-      if (far) this.map.flyTo({ ...options, duration: Math.round(duration * FLY_LONGER), curve: 1.42 }, BY_APP)
-      else this.map.easeTo({ ...options, duration }, BY_APP)
-    })
+    if (duration && this.farOff(camera)) {
+      this.glide({ ...options, duration: Math.round(duration * FLY_LONGER), curve: 1.42 }, BY_APP, true)
+    } else this.glide({ ...options, duration }, BY_APP)
   }
 
   /**
-   * Runs `start` once the page draws its frames on time again (CALM_FRAME_MS), or after CALM_WAIT_MS at most. A
-   * glide keeps time: one started while the page is busy loses its first frames, and seems to jump.
+   * Moves the camera: at once without a duration; otherwise once the page is calm (`whenCalm`), the prices and
+   * bubbles stepping off the map for the way when it goes far enough (`stow`).
+   */
+  private glide(options: maplibregl.FlyToOptions, by: MovedBy, fly = false) {
+    cancelAnimationFrame(this.pendingGlide)
+    this.waitingToGlide = false
+    if (!options.duration) return void this.map.easeTo(options, by)
+    if (this.worthStowing(options)) this.stow()
+    this.whenCalm(() => (fly ? this.map.flyTo(options, by) : this.map.easeTo(options, by)))
+  }
+
+  /**
+   * Runs `start` once the page draws its frames on time again (CALM_FRAME_MS) and the prices have left the map
+   * (`stow`), or after CALM_WAIT_MS at most. A glide keeps time: one started while the page is busy loses its first
+   * frames, and seems to jump.
    */
   private whenCalm(start: () => void) {
     const asked = performance.now()
     // when the frame before began: two frames that began close together came on time
     let last: number | null = null
     const wait = (began: number) => {
-      const calm = last != null && began - last < CALM_FRAME_MS
+      const calm = last != null && began - last < CALM_FRAME_MS && this.stowed !== 'fading'
       last = began
-      if (calm || performance.now() - asked >= CALM_WAIT_MS) start()
-      else this.pendingGlide = requestAnimationFrame(wait)
+      if (calm || performance.now() - asked >= CALM_WAIT_MS) {
+        this.waitingToGlide = false
+        start()
+      } else this.pendingGlide = requestAnimationFrame(wait)
     }
+    this.waitingToGlide = true
     this.pendingGlide = requestAnimationFrame(wait)
   }
 
@@ -837,8 +1024,7 @@ export class PriceMap {
     const camera = [stations, cheapest]
       .map((bounds) => this.cameraFor(bounds, Math.max(STEP_IN_UP_TO, closer)))
       .find((found) => found?.zoom != null && found.zoom >= closer)
-    cancelAnimationFrame(this.pendingGlide)
-    this.map.easeTo(
+    this.glide(
       {
         ...(camera ?? { center: spot, zoom: closer }),
         padding: this.padding,
@@ -911,6 +1097,8 @@ export class PriceMap {
 
   /** Makes the bubbles, the tags and the signs match what the map is showing now. */
   private draw() {
+    // gliding: the prices and bubbles are off the map, and are worked out again once it stops (`unstow`)
+    if (this.stowed) return
     this.drawnAt = performance.now()
     this.updateBand()
     this.drawQuietPrices()
@@ -1235,6 +1423,7 @@ export class PriceMap {
    * Bubbles and tags also keep clear of the button for the map's credits, drawn over them.
    */
   private declutter() {
+    if (this.stowed) return
     const taken: Box[] = []
     const settle = (tags: Iterable<Tag>, boxAt: (tag: Tag, x: number, y: number) => Box) => {
       for (const tag of tags) {
