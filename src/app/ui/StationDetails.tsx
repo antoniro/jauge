@@ -40,7 +40,9 @@ export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
           <p>
             <span>
               {detour.label}
-              <small>{detour.distance}</small>
+              <small>
+                {detour.distance}, <b>{detour.way}</b>
+              </small>
             </span>
             <em>{signedCents(ranked.detourCents)} $</em>
           </p>

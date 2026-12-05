@@ -38,7 +38,9 @@ export function detourWords(extraKm: number, detourCents: number, estimated: boo
   const km = closer ? -extraKm : Math.max(0, extraKm)
   return {
     label: closer ? 'Moins de route' : 'Détour',
-    distance: `${fmtDetourKm(km, detourCents, estimated)} km de ${closer ? 'moins' : 'plus'}, ${counted === 'oneWay' ? 'aller simple' : 'aller-retour'}`,
+    distance: `${fmtDetourKm(km, detourCents, estimated)} km de ${closer ? 'moins' : 'plus'}`,
+    // written after the distance, and made to stand out: the amount depends on it
+    way: counted === 'oneWay' ? 'aller simple' : 'aller-retour',
   }
 }
 

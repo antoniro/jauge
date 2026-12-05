@@ -431,6 +431,8 @@ test.describe('with a position', () => {
     const why = frontCard(page).getByLabel('D’où vient ce montant')
     await expect(why.locator('p').first()).toHaveText('Prix135,9 contre 165,9−15,00 $')
     await expect(why.locator('p').last()).toHaveText('Moins de route≈ 6,2 km de moins, aller-retour−0,83 $')
+    // how the detour was counted stands out
+    await expect(why.locator('p').last().locator('b')).toHaveText('aller-retour')
     // the two lines add up to the card's amount
     await expect(frontCard(page).locator('.card-savings b .odometer')).toHaveAttribute('aria-label', '−15,83 $')
   })
@@ -452,6 +454,8 @@ test.describe('with a position', () => {
       .click()
     const why = frontCard(page).getByLabel('D’où vient ce montant')
     await expect(why.locator('p').last()).toHaveText('Moins de route≈ 3,1 km de moins, aller simple−0,41 $')
+    // and so does one way
+    await expect(why.locator('p').last().locator('b')).toHaveText('aller simple')
     await expect(frontCard(page).locator('.card-savings b .odometer')).toHaveAttribute('aria-label', '−15,41 $')
     // and it is remembered
     await page.reload()
