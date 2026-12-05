@@ -28,9 +28,9 @@ export const fmtDistance = (km: number, estimated: boolean) => `${estimated ? '�
 /**
  * The second line of a card's details: the driving more than to the reference, there and back or one way as the
  * person counts it, or the driving it saves. "Moins de route" when the station is closer; a station a few metres
- * closer whose driving saves no cent reads as no detour at all ("Détour, 0,0 km de plus"), not as "0,0 km de moins". With road distances the cents
- * follow the fuel each road burns, so a station farther by the highway can cost less than the town route to the
- * reference: its line is a detour with a minus.
+ * closer whose driving saves no cent reads as no detour at all ("Détour, 0,0 km de plus"), not as "0,0 km de
+ * moins". With road distances the cents follow the fuel each road burns, so a station farther by the highway can
+ * cost less than the town route to the reference: its line is a detour with a minus.
  */
 export function detourWords(extraKm: number, detourCents: number, estimated: boolean, counted: DetourCounted) {
   const tiny = fmtKm(Math.abs(extraKm)) === fmtKm(0)
