@@ -9,6 +9,8 @@ interface Props {
   tour: TourState
   /** a computer: the column beside the map, and a click instead of a tap */
   wide: boolean
+  /** "Ouvrir les réglages", at the end of a tour that ends on them */
+  onOpenSettings: () => void
 }
 
 interface Words {
@@ -98,26 +100,50 @@ const EDGE = 16
 /** A stop whose thing is not on screen this long is passed: the tour never points at nothing. */
 const MISSING_MS = 1500
 
-/** Where the thing is on screen, within the window, with room around it. */
-function boxOf(el: HTMLElement): Box {
+/** The part of the window the thing can be seen in: the list or the column that scrolls it, else the window. */
+function clipOf(el: HTMLElement) {
+  let at = el.parentElement
+  while (at) {
+    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) {
+      const r = at.getBoundingClientRect()
+      return { top: Math.max(r.top, 0), bottom: Math.min(r.bottom, innerHeight) }
+    }
+    at = at.parentElement
+  }
+  return { top: 0, bottom: innerHeight }
+}
+
+/** Where the thing is, a card with its label ("Ta référence" stands out over its top edge). */
+function rectOf(el: HTMLElement) {
   const own = el.getBoundingClientRect()
-  // a card's label ("Ta référence") stands out over its top edge: it is lit with the card
   const label = el.querySelector('.card-label')?.getBoundingClientRect()
-  const r = label
-    ? {
-        left: Math.min(own.left, label.left),
-        top: Math.min(own.top, label.top),
-        right: Math.max(own.right, label.right),
-        bottom: Math.max(own.bottom, label.bottom),
-        height: Math.max(own.bottom, label.bottom) - Math.min(own.top, label.top),
-      }
-    : own
+  if (!label) return { left: own.left, top: own.top, right: own.right, bottom: own.bottom }
+  return {
+    left: Math.min(own.left, label.left),
+    top: Math.min(own.top, label.top),
+    right: Math.max(own.right, label.right),
+    bottom: Math.max(own.bottom, label.bottom),
+  }
+}
+
+/** Where the thing can be seen, with room around it; null when none of it can. */
+function boxOf(el: HTMLElement): Box | null {
+  const r = rectOf(el)
+  const clip = clipOf(el)
   const left = Math.max(r.left - PAD, 4)
-  const top = Math.max(r.top - PAD, 4)
+  const top = Math.max(r.top - PAD, clip.top, 4)
   const right = Math.min(r.right + PAD, innerWidth - 4)
-  const bottom = Math.min(r.bottom + PAD, innerHeight - 4)
-  const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, r.height / 2) + PAD
-  return { left, top, width: Math.max(right - left, 0), height: Math.max(bottom - top, 0), radius }
+  const bottom = Math.min(r.bottom + PAD, clip.bottom, innerHeight - 4)
+  if (bottom - top < 8 || right - left < 8) return null
+  const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, (r.bottom - r.top) / 2) + PAD
+  return { left, top, width: right - left, height: bottom - top, radius }
+}
+
+/** Whether the whole thing is in view: else its list is scrolled to it, once. */
+function wholeInView(el: HTMLElement) {
+  const r = rectOf(el)
+  const clip = clipOf(el)
+  return r.top >= clip.top - 1 && r.bottom <= clip.bottom + 1
 }
 
 const same = (a: Box | null, b: Box) =>
@@ -127,30 +153,59 @@ const same = (a: Box | null, b: Box) =>
   Math.abs(a.width - b.width) < 0.5 &&
   Math.abs(a.height - b.height) < 0.5
 
-export function Tour({ tour, wide }: Props) {
+/**
+ * Where the words go: under the light when they fit there, else over it, else beside it (a computer's column, as
+ * tall as the window), else on the side with more room; always inside the window.
+ */
+function placeOf(box: Box, width: number, height: number) {
+  const left = Math.min(Math.max(box.left + box.width / 2 - width / 2, EDGE), innerWidth - width - EDGE)
+  const under = box.top + box.height + GAP
+  const over = box.top - GAP - height
+  const lowest = Math.max(innerHeight - height - EDGE, EDGE)
+  const within = (top: number) => Math.min(Math.max(top, EDGE), lowest)
+  if (under + height <= innerHeight - EDGE) return { left, top: under }
+  if (over >= EDGE) return { left, top: over }
+  const beside = box.left + box.width + GAP
+  if (beside + width <= innerWidth - EDGE) return { left: beside, top: within(box.top) }
+  return { left, top: within(box.top > innerHeight - box.top - box.height ? over : under) }
+}
+
+/** Keys that are the browser's, not the page's: zoom, find, reload. */
+const browserKey = (e: KeyboardEvent) => e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)
+
+export function Tour({ tour, wide, onOpenSettings }: Props) {
   const still = useReducedMotion()
   const stop = tour.stops[tour.at]
   const last = tour.at === tour.stops.length - 1
-  const [box, setBox] = useState<Box | null>(null)
+  /** the light's place, for the stop it was measured for */
+  const [lit, setLit] = useState<{ stop: Stop; box: Box } | null>(null)
+  const box = lit?.stop === stop ? lit.box : null
   const bubble = useRef<HTMLDivElement>(null)
   const go = useRef<HTMLButtonElement>(null)
   const [bubbleHeight, setBubbleHeight] = useState(0)
+  const [, setWindowSize] = useState(0)
   /** the tour's actions as they are now, for what listens from outside React */
   const now = useRef(tour)
   useLayoutEffect(() => {
     now.current = tour
   })
 
-  // the thing pointed at, followed while it moves (a card sliding into place, new prices, a window resized)
-  useEffect(() => {
+  // The thing pointed at, followed while it moves (a card sliding into place, new prices, a window resized). Measured
+  // before the first paint of each stop, so that the light and the words never show the stop before.
+  useLayoutEffect(() => {
     let frame = 0
     let missingSince = performance.now()
+    let scrolled = false
     const look = () => {
       const el = targetOf(stop, wide)
-      if (el) {
+      if (el && !scrolled && !wholeInView(el)) {
+        scrolled = true
+        el.scrollIntoView({ block: 'nearest' })
+      }
+      const next = el && boxOf(el)
+      if (next) {
         missingSince = performance.now()
-        const next = boxOf(el)
-        setBox((before) => (same(before, next) ? before : next))
+        setLit((before) => (before?.stop === stop && same(before.box, next) ? before : { stop, box: next }))
       } else if (performance.now() - missingSince > MISSING_MS) {
         now.current.next()
         return
@@ -161,17 +216,40 @@ export function Tour({ tour, wide }: Props) {
     return () => cancelAnimationFrame(frame)
   }, [stop, wide])
 
+  // the words' height, to place them: it changes with the stop, the window's width, the layout
   useLayoutEffect(() => {
-    setBubbleHeight(bubble.current?.offsetHeight ?? 0)
-  }, [stop, box?.width])
+    const el = bubble.current
+    if (!el) return
+    const measure = () => setBubbleHeight(el.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [stop])
 
   useEffect(() => {
-    go.current?.focus({ preventScroll: true })
-  }, [stop])
+    const resized = () => setWindowSize((n) => n + 1)
+    addEventListener('resize', resized)
+    return () => removeEventListener('resize', resized)
+  }, [])
+
+  // the keyboard is in the words as soon as they show, and back where it was once the tour is over
+  const shown = box != null && bubbleHeight > 0
+  useEffect(() => {
+    if (shown) go.current?.focus({ preventScroll: true })
+  }, [stop, shown])
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    return () => {
+      // unless something else took it meanwhile (the settings opened from the last stop)
+      if (document.activeElement === document.body || !document.activeElement) before?.focus({ preventScroll: true })
+    }
+  }, [])
 
   // Nothing under the tour answers the keyboard: Escape passes the tour, Tab stays in its words
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (browserKey(e)) return
       const inside = bubble.current?.contains(e.target as Node)
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -195,19 +273,12 @@ export function Tour({ tour, wide }: Props) {
 
   const words = wordsOf(stop, wide)
   // French punctuation stays with its words: never « at the end of a line, or ? at the start of the next
-  const glued = (text: string) => text.replace(/« /g, '«\u00a0').replace(/ ([»?:])/g, '\u00a0$1')
+  const glued = (text: string) => text.replace(/« /g, '« ').replace(/ ([»?:])/g, ' $1')
   const width = Math.min(340, innerWidth - 2 * EDGE)
-  // the words under the light when they fit there, else over it, else at the bottom of the window
-  let place = { left: (innerWidth - width) / 2, top: innerHeight - bubbleHeight - EDGE }
-  if (box) {
-    const left = Math.min(Math.max(box.left + box.width / 2 - width / 2, EDGE), innerWidth - width - EDGE)
-    const under = box.top + box.height + GAP
-    const over = box.top - GAP - bubbleHeight
-    if (under + bubbleHeight <= innerHeight - EDGE) place = { left, top: under }
-    else if (over >= EDGE) place = { left, top: over }
-    else place = { left, top: innerHeight - bubbleHeight - EDGE }
-  }
+  const place = box ? placeOf(box, width, bubbleHeight) : { left: (innerWidth - width) / 2, top: EDGE }
   const move = still ? STILL : SPRING
+  /** the tour ends on the settings: they can be opened from there, to set the car at once */
+  const endsOnSettings = last && stop === 'settings'
 
   return (
     <motion.div
@@ -236,7 +307,10 @@ export function Tour({ tour, wide }: Props) {
         aria-modal="true"
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
-        style={{ width, visibility: bubbleHeight ? 'visible' : 'hidden' }}
+        // unseen until placed: an attribute, which is there at once, unlike a style the animation library sets a frame
+        // later
+        data-placing={shown ? undefined : ''}
+        style={{ width, maxHeight: innerHeight - 2 * EDGE }}
         initial={{ opacity: 0, left: place.left, top: place.top + (still ? 0 : 8) }}
         animate={{ opacity: 1, left: place.left, top: place.top }}
         transition={still ? STILL : { ...SPRING, opacity: { duration: 0.2 } }}
@@ -258,14 +332,34 @@ export function Tour({ tour, wide }: Props) {
           )}
         </div>
         <div className="tour-actions">
-          {!last && (
-            <button className="tour-skip" onClick={tour.skip}>
-              Passer
-            </button>
+          {endsOnSettings ? (
+            <>
+              <button className="tour-skip" onClick={tour.next}>
+                Plus tard
+              </button>
+              <button
+                ref={go}
+                className="tour-next"
+                onClick={() => {
+                  tour.next()
+                  onOpenSettings()
+                }}
+              >
+                Ouvrir les réglages
+              </button>
+            </>
+          ) : (
+            <>
+              {!last && (
+                <button className="tour-skip" onClick={tour.skip}>
+                  Passer
+                </button>
+              )}
+              <button ref={go} className="tour-next" onClick={tour.next}>
+                {last ? 'Compris' : 'Suivant'}
+              </button>
+            </>
           )}
-          <button ref={go} className="tour-next" onClick={tour.next}>
-            {last ? 'Compris' : 'Suivant'}
-          </button>
         </div>
       </motion.div>
     </motion.div>

@@ -136,16 +136,13 @@ export default function MainScreen({
   const mapReady = useMapLoading().ready
   const tour = useTour(
     { cards: ranking != null, overview: shown.kind === 'overview' },
-    mapReady &&
-      !settling &&
-      !screen.welcome &&
-      sheet == null &&
-      report == null &&
-      !screen.unfolded &&
-      (wide || !screen.listOpen),
+    mapReady && !settling && !screen.welcome && sheet == null && !screen.unfolded && (wide || !screen.listOpen),
   )
+  // what would keep the tour waiting is closed with the settings: an unfolded card, the phone's list
   const replayTour = () => {
     actions.closeSheet()
+    actions.fold()
+    actions.setListOpen(false)
     tour.replay()
   }
 
@@ -224,7 +221,9 @@ export default function MainScreen({
       >
         <PlaceSearch towns={towns} locating={locating} onTown={actions.lookAtPlace} onMyPosition={actions.locate} />
       </Sheet>
-      <AnimatePresence>{tour.stops.length > 0 && <Tour key="tour" tour={tour} wide={wide} />}</AnimatePresence>
+      <AnimatePresence>
+        {tour.stops.length > 0 && <Tour key="tour" tour={tour} wide={wide} onOpenSettings={controls.onSettings} />}
+      </AnimatePresence>
       {!wide && (
         <>
           <Sheet open={sheet === 'settings'} onClose={actions.closeSheet} wide={false} label="Réglages">

@@ -78,11 +78,11 @@ export function useTour(on: OnScreen, settled: boolean): Tour {
     })
   }, [])
 
+  /** past a stop, it counts as seen: a tour cut short (the app closed) starts again from the next one */
   const next = useCallback(() => {
     if (!run) return
-    if (run.at + 1 < run.stops.length) return setRun({ ...run, at: run.at + 1 })
-    see(run.stops)
-    setRun(null)
+    see([run.stops[run.at]])
+    setRun(run.at + 1 < run.stops.length ? { ...run, at: run.at + 1 } : null)
   }, [run, see])
 
   const skip = useCallback(() => {

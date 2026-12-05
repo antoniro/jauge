@@ -154,7 +154,7 @@ test.describe('the tour', () => {
   }
   const next = (page: Page) =>
     words(page)
-      .getByRole('button', { name: /^(Suivant|Compris)$/ })
+      .getByRole('button', { name: /^(Suivant|Compris|Plus tard)$/ })
       .click()
   /** Long enough for a tour that would start to have started (state/tour.ts, SETTLED_MS). */
   const noTour = async (page: Page) => {
@@ -183,10 +183,46 @@ test.describe('the tour', () => {
     await expectStop(page, 'Tes réglages', '3 / 3')
     await expect(words(page).getByRole('listitem')).toHaveCount(4)
     await expect(words(page).getByRole('button', { name: 'Passer' })).toHaveCount(0)
-    await next(page)
+    await words(page).getByRole('button', { name: 'Plus tard' }).click()
     await expect(words(page)).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: 'Réglages' })).toHaveCount(0)
     await page.reload()
     await noTour(page)
+  })
+
+  test('it ends on the settings, which open from there', async ({ page }) => {
+    await openWithPosition(page, { tour: true })
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    // the keyboard is in the words from the first stop
+    await expect(words(page).getByRole('button', { name: 'Suivant' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expectStop(page, 'Ton plein', '2 / 3')
+    await page.keyboard.press('Enter')
+    await expectStop(page, 'Tes réglages', '3 / 3')
+    await words(page).getByRole('button', { name: 'Ouvrir les réglages' }).click()
+    await expect(words(page)).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeVisible()
+  })
+
+  test('a stop passed stays seen, even when the app closes in the middle of the tour', async ({ page }) => {
+    await openWithPosition(page, { tour: true })
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    await next(page)
+    await expectStop(page, 'Ton plein', '2 / 3')
+    await page.reload()
+    await expectStop(page, 'Ton plein', '1 / 2')
+  })
+
+  test('on a short computer window, the reference far down the list is brought into view', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'the layout of a computer')
+    await page.setViewportSize({ width: 1366, height: 700 })
+    await openWithPosition(page, { tour: true })
+    await expect(page.locator('.column')).toHaveAttribute('data-view', 'list')
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    await expect(page.locator('.column-list .list-row[data-ref]')).toBeInViewport({ ratio: 0.9 })
+    await expect(words(page)).toBeInViewport({ ratio: 1 })
+    const light = (await page.locator('.tour-light').boundingBox())!
+    expect(light.height).toBeGreaterThan(20)
   })
 
   test('"Passer" ends the whole tour, the stops still to come included', async ({ page }) => {
@@ -246,6 +282,21 @@ test.describe('the tour', () => {
     await expect(page).toHaveScreenshot('tour-reference-card.png')
     await next(page)
     await expect(words(page)).toHaveCount(0)
+  })
+
+  test('"Revoir la visite" closes what would keep the tour waiting: an open card, the phone\'s list', async ({
+    page,
+  }, info) => {
+    const wide = info.project.name === 'wide'
+    await openWithPosition(page)
+    await mapAtRest(page) // before the first tap (see mapAtRest)
+    // on a phone an open card covers the settings button; the open list does not
+    if (wide) await detailsButton(page).click()
+    else await openList(page, false)
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('button', { name: 'Revoir la visite' }).click()
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    await expect(frontCard(page)).not.toHaveAttribute('data-open')
   })
 
   test('the settings can show it again', async ({ page }) => {

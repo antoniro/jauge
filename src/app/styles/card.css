@@ -206,8 +206,9 @@
 .station-card[data-open] .card-chevron {
   transform: none;
 }
-/* in dark mode the card's own grey hardly shows on it: the button takes the controls' grey, as the settings button */
-:root[data-theme='dark'] .station-card .card-chevron {
+/* in dark mode the card's own grey hardly shows on it: the button takes the controls' grey, as the settings button
+   (on a phone; the column's own rules, later, keep theirs) */
+:root[data-theme='dark'] .card-chevron {
   background: var(--control);
 }
 

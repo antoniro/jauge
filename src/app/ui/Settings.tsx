@@ -75,11 +75,15 @@ function About({ onReplay }: { onReplay: () => void }) {
     <section className="about">
       <h3>À propos</h3>
       <p className="about-by">
-        Conçu et développé par Anthony Gbegan (
-        <a href="https://github.com/antoniro" target="_blank" rel="noreferrer">
-          antoniro
-        </a>
-        ) · Studio Letonna
+        Conçu et développé par Anthony Gbegan{' '}
+        <span className="about-handle">
+          (
+          <a href="https://github.com/antoniro" target="_blank" rel="noreferrer">
+            antoniro
+          </a>
+          )
+        </span>{' '}
+        · Studio Letonna
       </p>
       <ul className="about-links">
         <li>

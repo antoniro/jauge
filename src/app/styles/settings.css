@@ -100,7 +100,15 @@
   margin: 0;
   font-size: 15px;
 }
+/* the brackets stay with the name they hold */
+.about-handle {
+  white-space: nowrap;
+}
 .about-by a {
+  /* a 44 px tall hit area, without moving the line */
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
   color: inherit;
   font-weight: 600;
 }
@@ -137,5 +145,4 @@
 }
 .about-note + .about-note {
   margin-top: 4px;
-  color: var(--ink-3);
 }

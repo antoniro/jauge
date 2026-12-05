@@ -20,14 +20,21 @@
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-2);
+  /* taller than a very short window: its words scroll */
+  overflow-y: auto;
   user-select: text;
   -webkit-user-select: text;
+}
+/* not placed yet: unseen, but its button can already take the keyboard (a hidden one could not) */
+.tour-words[data-placing] {
+  opacity: 0 !important;
+  pointer-events: none;
 }
 .tour-count {
   margin: 0;
   font-size: 12px;
   font-weight: 600;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .tour-words h2 {
