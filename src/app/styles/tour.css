@@ -20,15 +20,11 @@
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-2);
-  /* taller than a very short window: its words scroll */
-  overflow-y: auto;
+  /* taller than a very short window: its words scroll, its buttons stay in view */
+  display: flex;
+  flex-direction: column;
   user-select: text;
   -webkit-user-select: text;
-}
-/* not placed yet: unseen, but its button can already take the keyboard (a hidden one could not) */
-.tour-words[data-placing] {
-  opacity: 0 !important;
-  pointer-events: none;
 }
 .tour-count {
   margin: 0;
@@ -44,6 +40,8 @@
   line-height: 1.2;
 }
 .tour-words #tour-body {
+  min-height: 0;
+  overflow-y: auto;
   font-size: 15px;
   line-height: 1.4;
   color: var(--ink-2);
@@ -58,8 +56,10 @@
 .tour-words #tour-body li + li {
   margin-top: 2px;
 }
+/* "Plus tard" and "Ouvrir les réglages" just fit side by side at 320 px; with a wider font, one goes under the other */
 .tour-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -67,6 +67,7 @@
 }
 .tour-skip {
   margin-right: auto;
+  white-space: nowrap;
   height: 44px;
   padding: 0 6px;
   font-size: 15px;
@@ -75,6 +76,7 @@
 }
 /* the next step on the dark pill: the orange belongs to the best fill-up */
 .tour-next {
+  white-space: nowrap;
   height: 44px;
   padding: 0 22px;
   border-radius: 999px;

@@ -195,11 +195,13 @@ export function Tour({ tour, wide, onOpenSettings }: Props) {
   useLayoutEffect(() => {
     let frame = 0
     let missingSince = performance.now()
-    let scrolled = false
+    /** the window's size when the thing was last brought into view: once per stop, again if the window changes */
+    let scrolledFor = ''
     const look = () => {
       const el = targetOf(stop, wide)
-      if (el && !scrolled && !wholeInView(el)) {
-        scrolled = true
+      const size = `${innerWidth}x${innerHeight}`
+      if (el && scrolledFor !== size && !wholeInView(el)) {
+        scrolledFor = size
         el.scrollIntoView({ block: 'nearest' })
       }
       const next = el && boxOf(el)
@@ -288,17 +290,22 @@ export function Tour({ tour, wide, onOpenSettings }: Props) {
       exit={{ opacity: 0 }}
       transition={{ duration: still ? 0 : 0.25 }}
     >
-      <motion.div
-        className="tour-light"
-        aria-hidden
-        initial={false}
-        animate={
-          box
-            ? { left: box.left, top: box.top, width: box.width, height: box.height, borderRadius: box.radius }
-            : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0, borderRadius: 0 }
-        }
-        transition={move}
-      />
+      {/* there from the first thing measured, then gliding to the next: it stays put while the next is looked for */}
+      {lit && (
+        <motion.div
+          className="tour-light"
+          aria-hidden
+          initial={false}
+          animate={{
+            left: lit.box.left,
+            top: lit.box.top,
+            width: lit.box.width,
+            height: lit.box.height,
+            borderRadius: lit.box.radius,
+          }}
+          transition={move}
+        />
+      )}
       <motion.div
         ref={bubble}
         key={stop}
@@ -307,12 +314,17 @@ export function Tour({ tour, wide, onOpenSettings }: Props) {
         aria-modal="true"
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
-        // unseen until placed: an attribute, which is there at once, unlike a style the animation library sets a frame
-        // later
-        data-placing={shown ? undefined : ''}
-        style={{ width, maxHeight: innerHeight - 2 * EDGE }}
-        initial={{ opacity: 0, left: place.left, top: place.top + (still ? 0 : 8) }}
-        animate={{ opacity: 1, left: place.left, top: place.top }}
+        // put in its place at once, then shown there (rising a little), once placed; unseen, its button can already
+        // take the keyboard
+        style={{
+          width,
+          maxHeight: innerHeight - 2 * EDGE,
+          left: place.left,
+          top: place.top,
+          pointerEvents: shown ? undefined : 'none',
+        }}
+        initial={{ opacity: 0, y: still ? 0 : 8 }}
+        animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: still ? 0 : 8 }}
         transition={still ? STILL : { ...SPRING, opacity: { duration: 0.2 } }}
       >
         {tour.stops.length > 1 && (

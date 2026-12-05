@@ -55,6 +55,9 @@ interface Props {
   height: number
 }
 
+/** The fill-up menu is open: the person is choosing, the tour waits for them. */
+const fillMenuOpen = () => document.querySelector('.fuel-chip[aria-expanded="true"]') != null
+
 export default function MainScreen({
   stations,
   outOfDateSince,
@@ -137,6 +140,7 @@ export default function MainScreen({
   const tour = useTour(
     { cards: ranking != null, overview: shown.kind === 'overview' },
     mapReady && !settling && !screen.welcome && sheet == null && !screen.unfolded && (wide || !screen.listOpen),
+    fillMenuOpen,
   )
   // what would keep the tour waiting is closed with the settings: an unfolded card, the phone's list
   const replayTour = () => {

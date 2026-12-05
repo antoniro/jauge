@@ -1,6 +1,6 @@
 // The tour: a few short pointers over the real screen, shown once (docs/design/behaviour.md, "The tour").
 // Which stops show, and when, is decided here; what they say and where they point is in ui/Tour.tsx.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { keep, recall } from './kept'
 
 /**
@@ -55,18 +55,30 @@ export interface Tour {
 
 /**
  * The tour, wired to the browser: what was seen is remembered between visits. It starts once the screen has been
- * `settled` for a moment (nothing open, nothing loading) and something on screen has a stop not seen yet.
+ * `settled` for a moment (nothing open, nothing loading) and something on screen has a stop not seen yet; while
+ * `busy` says the person is in the middle of something (a menu open), it waits for them.
  */
-export function useTour(on: OnScreen, settled: boolean): Tour {
+export function useTour(on: OnScreen, settled: boolean, busy: () => boolean = () => false): Tour {
   const [seen, setSeen] = useState(recalled)
   const [run, setRun] = useState<{ stops: Stop[]; at: number } | null>(null)
   const waiting = run ? [] : stopsFor(on, seen)
   const due = settled && waiting.length > 0
   const key = waiting.join()
 
+  const isBusy = useRef(busy)
+  useEffect(() => {
+    isBusy.current = busy
+  })
   useEffect(() => {
     if (!due) return
-    const start = setTimeout(() => setRun({ stops: key.split(',') as Stop[], at: 0 }), SETTLED_MS)
+    let start = 0
+    const wait = () => {
+      start = window.setTimeout(
+        () => (isBusy.current() ? wait() : setRun({ stops: key.split(',') as Stop[], at: 0 })),
+        SETTLED_MS,
+      )
+    }
+    wait()
     return () => clearTimeout(start)
   }, [due, key])
 
