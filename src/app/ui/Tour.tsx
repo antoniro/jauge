@@ -289,6 +289,10 @@ export function Tour({ tour, wide, onOpenSettings }: Props) {
   return (
     <motion.div
       className="tour"
+      // a click on the dimmed screen leaves the keyboard where it was, in the words
+      onMouseDown={(e) => {
+        if (!bubble.current?.contains(e.target as Node)) e.preventDefault()
+      }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

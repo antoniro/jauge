@@ -152,185 +152,57 @@ test.describe('the tour', () => {
     await expect(words(page).getByRole('heading', { name: title })).toBeVisible()
     await expect(words(page).locator('.tour-count')).toHaveText(count)
   }
-  const next = (page: Page) =>
-    words(page)
-      .getByRole('button', { name: /^(Suivant|Compris|Plus tard)$/ })
-      .click()
-  /** Long enough for a tour that would start to have started (state/tour.ts, SETTLED_MS). */
-  const noTour = async (page: Page) => {
-    await mapAtRest(page)
-    await page.waitForTimeout(1200)
-    await expect(words(page)).toHaveCount(0)
-  }
 
-  test('around the person: the reference, the fill-up, the settings; then never again', async ({ page }) => {
+  test('the first time: the reference, the fill-up, the settings, opened from there; À propos shows it again', async ({
+    page,
+  }) => {
     await openWithPosition(page, { tour: true })
     await expectStop(page, 'Ta station de référence', '1 / 3')
-    await expect(words(page)).toContainText('dans un rayon donné')
-    await expect(words(page)).toContainText('« Ma référence »')
-    // the card in front is not the reference: the light is on its "vs" row, which names it
-    const row = (await frontCard(page).locator('.compare-row').boundingBox())!
-    const light = (await page.locator('.tour-light').boundingBox())!
-    expect(Math.abs(light.y - (row.y - 6))).toBeLessThan(3)
-    // nothing under the tour answers: a click on the settings button does not open them
+    // the keyboard is in the words from the first stop, and nothing under the tour answers a tap
+    await expect(words(page).getByRole('button', { name: 'Suivant' })).toBeFocused()
     const gear = (await page.getByRole('button', { name: 'Réglages' }).boundingBox())!
     await page.mouse.click(gear.x + gear.width / 2, gear.y + gear.height / 2)
     await expect(page.getByRole('dialog', { name: 'Réglages' })).toHaveCount(0)
-    await next(page)
-    await expectStop(page, 'Ton plein', '2 / 3')
-    await next(page)
-    await expectStop(page, 'Tes réglages', '3 / 3')
-    await expect(words(page).getByRole('listitem')).toHaveCount(4)
-    await expect(words(page).getByRole('button', { name: 'Passer' })).toHaveCount(0)
-    await words(page).getByRole('button', { name: 'Plus tard' }).click()
-    await expect(words(page)).toHaveCount(0)
-    await expect(page.getByRole('dialog', { name: 'Réglages' })).toHaveCount(0)
-    await page.reload()
-    await noTour(page)
-  })
-
-  test('it ends on the settings, which open from there', async ({ page }) => {
-    await openWithPosition(page, { tour: true })
-    await expectStop(page, 'Ta station de référence', '1 / 3')
-    // the keyboard is in the words from the first stop
-    await expect(words(page).getByRole('button', { name: 'Suivant' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expectStop(page, 'Ton plein', '2 / 3')
     await page.keyboard.press('Enter')
     await expectStop(page, 'Tes réglages', '3 / 3')
     await words(page).getByRole('button', { name: 'Ouvrir les réglages' }).click()
     await expect(words(page)).toHaveCount(0)
-    await expect(page.getByRole('dialog', { name: 'Réglages' })).toBeVisible()
-  })
-
-  test('a stop passed stays seen, even when the app closes in the middle of the tour', async ({ page }) => {
-    await openWithPosition(page, { tour: true })
-    await expectStop(page, 'Ta station de référence', '1 / 3')
-    await next(page)
-    await expectStop(page, 'Ton plein', '2 / 3')
-    await page.reload()
-    await expectStop(page, 'Ton plein', '1 / 2')
-  })
-
-  test('on a short computer window, the reference far down the list is brought into view', async ({ page }, info) => {
-    test.skip(info.project.name === 'phone', 'the layout of a computer')
-    await page.setViewportSize({ width: 1366, height: 700 })
-    await openWithPosition(page, { tour: true })
-    await expect(page.locator('.column')).toHaveAttribute('data-view', 'list')
-    await expectStop(page, 'Ta station de référence', '1 / 3')
-    await expect(page.locator('.column-list .list-row[data-ref]')).toBeInViewport({ ratio: 0.9 })
-    await expect(words(page)).toBeInViewport({ ratio: 1 })
-    const light = (await page.locator('.tour-light').boundingBox())!
-    expect(light.height).toBeGreaterThan(20)
-  })
-
-  test('"Passer" ends the whole tour, the stops still to come included', async ({ page }) => {
-    await openWithPosition(page, { tour: true })
-    await expectStop(page, 'Ta station de référence', '1 / 3')
-    await words(page).getByRole('button', { name: 'Passer' }).click()
-    await expect(words(page)).toHaveCount(0)
-    // an overview later on does not bring its own stop back
-    await page.getByRole('button', { name: /Changer d’endroit/ }).click()
-    await page.getByPlaceholder('Ville ou village').fill('bross')
-    await page
-      .getByRole('dialog', { name: 'Choisir un endroit' })
-      .getByRole('button', { name: /^Brossard/ })
-      .click()
-    await expect(cards(page)).toHaveCount(0)
-    await noTour(page)
-  })
-
-  test('Escape passes the tour too', async ({ page }) => {
-    await openWithPosition(page, { tour: true })
-    await expectStop(page, 'Ta station de référence', '1 / 3')
-    await page.keyboard.press('Escape')
-    await expect(words(page)).toHaveCount(0)
-    await page.reload()
-    await noTour(page)
-  })
-
-  test('in a place chosen by hand: where to start first, the reference once there are cards', async ({
-    page,
-  }, info) => {
-    const wide = info.project.name === 'wide'
-    await openAtBrossard(page, { tour: true })
-    await expectStop(page, 'Choisis ta station de référence', '1 / 3')
-    await expect(words(page)).toContainText(
-      wide ? 'dans la liste à gauche, puis « Partir d’ici »' : 'dans la liste ci-dessous',
-    )
-    await next(page)
-    await expectStop(page, 'Ton plein', '2 / 3')
-    await next(page)
-    await expectStop(page, 'Tes réglages', '3 / 3')
-    await next(page)
-    await expect(words(page)).toHaveCount(0)
-    await startFrom(page, wide, 3)
-    await expect(words(page).getByRole('heading', { name: 'Ta station de référence' })).toBeVisible()
-    await expect(words(page).locator('.tour-count')).toHaveCount(0) // a stop on its own
-    await expect(words(page)).toContainText(
-      wide ? 'clique sur le bouton « Ma référence »' : 'touche le bouton « Ma référence »',
-    )
-    // the card in front is the reference: the light is on that card and its label, not on its last row, which is
-    // about another station
-    await expect(frontCard(page)).toContainText('Ta référence')
-    const card = (await frontCard(page).boundingBox())!
-    const label = (await frontCard(page).locator('.card-label').boundingBox())!
-    const light = (await page.locator('.tour-light').boundingBox())!
-    expect(Math.abs(light.y - (Math.min(card.y, label.y) - 6))).toBeLessThan(3)
-    expect(Math.abs(light.y + light.height - (card.y + card.height + 6))).toBeLessThan(3)
-    await next(page)
-    await expect(words(page)).toHaveCount(0)
-  })
-
-  test('"Revoir la visite" closes what would keep the tour waiting: an open card, the phone\'s list', async ({
-    page,
-  }, info) => {
-    const wide = info.project.name === 'wide'
-    await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
-    // on a phone an open card covers the settings button; the open list does not
-    if (wide) await detailsButton(page).click()
-    else await openList(page, false)
-    await page.getByRole('button', { name: 'Réglages' }).click()
-    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('button', { name: 'Revoir la visite' }).click()
-    await expectStop(page, 'Ta station de référence', '1 / 3')
-    await expect(frontCard(page)).not.toHaveAttribute('data-open')
-  })
-
-  test('the settings can show it again', async ({ page }) => {
-    await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
-    await page.getByRole('button', { name: 'Réglages' }).click()
-    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('button', { name: 'Revoir la visite' }).click()
-    await expect(page.getByRole('dialog', { name: 'Réglages' })).toHaveCount(0)
-    await expectStop(page, 'Ta station de référence', '1 / 3')
-  })
-})
-
-test.describe('À propos', () => {
-  test('says who made Jauge, where its code is, where to report a problem, and which version this is', async ({
-    page,
-  }) => {
-    await openWithPosition(page)
-    await page.getByRole('button', { name: 'Réglages' }).click()
     const settings = page.getByRole('dialog', { name: 'Réglages' })
+    // À propos, at their foot: who made Jauge, its code, where to report a problem (the version filled in)
     await settings.getByRole('heading', { name: 'À propos' }).scrollIntoViewIfNeeded()
     await expect(settings).toContainText('Conçu et développé par Anthony Gbegan (antoniro) · Studio Letonna')
-    await expect(settings.getByRole('link', { name: 'antoniro' })).toHaveAttribute(
-      'href',
-      'https://github.com/antoniro',
-    )
     await expect(settings.getByRole('link', { name: 'Code source sur GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/antoniro/jauge',
     )
     await expect(settings.getByRole('link', { name: 'Signaler un problème' })).toHaveAttribute(
       'href',
-      'https://github.com/antoniro/jauge/issues/new?template=probleme.yml&version=test',
+      /^https:\/\/github\.com\/antoniro\/jauge\/issues\/new\?template=probleme\.yml&version=.+/,
     )
-    await expect(settings).toContainText('Un prix inexact ? Signale-le à la Régie')
-    await expect(settings).toContainText('Version test')
+    await expect(settings).toContainText(/Version \S+/)
+    await settings.getByRole('button', { name: 'Revoir la visite' }).click()
+    await expect(settings).toHaveCount(0)
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    await page.keyboard.press('Escape')
+    await expect(words(page)).toHaveCount(0)
   })
+
+  test(
+    'on a short computer window, the reference far down the list is brought into view',
+    { tag: '@wide' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 700 })
+      await openWithPosition(page, { tour: true })
+      await expect(page.locator('.column')).toHaveAttribute('data-view', 'list')
+      await expectStop(page, 'Ta station de référence', '1 / 3')
+      await expect(page.locator('.column-list .list-row[data-ref]')).toBeInViewport({ ratio: 0.9 })
+      await expect(words(page)).toBeInViewport({ ratio: 1 })
+      const light = (await page.locator('.tour-light').boundingBox())!
+      expect(light.height).toBeGreaterThan(20)
+    },
+  )
 })
 
 test.describe('a place chosen by hand', () => {

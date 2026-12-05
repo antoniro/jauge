@@ -4,11 +4,9 @@ import { defineConfig } from 'vitest/config'
 
 /**
  * The version the app shows in À propos, and that a problem report carries: the day of the commit it was built from,
- * and that commit's short name. JAUGE_VERSION sets it instead (the browser tests, whose pictures must not change with
- * each commit); without git, it is "dev".
+ * and that commit's short name; without git, it is "dev".
  */
 function version() {
-  if (process.env.JAUGE_VERSION) return process.env.JAUGE_VERSION
   try {
     return execSync('git log -1 --format=%cs·%h', { encoding: 'utf8' }).trim().replace('·', ' · ')
   } catch {
