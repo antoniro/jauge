@@ -31,8 +31,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      # The reference pictures depend on the machine's fonts and are not in the repository, so here only the behaviour is checked.
-      - run: npx playwright test --ignore-snapshots
+      - run: npx playwright test
         env:
           CI: 'true'
       # what a failed browser test leaves behind: its page as text and a trace of every step

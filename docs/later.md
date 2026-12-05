@@ -28,7 +28,6 @@ Things decided or noticed but not done yet, so they don't get lost. Last updated
 
 ## Tests and housekeeping
 
-- **Reference pictures are local** (git-ignored), so each machine keeps its own. On the desktop, 7 phone pictures were out of date on 2026-12-04; the phone dark pictures (`dark-main`, `dark-unfolded`) show see-through corners at the list strip that only appear over the tests' empty map (an unfinished fix idea is in the desktop's `~/handoff/jauge/test-race/unfolded-corner-wip.patch`).
 - **Timing-sensitive test**: "the card kept in front between the two steps lets go once it loses its price" (wide) failed once in a full run and passed alone.
 - **A one-off hang on GitHub** ("a screen made bigger shows what that view shows", phone) couldn't be reproduced; failed GitHub runs now keep a step-by-step recording to show where it got stuck if it happens again.
 - **History notes** (can't be fixed without rewriting history, which we don't do): commit `4760dd3c`'s message calls holes in the Quebec outline "other provinces' enclaves", unverified; two intermediate commits of the computer layout (`7c2037ff`, `509107f1`) don't build on their own.

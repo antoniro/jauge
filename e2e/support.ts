@@ -191,10 +191,9 @@ export async function openWithPosition(page: Page, options: Parameters<typeof pr
  * bubbles and dots are there and have not moved for a few frames, each on whole pixels: MapLibre rounds where it
  * puts them only once the map stops, so one still between two pixels means the map has not finished moving.
  *
- * A test that taps something and then takes a picture waits for this first. Otherwise the picture depends on
- * whether the map loaded before the tap or after it: what the map shows depends on where it was before (price tags
- * or town bubbles at the same zoom, `bandAt`; a station tapped in a place keeps any closer zoom), and which came
- * first changes with how busy the machine is.
+ * A test that taps something and then inspects the map (or saves a screenshot) waits for this first. Otherwise what
+ * the map shows depends on whether it loaded before or after the tap: price tags or town bubbles at the same zoom
+ * (`bandAt`), and a station tapped in a place keeps any closer zoom.
  */
 export async function mapAtRest(page: Page) {
   const atRest = () =>

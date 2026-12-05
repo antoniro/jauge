@@ -6,7 +6,7 @@ public
 dist
 dist-e2e
 e2e/fixtures
-e2e/__shots__
+shots
 test-results
 package-lock.json
 # design mockups, kept out of the repository

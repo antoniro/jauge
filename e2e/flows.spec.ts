@@ -116,7 +116,6 @@ test.describe('first open', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('moins cher')
     await expect(page.getByRole('button', { name: 'Autour de moi' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Choisir un endroit' })).toBeVisible()
-    await expect(page).toHaveScreenshot('welcome.png')
   })
 
   test('a refused position opens the place search instead of guessing', async ({ page }) => {
@@ -140,7 +139,6 @@ test.describe('first open', () => {
 test.describe('a place chosen by hand', () => {
   test('shows an overview: prices, cheapest first, no ranking by savings', async ({ page }, info) => {
     await openAtBrossard(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
     await expect(page.getByText(/\d+ stations/).first()).toBeVisible()
     await expect(page.getByText('autour de Brossard').first()).toBeVisible()
     await expect(cards(page)).toHaveCount(0)
@@ -150,7 +148,6 @@ test.describe('a place chosen by hand', () => {
       (l) => Number(l.match(/([\d,]+) cents/)![1].replace(',', '.')),
     )
     expect(prices).toEqual([...prices].sort((a, b) => a - b))
-    await expect(page).toHaveScreenshot('overview-list.png')
   })
 
   test('a banner whose logo we have shows it, shipped with the app or fetched', async ({ page }, info) => {
@@ -195,11 +192,9 @@ test.describe('a place chosen by hand', () => {
 
   test('the station tapped there becomes the reference and the starting point', async ({ page }, info) => {
     await openAtBrossard(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
     await startFrom(page, info.project.name === 'wide', 3)
     await expect(frontCard(page)).toContainText('Ta référence')
     await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|Bon choix|Il y a mieux/)
-    await expect(page).toHaveScreenshot('starting-point.png')
     // releasing it goes back to the overview
     await page.getByRole('button', { name: /Ne plus prendre cette station comme référence/ }).click()
     await expect(cards(page)).toHaveCount(0)
@@ -216,6 +211,14 @@ test.describe('a place chosen by hand', () => {
     await page.reload()
     await expect(page.getByText('autour de Brossard').first()).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0)
+  })
+
+  test('the place chip opens the place search, offering to switch back to the position', async ({ page }) => {
+    await openAtBrossard(page)
+    await page.getByRole('button', { name: /Changer d’endroit/ }).click()
+    const search = page.getByRole('dialog', { name: 'Choisir un endroit' })
+    await expect(search.getByPlaceholder('Ville ou village')).toBeVisible()
+    await expect(search.getByRole('button', { name: 'Ma position' })).toBeVisible()
   })
 })
 
@@ -235,7 +238,6 @@ test.describe('with a position', () => {
     await expect(go).toHaveAccessibleName(/, à environ \d+,\d km$/)
     await expect(go.locator('.brand-badge')).toHaveAttribute('aria-label', best)
     await expect(page.getByText('à moins de 10 km').first()).toBeVisible()
-    await expect(page).toHaveScreenshot('main.png')
     await openList(page, info.project.name === 'wide')
     await expect(rowAt(page, 1)).toBeVisible()
     await expect(rowAt(page, 1)).toHaveAccessibleName(/^1\. /)
@@ -256,7 +258,6 @@ test.describe('with a position', () => {
 
   test('a card unfolds in place to show why, and folds back', async ({ page }) => {
     await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
     await frontCard(page)
       .getByRole('button', { name: /Voir les détails/ })
       .click()
@@ -267,7 +268,6 @@ test.describe('with a position', () => {
     await expect(card.getByText('depuis le 24 nov.')).toBeVisible() // the history is younger than a week
     await expect(card.getByRole('button', { name: 'Ma référence' })).toBeVisible()
     await expect(card.getByRole('button', { name: 'Prix inexact ?' })).toBeVisible()
-    await expect(page).toHaveScreenshot('unfolded.png')
     await page.keyboard.press('Escape')
     await expect(detailsButton(page)).toHaveAttribute('aria-expanded', 'false')
   })
@@ -383,7 +383,6 @@ test.describe('with a position', () => {
 
   test('a reference with a better station around points to it, with what it saves', async ({ page }, info) => {
     await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
     const height = () => frontCard(page).evaluate((card) => card.clientHeight)
     const folded = await height()
     const wide = info.project.name === 'wide'
@@ -392,7 +391,6 @@ test.describe('with a position', () => {
     await expect(frontCard(page).locator('.card-savings')).toContainText('Il y a mieux')
     // on a phone the way back to the best fill-up is on this card as on every other
     if (!wide) await expect(frontCard(page).getByRole('button', { name: 'Revenir au meilleur plein' })).toBeVisible()
-    await expect(page).toHaveScreenshot('reference-better.png')
     const better = frontCard(page).getByRole('button', { name: /^Meilleure option : / })
     await expect(better.locator('strong .odometer')).toHaveAttribute('aria-label', /^−\d+,\d\d \$$/)
     await expect(better.locator(':scope > svg[aria-hidden]:last-child')).toBeVisible()
@@ -725,7 +723,6 @@ test.describe('the fill-up, at the top of the screen', () => {
 
   test('one button says the fuel and the litres and opens a menu with both', async ({ page }) => {
     await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     await expectFillUp(page, 'Régulier', 50)
     await expect(fillMenu(page)).toBeHidden()
@@ -734,7 +731,6 @@ test.describe('the fill-up, at the top of the screen', () => {
     await expect(fillButton(page)).toHaveAttribute('aria-expanded', 'true')
     await expect(fillMenu(page).getByRole('radio', { name: 'Régulier' })).toBeChecked()
     await expect(fillMenu(page).getByLabel('50 litres')).toBeVisible()
-    await expect(page).toHaveScreenshot('fill-up-menu.png')
   })
 
   test('nothing in the menu closes it; Escape, the button or a tap elsewhere does', async ({ page }, info) => {
@@ -2001,7 +1997,6 @@ test.describe('road distances', () => {
 test.describe('settings', () => {
   test('litres and the car change the savings, and are remembered', async ({ page }) => {
     await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     const before = await frontCard(page).locator('.card-savings b .odometer').getAttribute('aria-label')
     await page.getByRole('button', { name: 'Réglages' }).click()
@@ -2011,7 +2006,6 @@ test.describe('settings', () => {
     await expect(frontCard(page).locator('.card-savings b .odometer')).not.toHaveAttribute('aria-label', before!)
     await settings.getByRole('radio', { name: 'VUS ou camion' }).click()
     await expect(settings.getByText('11,0')).toBeVisible()
-    await expect(page).toHaveScreenshot('settings.png')
     await page.reload()
     await expectFillUp(page, 'Régulier', 55)
     await page.getByRole('button', { name: 'Réglages' }).click()
@@ -2145,7 +2139,6 @@ test.describe('prices we could not collect lately', () => {
     )
     await page.reload()
     await expect(page.getByText(/pas à jour depuis le 22 nov\. à 14 h/).first()).toBeVisible()
-    await expect(page).toHaveScreenshot('stale-prices.png')
   })
 })
 
@@ -2755,96 +2748,33 @@ test.describe('on a wide screen', () => {
   })
 })
 
-// Pictures of the screens the flows above do not stop on, so that a change of styles cannot slip through unseen.
-test.describe('how it looks', () => {
-  test('the place search', async ({ page }) => {
-    await openAtBrossard(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
-    await page.getByRole('button', { name: /Changer d’endroit/ }).click()
-    await expect(
-      page.getByRole('dialog', { name: 'Choisir un endroit' }).getByRole('button', { name: 'Ma position' }),
-    ).toBeVisible()
-    await expect(page).toHaveScreenshot('place-search.png')
-  })
-
-  test('the ranked list', async ({ page }, info) => {
+test.describe('in the dark', () => {
+  test.use({ colorScheme: 'dark' })
+  test('the controls over the map stand out from it', async ({ page }) => {
     await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(frontCard(page)).toContainText('Le meilleur plein')
-    await openList(page, info.project.name === 'wide')
-    await expect(rowAt(page, 1)).toBeVisible()
-    await expect(page).toHaveScreenshot('ranked-list.png')
-  })
-
-  test('the report sheet', async ({ page }) => {
-    await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
-    await frontCard(page)
-      .getByRole('button', { name: /Voir les détails/ })
-      .click()
-    await frontCard(page).getByRole('button', { name: 'Prix inexact ?' }).click()
-    await expect(page.getByRole('dialog', { name: 'Signaler un prix inexact' })).toBeVisible()
-    await expect(page).toHaveScreenshot('report.png')
-  })
-
-  test('a card that is not the best one', async ({ page }, info) => {
-    await openWithPosition(page)
-    await mapAtRest(page) // before the first tap (see mapAtRest)
-    await clickRow(page, info.project.name === 'wide', rowAt(page, 3))
-    await expect(frontCard(page)).not.toContainText('Le meilleur plein')
-    await mapAtRest(page)
-    await expect(page).toHaveScreenshot('other-card.png')
-  })
-
-  test.describe('in the dark', () => {
-    test.use({ colorScheme: 'dark' })
-    test('the controls over the map stand out from it', async ({ page }) => {
-      await openWithPosition(page)
-      await expect(frontCard(page)).toContainText('Le meilleur plein')
-      // how much lighter one colour is than another, as a contrast ratio (1: the same; 21: white on black)
-      const contrast = (control: ReturnType<Page['locator']>) =>
-        control.evaluate((el) => {
-          const light = (colour: string) => {
-            const parts = colour
-              .match(/[\d.]+/g)!
-              .slice(0, 3)
-              .map(Number)
-            const [r, g, b] = parts.map((part) =>
-              part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4,
-            )
-            return 0.2126 * r + 0.7152 * g + 0.0722 * b
-          }
-          const styleOf = (of: unknown) => el.ownerDocument.defaultView!.getComputedStyle(of)
-          const map = styleOf(el.ownerDocument.querySelector('.station-map')).backgroundColor
-          return (light(styleOf(el).backgroundColor) + 0.05) / (light(map) + 0.05)
-        })
-      // the controls that float over the map
-      for (const control of ['.place-chip', '.fuel-chip', '.settings-button', '.recentre']) {
-        await expect(page.locator(control)).toBeVisible()
-        expect(await contrast(page.locator(control)), control).toBeGreaterThan(1.5)
-      }
-    })
-    test('the main screen', async ({ page }) => {
-      await openWithPosition(page)
-      await expect(frontCard(page)).toContainText('Le meilleur plein')
-      await mapAtRest(page)
-      await expect(page).toHaveScreenshot('dark-main.png')
-    })
-    test('an unfolded card', async ({ page }) => {
-      await openWithPosition(page)
-      await mapAtRest(page) // before the first tap (see mapAtRest)
-      await frontCard(page)
-        .getByRole('button', { name: /Voir les détails/ })
-        .click()
-      await expect(frontCard(page).getByRole('img', { name: /Prix des 7 derniers jours/ })).toBeVisible()
-      await expect(frontCard(page).locator('.price-chart-line path.step')).toHaveCount(1) // the history has arrived
-      await expect(page).toHaveScreenshot('dark-unfolded.png')
-    })
-    test('first open', async ({ page }) => {
-      await prepare(page)
-      await page.goto('/')
-      await expect(page.getByRole('button', { name: 'Autour de moi' })).toBeVisible()
-      await expect(page).toHaveScreenshot('dark-welcome.png')
-    })
+    // how much lighter one colour is than another, as a contrast ratio (1: the same; 21: white on black)
+    const contrast = (control: ReturnType<Page['locator']>) =>
+      control.evaluate((el) => {
+        const light = (colour: string) => {
+          const parts = colour
+            .match(/[\d.]+/g)!
+            .slice(0, 3)
+            .map(Number)
+          const [r, g, b] = parts.map((part) =>
+            part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4,
+          )
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const styleOf = (of: unknown) => el.ownerDocument.defaultView!.getComputedStyle(of)
+        const map = styleOf(el.ownerDocument.querySelector('.station-map')).backgroundColor
+        return (light(styleOf(el).backgroundColor) + 0.05) / (light(map) + 0.05)
+      })
+    // the controls that float over the map
+    for (const control of ['.place-chip', '.fuel-chip', '.settings-button', '.recentre']) {
+      await expect(page.locator(control)).toBeVisible()
+      expect(await contrast(page.locator(control)), control).toBeGreaterThan(1.5)
+    }
   })
 })

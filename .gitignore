@@ -31,8 +31,8 @@ src/fable-main.tsx
 fable.html
 vite.mockups.config.ts
 
-# browser tests: the build they run on, their reports, and the reference pictures (they depend on the machine's fonts)
+# browser tests: the build they run on, their reports, and optional screenshots from `npm run shots`
 dist-e2e
 test-results
 playwright-report
-e2e/__shots__
+shots
