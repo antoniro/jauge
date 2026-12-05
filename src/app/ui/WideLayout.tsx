@@ -30,6 +30,8 @@ import { StationCard } from './StationCard'
 import { StationCount } from './StationList'
 import { PlaceChip, SettingsButton } from './TopControls'
 import { ColumnList } from './wide/ColumnList'
+import { RailDots } from './wide/RailDots'
+import { ReferenceChip } from './wide/ReferenceChip'
 import { MapHints } from './wide/MapHints'
 import { Popover, ReportPopover } from './wide/Popover'
 import { topIn, useFollow } from './wide/useFollow'
@@ -43,6 +45,8 @@ import { Wordmark } from './Wordmark'
 
 /** How the list's panel unrolls from under the column's head, and rolls back up. */
 const MORPH = { stiffness: 250, damping: 29, mass: 1 }
+/** How the column's head grows a row for a picked reference, and shrinks back (styles/wide.css, `.column-head`). */
+const HEAD_PACE = '0.24s cubic-bezier(0.25, 0.4, 0.2, 1)'
 /** The view the person chose themselves, kept between visits; until they choose, the window decides. */
 const VIEW_KEY = 'jauge.view'
 /** The cards are the view the column opens on when the window shows at least this many of them whole. */
@@ -51,10 +55,10 @@ const CARDS_FROM = 3
 /**
  * How far the list's panel is rolled up under the column's head, in px, once it has unrolled `v` of the way: at 0
  * only the head shows (the cards stand on the map), at 1 the list goes down to the foot. `full` is the column's
- * height. The panel only slides: up inside a frame that cuts it at the top of the column, the list sliding down in it
- * as much, so that the list stays where it is and is only uncovered (styles/wide.css).
+ * height, `head` the head's. The panel only slides: up inside a frame that cuts it at the top of the column, the list
+ * sliding down in it as much, so that the list stays where it is and is only uncovered (styles/wide.css).
  */
-const rolledUp = (full: number, v: number) => (full - WIDE.head) * (1 - clamp(v, 0, 1.02))
+const rolledUp = (full: number, head: number, v: number) => (full - head) * (1 - clamp(v, 0, 1.02))
 
 function chosenView(): View | null {
   const kept = recall<unknown>(VIEW_KEY)
@@ -78,6 +82,39 @@ function useLitFromMap(column: RefObject<HTMLElement | null>) {
       }),
     [column],
   )
+}
+
+/**
+ * Whether stations have gone up under the column's head (`data-scrolled`) and wait down under its foot
+ * (`data-more`): the head and the foot show an edge then, and only then. Set by hand on the column: scrolling draws
+ * nothing again.
+ */
+function useEdges(column: RefObject<HTMLElement | null>, box: RefObject<HTMLElement | null>) {
+  // after every drawing of the column: what it shows, and which view, may have changed
+  useLayoutEffect(() => {
+    const scroller = box.current
+    const el = column.current
+    if (!el) return
+    if (!scroller) {
+      el.removeAttribute('data-scrolled')
+      el.removeAttribute('data-more')
+      return
+    }
+    const mark = () => {
+      el.toggleAttribute('data-scrolled', scroller.scrollTop > 1)
+      el.toggleAttribute('data-more', scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1)
+    }
+    mark()
+    scroller.addEventListener('scroll', mark, { passive: true })
+    // details unfolding, rows coming and going: what is below changes without a scroll
+    const grows = new ResizeObserver(mark)
+    grows.observe(scroller)
+    for (const child of scroller.children) grows.observe(child)
+    return () => {
+      scroller.removeEventListener('scroll', mark)
+      grows.disconnect()
+    }
+  })
 }
 
 export interface WideProps extends LayoutProps {
@@ -119,8 +156,11 @@ export function WideLayout(props: WideProps) {
   const layer = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
   const full = height - 2 * WIDE.edge
+  /** a reference the person picked is named in the column's head, which grows a row for it */
+  const picked = ranking?.referencePicked ? ranking.reference : null
+  const head = WIDE.head + (picked ? WIDE.refRow : 0)
   /** where the panel rests in the view in use */
-  const rolled = rolledUp(full, listed ? 1 : 0)
+  const rolled = rolledUp(full, head, listed ? 1 : 0)
   const was = useRef<ColumnState>({ view, ranked: ranking != null, detailsOpen: openId != null })
   const column = useRef<HTMLElement>(null)
   /**
@@ -162,7 +202,7 @@ export function WideLayout(props: WideProps) {
       const card = find(cards, 'data-slot')?.querySelector<HTMLElement>('.station-card')
       const top = card ? topIn(cards, card) : 0
       const hidden = top + (card?.offsetHeight ?? 0) > cards.clientHeight - 24
-      cards.scrollTop = hidden ? top - WIDE.head - WIDE.railTop : 0
+      cards.scrollTop = hidden ? top - WIDE.railTop : 0
     }
     // (otherwise the panel is where its style puts it)
     if (!plays || !rows || !cards || !copies || !box || !roll) return
@@ -176,8 +216,8 @@ export function WideLayout(props: WideProps) {
     rows.style.transform = listAt
     const playing = [
       ...copied,
-      play(roll, path, (v) => ({ transform: `translateY(${-rolledUp(full, v)}px)` })),
-      play(rows, path, (v) => ({ transform: `translateY(${rolledUp(full, v)}px)` })),
+      play(roll, path, (v) => ({ transform: `translateY(${-rolledUp(full, head, v)}px)` })),
+      play(rows, path, (v) => ({ transform: `translateY(${rolledUp(full, head, v)}px)` })),
     ]
     // the cards going are skipped once measured: their copies play them. (The rows going stay: the panel rolls up
     // over them)
@@ -193,7 +233,25 @@ export function WideLayout(props: WideProps) {
       endMorph.current = null
     }
     timed.onfinish = () => endMorph.current?.()
-  }, [view, listed, ranking, openId, still, activeId, full])
+  }, [view, listed, ranking, openId, still, activeId, full, head])
+
+  // The head grows a row for a picked reference, or shrinks back, in the same view: the panel rolled up under it
+  // follows it at its pace, so that nothing of it shows below the head, and the head is never without its shadow.
+  // Set by hand, before anything is drawn: only this change slides it (a change of view moves it on its own)
+  const headWas = useRef({ head, view })
+  useLayoutEffect(() => {
+    const before = headWas.current
+    headWas.current = { head, view }
+    const roll = panel.current
+    if (!roll || still || listed || before.view !== view || before.head === head) return
+    roll.style.transition = `transform ${HEAD_PACE}`
+    const done = () => (roll.style.transition = '')
+    const late = setTimeout(done, 400)
+    return () => {
+      clearTimeout(late)
+      done()
+    }
+  }, [head, view, listed, still])
 
   /** the stations the column shows, in its order: the arrow keys walk through them */
   const ids =
@@ -211,9 +269,9 @@ export function WideLayout(props: WideProps) {
     activeId,
     openId,
     place: activeId ? ids.indexOf(activeId) : -1,
-    // the cards pass under the column's head, so "in view" is the part under it
-    above: listed ? 6 : WIDE.head + WIDE.railTop,
-    below: listed ? 8 : WIDE.railBottom + 8,
+    // the stations are cut along the head's and the foot's edges: what is in view is between them
+    above: listed ? 6 : WIDE.railTop,
+    below: listed ? 8 : WIDE.railBottom + 12,
     still,
     paused: morphing,
   })
@@ -227,6 +285,7 @@ export function WideLayout(props: WideProps) {
 
   const top = useRef<HTMLElement>(null)
   useLitFromMap(column)
+  useEdges(column, listed ? list : rail)
   // the cards out of view are skipped, at the height of a card with its details closed (they are all as tall)
   useSkippedSize(rail, '--card-size', (slot) => !slot.querySelector('.station-card[data-open]'))
   const opener = (selector: string) => () => top.current?.querySelector<HTMLElement>(selector) ?? null
@@ -276,7 +335,13 @@ export function WideLayout(props: WideProps) {
         </div>
       </header>
 
-      <aside ref={column} className="column" aria-label="Stations" data-view={view}>
+      <aside
+        ref={column}
+        className="column"
+        aria-label="Stations"
+        data-view={view}
+        style={{ '--column-head': `${head}px` } as React.CSSProperties}
+      >
         {/* first in the column: the keyboard reaches the two views before the stations they show */}
         <div className="column-head">
           <div>
@@ -289,8 +354,10 @@ export function WideLayout(props: WideProps) {
               <StationCount shown={shown} />
             </p>
           )}
+          {picked && <ReferenceChip reference={picked} onStation={actions.inspect} onDrop={actions.dropReference} />}
         </div>
-        {/* the cards, one above the other: they stand on the map, and pass beneath the column's head and foot */}
+        {/* the cards, one above the other: they stand on the map, between the column's head and foot, and are cut
+            along their edges */}
         {ranking && (
           <div ref={rail} className="column-rail" role="group" aria-label="Les meilleures stations">
             <RailCards
@@ -302,6 +369,8 @@ export function WideLayout(props: WideProps) {
             />
           </div>
         )}
+        {/* beside the cards, a dot for each, as under the phone's row: where the column is, and a way there */}
+        {ranking && <RailDots ranking={ranking} front={front} rail={rail} onStation={actions.inspect} />}
         {/* under the head, the list's panel: it rolls up under the head when the cards show (`rolledUp`) */}
         <div className="column-roll">
           <section

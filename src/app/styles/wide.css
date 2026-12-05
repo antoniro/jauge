@@ -427,11 +427,18 @@
   background: var(--bg) var(--relief) top center / 100% 340px no-repeat;
   transition:
     box-shadow 0.2s,
-    border-radius 0.3s;
+    height 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
 }
-.column[data-view='list'] .column-head {
-  box-shadow: 0 1px 0 var(--line);
+/* The head has the same shape in both views: rounded at the top, straight along its bottom edge, where the rows and
+   the cards are cut. An edge only when there is something under it. At the top of the list or of the cards the head
+   simply ends; once stations pass under it, a hairline and a short shadow show where they go. (Its shadow on the map
+   is the rolled-up panel's: it never darkens the first card or its label) */
+.column[data-scrolled] .column-head {
+  box-shadow:
+    0 1px 0 var(--line),
+    0 8px 14px -10px rgba(20, 23, 28, 0.35);
 }
+
 /* the part of the panel's shadow above the column, which the panel's frame cuts off: the head casts it instead */
 .column-head::after {
   content: '';
@@ -443,10 +450,7 @@
   clip-path: inset(-80px -80px 100% -80px);
   pointer-events: none;
 }
-.column:not([data-view='list']) .column-head {
-  border-radius: 26px;
-}
-.column-head > div {
+.column-head > div:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -473,9 +477,97 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* ---------- the reference the person picked: named in the head, always in view. The chip leads to it, its × lets
+   it go. Outlined, as the reference is everywhere ---------- */
+.ref-chip {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  height: 32px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  animation: ref-chip-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes ref-chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.ref-chip-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 12px;
+  border-radius: 999px 0 0 999px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ref-chip-main:focus-visible {
+  outline-offset: 2px;
+}
+.ref-chip-main .brand-badge {
+  flex: none;
+}
+.ref-chip-words {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--ink-2);
+}
+.ref-chip-main b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 680;
+}
+.ref-chip-price {
+  font: 700 16px/1 var(--font-num);
+  letter-spacing: 0.02em;
+}
+.ref-chip-drop {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0 5px 0 0;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--ink) 12%, var(--surface));
+  color: var(--ink);
+  transition:
+    transform 0.2s var(--spring),
+    background 0.16s;
+}
+.ref-chip-drop::after {
+  content: '';
+  position: absolute;
+  inset: -11px -8px;
+}
+.ref-chip-drop:active {
+  transform: scale(0.9);
+}
+@media (hover: hover) {
+  .ref-chip-main:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+  }
+  .ref-chip-drop:hover {
+    background: color-mix(in oklab, var(--ink) 22%, var(--surface));
+    transform: scale(1.08);
+  }
+}
 
 /* ---------- its foot: where the prices come from, always in view. Under the list it is the panel's last line;
-   under the cards, a strip of its own on the map. It does not move between the two ---------- */
+   under the cards, a strip of its own on the map. The same shape in both, straight along its top edge, where the rows
+   and the cards are cut; it does not move between the two ---------- */
 .column-foot {
   position: absolute;
   z-index: 4;
@@ -490,18 +582,27 @@
   padding: 0 14px;
   border-radius: 0 0 26px 26px;
   background: var(--floor);
-  box-shadow: 0 -1px 0 var(--line);
   font-size: 12px;
   line-height: 1.3;
   color: var(--ink-2);
   white-space: nowrap;
-  transition:
-    box-shadow 0.2s,
-    border-radius 0.3s;
+  transition: box-shadow 0.2s;
 }
+/* an edge above it only while stations wait under it */
+.column[data-view='list'][data-more] .column-foot {
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 -8px 14px -10px rgba(20, 23, 28, 0.3);
+}
+/* under the cards it stands on the map: a shadow of its own */
 .column:not([data-view='list']) .column-foot {
-  border-radius: 14px;
   box-shadow: var(--shadow-1);
+}
+.column[data-view='cards'][data-more] .column-foot {
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 -8px 14px -10px rgba(20, 23, 28, 0.3),
+    var(--shadow-1);
 }
 
 /* the two views, side by side: the one in use is filled in, and the fill slides to the other */
@@ -566,6 +667,9 @@
   right: 0;
   /* as tall as the open list, whatever the panel is doing: the rows are in place before it unrolls */
   height: calc(100dvh - 2 * var(--wide-edge) - var(--column-head) - var(--column-foot));
+  transition:
+    top 0.24s cubic-bezier(0.25, 0.4, 0.2, 1),
+    height 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
   overflow: hidden auto;
   overscroll-behavior: contain;
   /* the column is kept in step by hand while details open and close (wide/useFollow) */
@@ -844,24 +948,101 @@
 .column-rail,
 .column-morph {
   position: absolute;
-  /* past the column on each side, so that nothing cuts the cards' shadows; from under the head down to the foot */
-  top: 0;
-  bottom: calc(var(--column-foot) + 4px);
+  /* past the column on each side, so that nothing cuts the cards' shadows */
   left: calc(-1 * var(--wide-edge));
   right: -30px;
 }
+/* The cards scroll between the head and the foot, on the map, with nothing behind them, and are cut along the
+   head's bottom edge and the foot's top edge: two straight lines, never faded out, nothing past a corner. Their
+   shadows on the map are cut on the same lines */
 .column-rail {
   z-index: 1;
+  top: var(--column-head);
+  bottom: var(--column-foot);
   display: flex;
   flex-direction: column;
   gap: var(--rail-gap);
-  padding: calc(var(--column-head) + var(--rail-top)) 30px 12px var(--wide-edge);
+  padding: var(--rail-top) 30px 16px var(--wide-edge);
   overflow: hidden auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
   scrollbar-width: none;
-  /* a card that goes under the foot fades out just above it */
-  mask-image: linear-gradient(to top, transparent, #000 14px);
+  transition: top 0.24s cubic-bezier(0.25, 0.4, 0.2, 1);
+}
+.column[data-view='cards']:not([data-morph]) .column-rail {
+  z-index: 3;
+}
+/* Beside the cards, the phone's page dots stood up, one per card, on a narrow pill in the middle of the room between
+   the head and the foot (wide/RailDots). The selected card's is the long one, the best card's orange; the cards in view have darker
+   dots than those scrolled away. A click on one selects its card. Only with the cards, and not while they turn into
+   rows */
+.rail-dots {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--column-head) + (100% - var(--column-head) - var(--column-foot)) / 2);
+  left: calc(100% + 6px);
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 18px;
+  padding: 5.5px 0;
+  /* a narrow pill of its own, as solid as the controls: the map's prices never show through the dots */
+  border-radius: 999px;
+  background: var(--control);
+  box-shadow: var(--shadow-control);
+  transition:
+    top 0.24s cubic-bezier(0.25, 0.4, 0.2, 1),
+    opacity 0.2s,
+    visibility 0.2s;
+}
+.column > .rail-dots {
+  pointer-events: none;
+}
+.column:not([data-view='cards']) .rail-dots,
+.column[data-morph] .rail-dots {
+  visibility: hidden;
+  opacity: 0;
+}
+.rail-dots button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  /* the dots are 5 px apart, as on the phone; each one answers the mouse over half the gap on either side */
+  padding: 2.5px 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.rail-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--ink);
+  opacity: 0.24;
+  transition:
+    height 0.3s var(--spring),
+    opacity 0.2s,
+    transform 0.2s var(--spring);
+}
+.rail-dots [data-seen] i {
+  opacity: 0.5;
+}
+.rail-dots [data-on] i {
+  height: 18px;
+  opacity: 1;
+}
+.rail-dots [data-best] i {
+  background: var(--accent);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .rail-dots button:hover i {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  .rail-dots button[data-on]:hover i {
+    transform: none;
+  }
 }
 .column-slot {
   flex: none;
@@ -1061,8 +1242,10 @@
 .column-morph {
   z-index: 3;
   overflow: hidden;
-  /* like the cards themselves: what comes from above comes from under the head */
-  clip-path: inset(calc(var(--column-head) - 14px) 0 0 0);
+  top: 0;
+  bottom: 0;
+  /* cut like the cards and the rows themselves, along the head's and the foot's edges */
+  clip-path: inset(var(--column-head) 0 var(--column-foot) 0);
 }
 .column > .column-morph {
   pointer-events: none;
@@ -1121,8 +1304,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .edge-tag,
-  .map-tip {
+  .map-tip,
+  .ref-chip {
     animation: none;
+  }
+  /* the head grows for a picked reference at once */
+  .column-head,
+  .column-list,
+  .column-rail,
+  .rail-dots i {
+    transition: none;
   }
   /* details do not unfold: they are there, and fade in; they go at once */
   .unfold,
