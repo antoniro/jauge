@@ -50,3 +50,6 @@ export function signedCents(cents: number) {
 }
 
 export const FUEL_LABEL: Record<Fuel, string> = { R: 'Régulier', S: 'Super', D: 'Diesel' }
+
+/** What a stale price's mark says in words: "Prix inchangé depuis 4 jours". */
+export const stalePriceWords = (days: number) => `Prix inchangé depuis ${days} jours`

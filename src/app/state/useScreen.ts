@@ -163,7 +163,11 @@ export function useScreen(stations: Station[], choices: Choices) {
   // final: a picked reference the ranking ignores is forgotten, and so is a selected station that lost its card (not
   // one being pinned now: it keeps its card, open or not); a price report about a station that lost its price for
   // this fuel closes. (React redraws before anything is shown.)
-  let next = screens.forgetUnpricedSelection(screens.forgetUnpricedPick(screen, stations, fuel), stations, fuel)
+  let next = screens.forgetUnpricedSelection(
+    screens.forgetMissingStart(screens.forgetUnpricedPick(screen, stations, fuel), stations),
+    stations,
+    fuel,
+  )
   if (final && !pinning) next = screens.forgetHiddenSelection(screens.forgetIgnoredPick(next, shown), shown)
   const report = screens.reported(next, stations, choices.fuel)
   if (next.sheet === 'report' && report == null) next = { ...next, sheet: null }
@@ -334,6 +338,13 @@ export function useScreen(stations: Station[], choices: Choices) {
         if (screens.makeReference(screen, id, around).looking.at !== screen.looking.at) showOnMap()
         setPin(null)
         setScreen((s) => screens.makeReference(s, id, around))
+      },
+      /** "Partir d'ici": the station becomes the starting point; around a position, in its town (screens.startFrom) */
+      startFrom: (id: string) => {
+        showOnMap()
+        setPin(null)
+        // the card folds: the map moving and the place chip naming the town say what happened
+        setScreen((s) => screens.fold(screens.startFrom(s, id, around)))
       },
       dropReference: () => {
         askMap('widen')

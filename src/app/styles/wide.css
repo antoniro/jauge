@@ -311,13 +311,22 @@
 .popover-settings .settings-stepper {
   padding: 3px;
 }
+.popover-settings .settings-stepper[data-named] {
+  padding-left: 14px;
+}
+.popover-settings .toggle-row {
+  min-height: 44px;
+}
+.popover-settings .settings-note {
+  margin-top: 5px;
+}
 .popover-settings .settings-stepper button {
   width: 36px;
   height: 36px;
 }
 .popover-settings .car-sizes + .settings-stepper,
 .popover-settings .segmented + .settings-stepper,
-.popover-settings .car-sizes + .segmented,
+.popover-settings .segmented + .car-sizes,
 .popover-settings .settings-stepper + .settings-stepper {
   margin-top: 6px;
 }
@@ -348,7 +357,7 @@
   }
   .popover-settings .car-sizes + .settings-stepper,
   .popover-settings .segmented + .settings-stepper,
-  .popover-settings .car-sizes + .segmented,
+  .popover-settings .segmented + .car-sizes,
   .popover-settings .settings-stepper + .settings-stepper {
     margin-top: 8px;
   }
@@ -759,11 +768,6 @@
 .column .list-row[data-best] .list-row-rank {
   color: var(--on-accent);
 }
-.column .list-row-main small em {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* the price takes the colour of what the station is, as on its card and its sign */
 .column .list-row[data-best] .list-row-price {
   background: var(--accent);
@@ -903,9 +907,6 @@
 }
 .station-card.flat > .card-more-inner:first-child {
   padding-top: 0;
-}
-.station-card.flat .card-actions:has(> :only-child) {
-  grid-template-columns: 1fr;
 }
 /* In the overview of a place nothing is compared yet. The selected row says what the fill-up costs there, in plain
    ink, and offers to start comparing from there */

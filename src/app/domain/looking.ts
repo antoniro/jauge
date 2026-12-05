@@ -39,6 +39,8 @@ export interface RankingShown extends Ranking {
   start: Point
   /** the reference is one the person picked, not the closest station by default */
   referencePicked: boolean
+  /** distances start from the person's own position, not from a station they chose to start from */
+  fromPosition: boolean
   /** the best fill-up: the first of the list */
   best: Ranked
   /** the stations that get a card, in the order of the cards */
@@ -120,6 +122,7 @@ export function show(
     start,
     ...ranking,
     referencePicked,
+    fromPosition: looking.at === 'position',
     best: ranking.list[0],
     cards: cardsOf(ranking, referencePicked, selectedId),
   }

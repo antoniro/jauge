@@ -17,6 +17,7 @@ import { BrandBadge } from './BrandBadge'
 import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconPin, IconRight } from './icons'
 import { FOLD_MS, SPRING, STILL } from './motion'
 import { Odometer } from './Odometer'
+import { StalePrice } from './StalePrice'
 import { StationDetails } from './StationDetails'
 import { useLinger } from './useLinger'
 
@@ -354,7 +355,11 @@ export function StationCard({
         <BrandBadge brand={station.brand} size={38} />
         <div>
           <h2>{stationName(station)}</h2>
-          <p className="card-where">{stationWhere(station)}</p>
+          {/* a stale price is marked here, at the end of the line, as in a list row: the address gives way */}
+          <div className="card-where-line">
+            <p className="card-where">{stationWhere(station)}</p>
+            <StalePrice station={station} fuel={settings.fuel} />
+          </div>
         </div>
         {column ? (
           <button

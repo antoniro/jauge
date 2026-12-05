@@ -1,5 +1,5 @@
 // What the phone's list and the list of a wide screen's column agree on about their rows.
-import { fmtPrice, signedCents } from '../domain/format'
+import { fmtPrice, stalePriceWords, signedCents } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import { stationName } from '../domain/station'
@@ -8,8 +8,8 @@ import { stationName } from '../domain/station'
 export const LIVE_ROWS = 12
 
 /** What a ranked row is called, for whoever does not see it. A station listed without a rank has `null`. */
-export const rankedRowName = (ranked: Ranked, rank: number | null) =>
-  `${rank == null ? '' : `${rank}. `}${stationName(ranked.station)}, ${fmtPrice(ranked.price)} cents le litre, différence réelle ${signedCents(-ranked.realCents)} $`
+export const rankedRowName = (ranked: Ranked, rank: number | null, staleDays: number | null = null) =>
+  `${rank == null ? '' : `${rank}. `}${stationName(ranked.station)}, ${fmtPrice(ranked.price)} cents le litre${staleDays == null ? '' : ` (${stalePriceWords(staleDays).toLowerCase()})`}, différence réelle ${signedCents(-ranked.realCents)} $`
 
 /**
  * The stations the list of a wide screen's column shows for a ranking: the ranked ones, then the selected station
