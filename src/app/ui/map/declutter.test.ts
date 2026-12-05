@@ -558,6 +558,44 @@ describe("the best fill-up's sign", () => {
   })
 })
 
+describe('the selected sign near what covers the map', () => {
+  const overlap = (a: Box, b: Box) =>
+    a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+  // a phone 390 px wide: the cards over the bottom of the map from y = 520, the top controls down to y = 96
+  const covers: Box[] = [
+    { x: 0, y: 520, width: 390, height: 324 },
+    { x: 0, y: 0, width: 390, height: 96 },
+  ]
+
+  it('does not hang under its station into the cards when the place above it is taken: it goes beside it', () => {
+    // the best station's sign takes the place above the selected one, which is just above the cards
+    const best = { x: 200, y: 450, best: true }
+    const selected = { x: 200, y: 480, selected: true }
+    const { placed } = placeSigns([best, selected], 6, 'all', covers)
+    const place = placed[1].place!
+    expect(place.side === 'right' || place.side === 'left').toBe(true)
+    const room = signBox(selected.x, selected.y, true, false, place.side, place.push + 6)
+    expect(covers.some((cover) => overlap(cover, room))).toBe(false)
+  })
+  it('keeps its usual place when it is clear of them', () => {
+    const { placed } = placeSigns(
+      [
+        { x: 200, y: 300, best: true },
+        { x: 200, y: 340, selected: true },
+      ],
+      6,
+      'all',
+      covers,
+    )
+    expect(placed[1].place).toEqual({ side: 'below', push: 0 })
+  })
+  it('still finds a place, as before, when every place near it is covered', () => {
+    // its station is under the cards itself: the person moved the map there
+    const { placed } = placeSigns([{ x: 200, y: 700, selected: true }], 6, 'all', covers)
+    expect(placed[0].place).toEqual({ side: 'above', push: 0 })
+  })
+})
+
 describe('the small dot of a station with a card', () => {
   /** a small dot 5 px from its middle to its outer edge, and the room it needs to be drawn whole */
   const REACH = 5

@@ -178,8 +178,12 @@ const STEP_IN = 1.25
 /** It does not step in closer than this by itself: here every station shows its price. */
 const STEP_IN_UP_TO = 13
 
-/** Air kept between what the map frames and what covers it, in px: a sign rises above its station and is wider than it. */
-const ROOM = { above: 20, below: 24, beside: 64 }
+/**
+ * Air kept between what the map frames and what covers it, in px. Above: the tallest sign (the reference's, 52 px)
+ * stands on its station, and the controls' cover keeps room for it (layout, `signRoom`). Below: the cards' label
+ * rises 14 px above them. Beside: a sign is wider than its station.
+ */
+const ROOM = { above: 34, below: 34, beside: 64 }
 
 /** Which of the solid signs stand out. */
 interface Marks {
@@ -1181,7 +1185,7 @@ export class PriceMap {
     // over the whole province no sign is left; from further out than a town, where the person's stations are all
     // on one spot, only the ones that stand out
     const keep = this.band === 'region' ? 'none' : zoom < LOCAL_FROM_ZOOM ? 'standouts' : 'all'
-    const { placed, taken } = placeSigns(at, lift, keep)
+    const { placed, taken } = placeSigns(at, lift, keep, this.covers())
     const dots: { tag: Tag; x: number; y: number; rank: number }[] = []
     tags.forEach(({ tag }, i) => {
       const { place, rank, gone } = placed[i]
@@ -1202,6 +1206,23 @@ export class PriceMap {
     const signBoxes = [...taken]
     if (this.credits) taken.push(this.credits)
     return { taken, signs: signBoxes, dots }
+  }
+
+  /**
+   * What lies over the map, for the selected sign and the reference's to keep clear of when they can (`placeSigns`):
+   * the cards and the list at the bottom, the column on a computer, and what is past the edges of the screen. The
+   * controls at the top are not counted: the camera keeps room under them for a sign (ROOM).
+   */
+  private covers(): Box[] {
+    const { width, height } = this.size
+    const { bottom, left } = this.cover
+    const FAR = 4000
+    return [
+      { x: -FAR, y: -FAR, width: width + 2 * FAR, height: FAR },
+      { x: -FAR, y: height - bottom, width: width + 2 * FAR, height: bottom + FAR },
+      { x: -FAR, y: -FAR, width: FAR + left, height: height + 2 * FAR },
+      { x: width, y: -FAR, width: FAR, height: height + 2 * FAR },
+    ]
   }
 
   /**

@@ -54,10 +54,10 @@ describe('the column of stations of a wide screen', () => {
 })
 
 describe('what covers the map on a phone', () => {
-  it('is the top controls, and at the bottom the cards over the head of the list', () => {
-    expect(mapCover(null, { cards: false, list: false })).toEqual({ top: 66, bottom: 0, left: 0 })
-    expect(mapCover(null, { cards: false, list: true })).toEqual({ top: 66, bottom: 80, left: 0 })
-    expect(mapCover(null, { cards: true, list: true })).toEqual({ top: 66, bottom: 324, left: 0 })
+  it('is the top controls with room under them for a sign, and at the bottom the cards over the head of the list', () => {
+    expect(mapCover(null, { cards: false, list: false })).toEqual({ top: 96, bottom: 0, left: 0 })
+    expect(mapCover(null, { cards: false, list: true })).toEqual({ top: 96, bottom: 80, left: 0 })
+    expect(mapCover(null, { cards: true, list: true })).toEqual({ top: 96, bottom: 324, left: 0 })
   })
 })
 

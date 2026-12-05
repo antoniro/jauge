@@ -34,6 +34,8 @@ export const CARD_HEIGHT = 232
 export const PHONE = {
   /** the top controls, one row: they stay visible above the open list */
   topControls: 66,
+  /** what the map keeps clear under that row: a sign stands above its station (as WIDE.signRoom) */
+  signRoom: 30,
   /** the list's head: all that shows of it when closed */
   listPeek: 80,
   /** between the list's head and the cards */
@@ -152,5 +154,5 @@ export function mapCover(wideWidth: number | null, { cards, list }: Covering) {
     return { top: WIDE.controls + WIDE.signRoom, bottom: WIDE.edge, left: WIDE.edge + columnWidth(wideWidth) }
   }
   const underCards = PHONE.listPeek + PHONE.railGap + CARD_HEIGHT
-  return { top: PHONE.topControls, bottom: cards ? underCards : list ? PHONE.listPeek : 0, left: 0 }
+  return { top: PHONE.topControls + PHONE.signRoom, bottom: cards ? underCards : list ? PHONE.listPeek : 0, left: 0 }
 }

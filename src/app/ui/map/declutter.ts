@@ -216,11 +216,15 @@ export const liftOver = (reach: number) => Math.ceil(reach)
  * further out, where the person's stations are all on one spot, and none over the whole province: there the map
  * is about regions, and one station's price says nothing of them.
  * `lift` is how far every sign is from its station, clear of the station's dot (`liftOver`).
+ * `covers` are what lies over the map (the controls, the cards) and past its edges: the selected sign and the
+ * reference's take a place clear of them when there is one, so that one whose place above is taken goes beside its
+ * station rather than under the cards. With none clear, they go where they would without them.
  */
 export function placeSigns(
   signs: SignAt[],
   lift = 0,
   keep: 'all' | 'standouts' | 'none' = 'all',
+  covers: Box[] = [],
 ): { placed: SignPlaced[]; taken: Box[] } {
   const rankOf = (sign: SignAt) => (sign.best ? 0 : sign.selected ? 1 : sign.reference ? 2 : 3)
   const kept = keep === 'all' ? 3 : keep === 'standouts' ? 2 : -1
@@ -234,11 +238,16 @@ export function placeSigns(
       placed[i].gone = true
       continue
     }
-    const places = rank === 1 || rank === 2 ? SIGN_PLACES : SIGN_PLACES.slice(0, 1)
-    placed[i].place =
-      places.find(({ side, push }) =>
-        claim(taken, signBox(sign.x, sign.y, !!sign.selected, !!sign.reference, side, push + lift)),
-      ) ?? null
+    const movable = rank === 1 || rank === 2
+    const places = movable ? SIGN_PLACES : SIGN_PLACES.slice(0, 1)
+    const roomAt = ({ side, push }: { side: Side; push: number }) =>
+      signBox(sign.x, sign.y, !!sign.selected, !!sign.reference, side, push + lift)
+    const place =
+      (movable ? places.find((at) => free(taken, roomAt(at)) && free(covers, roomAt(at))) : undefined) ??
+      places.find((at) => free(taken, roomAt(at))) ??
+      null
+    if (place) taken.push(roomAt(place))
+    placed[i].place = place
   }
   return { placed, taken }
 }
