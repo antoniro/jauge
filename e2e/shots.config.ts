@@ -11,5 +11,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: 'shots.spec.ts',
   testIgnore: [],
+  // Run every screenshot on both screen sizes, ignoring the main suite's @wide/@both filters.
+  projects: base.projects?.map(({ grep: _g, grepInvert: _gi, ...project }) => project),
   ...(server ? { webServer: { ...server, cwd: root } } : {}),
 })
