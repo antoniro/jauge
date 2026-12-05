@@ -247,17 +247,20 @@
   font-size: 28px;
   letter-spacing: 0;
 }
-/* with something better, the words only lead to the orange row under them, where the amount is: they sit close
-   above it, in a line no taller than the price beside them */
-.card-savings[data-verdict='better'] b {
+/* with another station shown below (whether ≥ 50 ¢ or 1–49 ¢ better), the words only lead to the orange row under
+   them, where the amount is: they sit close above it, in a line no taller than the price beside them */
+.card-savings[data-verdict='better'] b,
+.card-savings[data-verdict='close'] b {
   font-size: 20px;
   line-height: 24px;
 }
-.station-card .card-figures:has(> [data-verdict='better']) {
+.station-card .card-figures:has(> [data-verdict='better']),
+.station-card .card-figures:has(> [data-verdict='close']) {
   min-height: 0;
 }
-/* a phone's card has no room for the word after it */
-.card-rail .card-savings[data-verdict] p {
+/* a phone's card has no room for "autour" after the verdict; "à quelques sous près" wraps to two short lines instead */
+.card-rail .card-savings[data-verdict='none'] p,
+.card-rail .card-savings[data-verdict='better'] p {
   display: none;
 }
 .card-savings p {
@@ -268,6 +271,19 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* "Bon choix / à quelques sous près": two short lines beside the verdict, as tall together as the price pill */
+.card-savings[data-verdict='close'] {
+  align-items: center;
+}
+.card-savings .verdict-words {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 15px;
+  overflow: visible;
 }
 /* the words beside an amount say how many litres it is for, on two short lines as tall together as the amount: no
    amount is long enough to cut them */

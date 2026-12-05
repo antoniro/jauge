@@ -8,7 +8,7 @@ import { directionsUrl } from '../domain/directions'
 import { fmtDistance, fmtKm, fmtPrice, signedCents } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
-import { betterOption } from '../domain/ranking'
+import { referenceVerdict } from '../domain/ranking'
 import type { Station } from '../domain/station'
 import { stationName, stationWhere } from '../domain/station'
 import type { Settings } from '../state/settings'
@@ -67,8 +67,8 @@ interface ComparisonProps {
  */
 export function Comparison({ ranked, shown, fillLitres, onStation, tabIndex = 0 }: ComparisonProps) {
   const { reference, referencePicked } = shown
-  /** on the reference: the best fill-up, when going there instead is worth it */
-  const elsewhere = ranked.isReference ? betterOption(shown) : null
+  /** on the reference: the best fill-up, when it saves at least 1 cent */
+  const elsewhere = ranked.isReference ? referenceVerdict(shown).station : null
   const goTo = (to: Ranked, label: string, className: string, children: ReactNode) => (
     <button className={className} tabIndex={tabIndex} aria-label={label} onClick={(e) => onStation(to.station.id, e)}>
       {children}
@@ -206,8 +206,8 @@ export function StationCard({
   const open = front && unfolded
   /** in the column the details stay in the card while it folds back, even once another card is in front */
   const lingering = useLinger(column != null && open, FOLD_MS)
-  /** on the reference: the best fill-up, when going there instead is worth it */
-  const elsewhere = isReference ? betterOption(shown) : null
+  /** on the reference: whether another station saves ≥ 50 ¢ ('better'), 1–49 ¢ ('close'), or nothing ('none') */
+  const verdict = isReference ? referenceVerdict(shown) : null
   const justDragged = () => performance.now() - draggedAt.current < DRAG_COOLDOWN_MS
   const toggle = () => (column ? column.onDetails(station.id) : unfolded ? actions.fold() : actions.unfold())
   /** in the column every card is whole and in view: its controls answer on any card, not only on the one in front */
@@ -250,13 +250,23 @@ export function StationCard({
         </p>
       </div>
     )
-  } else if (elsewhere) {
+  } else if (verdict?.kind === 'better') {
     // the amount belongs to the better station, so it goes in its row below, not here where it reads as this one's.
     // These words only lead to that row, so they are set smaller than an answer
     headline = (
       <div className="card-savings" data-verdict="better">
         <b>Il y a mieux</b>
         <p>autour</p>
+      </div>
+    )
+  } else if (verdict?.kind === 'close') {
+    // another station saves only 1–49 ¢: this one is still a good choice, and the row below shows how close it is
+    headline = (
+      <div className="card-savings" data-verdict="close">
+        <b>Bon choix</b>
+        <p className="verdict-words">
+          <span>à quelques</span> <span>sous près</span>
+        </p>
       </div>
     )
   } else {

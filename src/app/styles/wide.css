@@ -1189,8 +1189,9 @@
 .station-card[data-column] .card-savings[data-verdict] b {
   font-size: 34px;
 }
-/* (the reference's card with a better station around keeps its own, shorter line: styles/card.css) */
-.station-card[data-column] .card-figures:has(> [data-verdict='better']) {
+/* (the reference's card with another station shown below keeps its own, shorter line: styles/card.css) */
+.station-card[data-column] .card-figures:has(> [data-verdict='better']),
+.station-card[data-column] .card-figures:has(> [data-verdict='close']) {
   min-height: 0;
 }
 /* the two short lines beside the amount grow with it */
@@ -1198,8 +1199,9 @@
   font-size: 14px;
   line-height: 17px;
 }
-/* "Il y a mieux" only leads to the orange row; the saving in that row is the answer, larger here like any other */
-.station-card[data-column] .card-savings[data-verdict='better'] b {
+/* "Il y a mieux" and "Bon choix" only lead to the orange row; the saving in that row is the answer, larger here like any other */
+.station-card[data-column] .card-savings[data-verdict='better'] b,
+.station-card[data-column] .card-savings[data-verdict='close'] b {
   font-size: 24px;
   line-height: 28px;
 }

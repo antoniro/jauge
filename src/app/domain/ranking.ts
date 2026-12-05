@@ -262,8 +262,24 @@ export function rank(input: RankInput): Ranking | null {
     : { list, reference, radiusKm, detourCounted }
 }
 
-/** What the reference's card points to: the best fill-up, when going there instead saves at least 50 cents. */
-export function betterOption(ranking: Ranking): Ranked | null {
+/**
+ * What the reference's card says about going elsewhere, from the best fill-up's real savings in whole cents:
+ * - 'better': another station saves at least `WORTH_MENTIONING_CENTS` (50 ¢) — "Il y a mieux"
+ * - 'close': another station saves 1–49 ¢ — "Bon choix, à quelques sous près"
+ * - 'none': nothing saves even 1 ¢ — "Rien de mieux"
+ */
+export type ReferenceVerdict =
+  { kind: 'better'; station: Ranked } | { kind: 'close'; station: Ranked } | { kind: 'none'; station: null }
+
+export function referenceVerdict(ranking: Ranking): ReferenceVerdict {
   const best = ranking.list[0]
-  return best && !best.isReference && best.realCents >= WORTH_MENTIONING_CENTS ? best : null
+  if (!best || best.isReference || best.realCents <= 0) return { kind: 'none', station: null }
+  if (best.realCents >= WORTH_MENTIONING_CENTS) return { kind: 'better', station: best }
+  return { kind: 'close', station: best }
+}
+
+/** What the reference's card points to as worth the detour: the best fill-up, when it saves at least 50 cents. */
+export function betterOption(ranking: Ranking): Ranked | null {
+  const verdict = referenceVerdict(ranking)
+  return verdict.kind === 'better' ? verdict.station : null
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { HERE, station } from '../testing/stations'
 import type { RankInput } from './ranking'
 import type { Station } from './station'
-import { betterOption, fillCents, rank, estimatedKm, toCents, tooFarToDriveFor } from './ranking'
+import { betterOption, fillCents, rank, referenceVerdict, estimatedKm, toCents, tooFarToDriveFor } from './ranking'
 
 const base = { from: HERE, fuel: 'R' as const, fillLitres: 50, consumption: 8, radiusKm: null, referenceId: null }
 const ranked = (input: Partial<RankInput> & Pick<RankInput, 'stations'>) => rank({ ...base, ...input })!
@@ -327,6 +327,79 @@ describe('better option', () => {
   })
 })
 
+describe('reference verdict', () => {
+  // two stations at the same road distance so priceCents is the whole real saving, down to the cent
+  const ref = station('ref', 0.01, 150)
+  const sameSpot = (price: number) => {
+    const other = station('other', 0.01, price)
+    const roads = {
+      from: HERE,
+      byId: new Map([
+        ['ref', { km: 1, highwayKm: 0 }],
+        ['other', { km: 1, highwayKm: 0 }],
+      ]),
+    }
+    return ranked({ stations: [ref, other], fillLitres: 50, roads })
+  }
+
+  it('is "none" at 0 cents, when nothing saves more, or when the reference is alone', () => {
+    const equal = sameSpot(150)
+    expect(equal.list.find((r) => r.station.id === 'other')!.realCents).toBe(0)
+    expect(referenceVerdict(equal)).toEqual({ kind: 'none', station: null })
+
+    const dearer = sameSpot(155)
+    expect(referenceVerdict(dearer)).toEqual({ kind: 'none', station: null })
+
+    const alone = ranked({ stations: [ref] })
+    expect(referenceVerdict(alone)).toEqual({ kind: 'none', station: null })
+  })
+
+  it('is "close" from 1 to 49 cents inclusive, pointing to that slightly cheaper station', () => {
+    // 0,02 ¢/L on 50 L = 1 ¢; 0,98 ¢/L on 50 L = 49 ¢
+    const oneCent = sameSpot(149.98)
+    expect(oneCent.list[0].realCents).toBe(1)
+    expect(referenceVerdict(oneCent)).toEqual({ kind: 'close', station: oneCent.list[0] })
+
+    const fortyNine = sameSpot(149.02)
+    expect(fortyNine.list[0].realCents).toBe(49)
+    expect(referenceVerdict(fortyNine)).toEqual({ kind: 'close', station: fortyNine.list[0] })
+  })
+
+  it('is "better" from 50 cents up, pointing to the best fill-up', () => {
+    // 1,0 ¢/L on 50 L = 50 ¢
+    const fifty = sameSpot(149)
+    expect(fifty.list[0].realCents).toBe(50)
+    expect(referenceVerdict(fifty)).toEqual({ kind: 'better', station: fifty.list[0] })
+  })
+
+  it('decides on whole rounded cents so sub-cent differences never leave a gap or overlap', () => {
+    // 0,4 ¢ rounds to 0 ¢ -> 'none'; 0,5 ¢ rounds to 1 ¢ -> 'close' (on 10 L: 0,04 ¢/L and 0,05 ¢/L)
+    const roads = {
+      from: HERE,
+      byId: new Map([
+        ['ref', { km: 1, highwayKm: 0 }],
+        ['other', { km: 1, highwayKm: 0 }],
+      ]),
+    }
+    const underHalf = ranked({ stations: [ref, station('other', 0.01, 149.96)], fillLitres: 10, roads })
+    expect(underHalf.list.find((r) => r.station.id === 'other')!.realCents).toBe(0)
+    expect(referenceVerdict(underHalf)).toEqual({ kind: 'none', station: null })
+
+    const halfCent = ranked({ stations: [ref, station('other', 0.01, 149.95)], fillLitres: 10, roads })
+    expect(halfCent.list[0].realCents).toBe(1)
+    expect(referenceVerdict(halfCent)).toEqual({ kind: 'close', station: halfCent.list[0] })
+
+    // 49,4 ¢ rounds to 49 ¢ -> 'close'; 49,5 ¢ rounds to 50 ¢ -> 'better'
+    const underFifty = ranked({ stations: [ref, station('other', 0.01, 145.06)], fillLitres: 10, roads })
+    expect(underFifty.list[0].realCents).toBe(49)
+    expect(referenceVerdict(underFifty)).toEqual({ kind: 'close', station: underFifty.list[0] })
+
+    const halfToFifty = ranked({ stations: [ref, station('other', 0.01, 145.05)], fillLitres: 10, roads })
+    expect(halfToFifty.list[0].realCents).toBe(50)
+    expect(referenceVerdict(halfToFifty)).toEqual({ kind: 'better', station: halfToFifty.list[0] })
+  })
+})
+
 describe('amounts in whole cents', () => {
   it('round half a cent away from zero, the same way for a gain and a loss', () => {
     expect(toCents(22.5)).toBe(23)
@@ -394,6 +467,7 @@ describe('amounts in whole cents', () => {
     expect(r.extraKm).toBeCloseTo(0.047, 3)
     expect([r.priceCents, r.detourCents, r.realCents]).toEqual([50, 2, 48])
     expect(betterOption(ranking)).toBeNull() // not worth mentioning: under 50 cents
+    expect(referenceVerdict(ranking)).toEqual({ kind: 'close', station: r }) // 48 cents: "Bon choix"
   })
 })
 

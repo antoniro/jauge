@@ -198,7 +198,7 @@ test.describe('a place chosen by hand', () => {
     await mapAtRest(page) // before the first tap (see mapAtRest)
     await startFrom(page, info.project.name === 'wide', 3)
     await expect(frontCard(page)).toContainText('Ta référence')
-    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|Il y a mieux/)
+    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|Bon choix|Il y a mieux/)
     await expect(page).toHaveScreenshot('starting-point.png')
     // releasing it goes back to the overview
     await page.getByRole('button', { name: /Ne plus prendre cette station comme référence/ }).click()
@@ -378,7 +378,7 @@ test.describe('with a position', () => {
       .click()
     await frontCard(page).getByRole('button', { name: 'Ma référence' }).click()
     await expect(frontCard(page)).toContainText('Ta référence')
-    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|Il y a mieux/)
+    await expect(frontCard(page).locator('.card-savings')).toContainText(/Rien de mieux|Bon choix|Il y a mieux/)
   })
 
   test('a reference with a better station around points to it, with what it saves', async ({ page }, info) => {
@@ -416,6 +416,74 @@ test.describe('with a position', () => {
     await expect(better.locator('.brand-badge')).not.toHaveAttribute('aria-label', reference)
     await better.click()
     await expect(frontCard(page)).toContainText('Le meilleur plein')
+  })
+
+  test('a reference beaten by 1 to 49 cents says "Bon choix" and still points to that station', async ({
+    page,
+  }, info) => {
+    const wide = info.project.name === 'wide'
+    await openWithPosition(page, {
+      prices: (stations) => {
+        for (const s of stations) if (s.p.R != null) s.p.R = 141.9
+        // the second closest station: 0,7 ¢/L cheaper on 50 L minus ~3 ¢ of detour ≈ 32 ¢ saved
+        const close = stations.find((s) => s.n === 'Couche-Tard #1194')!
+        close.p.R = 141.2
+      },
+    })
+    const folded = await frontCard(page).evaluate((card) => card.clientHeight)
+    // go to the reference card (the second card, since the slightly cheaper station ranks first)
+    await frontCard(page)
+      .getByRole('button', { name: /Comparée à ta référence/ })
+      .click()
+    await expect(frontCard(page)).toContainText('Ta référence')
+    const savings = frontCard(page).locator('.card-savings[data-verdict="close"]')
+    await expect(savings.locator('b')).toHaveText('Bon choix')
+    await expect(savings.locator('p')).toBeVisible()
+    await expect(savings.locator('p')).toHaveText('à quelques sous près')
+    // folded card stays the exact same height as every other card
+    expect(await frontCard(page).evaluate((card) => card.clientHeight)).toBe(folded)
+    // check that the headline fits beside the price pill at the default width and the narrowest width for this layout
+    const fits = async () => {
+      const box = await frontCard(page)
+        .locator('.card-figures')
+        .evaluate((el) => {
+          const title = el.querySelector('.card-savings b')!.getBoundingClientRect()
+          const words = el.querySelector('.card-savings p')!.getBoundingClientRect()
+          const price = el.querySelector('.card-price')!.getBoundingClientRect()
+          const wordsEl = el.querySelector('.card-savings p')!
+          return {
+            titleRight: title.right,
+            wordsLeft: words.left,
+            wordsRight: words.right,
+            priceLeft: price.left,
+            wordsHeight: words.height,
+            clipped: wordsEl.scrollWidth > wordsEl.clientWidth + 1,
+          }
+        })
+      expect(box.titleRight).toBeLessThanOrEqual(box.wordsLeft)
+      expect(box.wordsRight).toBeLessThanOrEqual(box.priceLeft)
+      expect(box.clipped).toBe(false)
+    }
+    await fits()
+    await page.setViewportSize(wide ? { width: 1200, height: 860 } : { width: 320, height: 668 })
+    await fits()
+    // the row below shows that slightly cheaper station with its amount, and tapping it goes to it
+    const row = frontCard(page).getByRole('button', { name: /^Meilleure option : / })
+    await expect(row.locator('strong .odometer')).toHaveAttribute('aria-label', /^−0,\d\d \$$/)
+    await expect(row.locator(':scope > svg[aria-hidden]:last-child')).toBeVisible()
+    await row.click()
+    await expect(frontCard(page)).toContainText('Le meilleur plein')
+  })
+
+  test('a reference with nothing cheaper at all says "Rien de mieux"', async ({ page }) => {
+    await openWithPosition(page, {
+      prices: (stations) => {
+        for (const s of stations) if (s.p.R != null) s.p.R = 141.9
+      },
+    })
+    await expect(frontCard(page)).toContainText('Ta référence')
+    await expect(frontCard(page).locator('.card-savings[data-verdict="none"] b')).toHaveText('Rien de mieux')
+    await expect(frontCard(page).locator('.compare-row.better')).toHaveCount(0)
   })
 
   test('a station closer than the reference shows the driving it saves', async ({ page }, info) => {

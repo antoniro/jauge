@@ -1,10 +1,9 @@
 # Left for later
 
-Things decided or noticed but not done yet, so they don't get lost. Last updated 2026-12-04. Remove an item when it ships.
+Things decided or noticed but not done yet, so they don't get lost. Last updated 2026-12-05. Remove an item when it ships.
 
 ## Features already decided
 
-- **"À peine mieux" headline.** When the best station saves only 1–49 ¢ on a fill-up, the reference card says "À peine mieux" instead of an amount; "Rien de mieux" stays only for when nothing at all is better.
 - **Costco setting.** A setting "I have a Costco card", ON by default, with a small info icon (tap/hover) saying Costco gas needs a membership. When off, Costco stations are left out.
 - **Old-price marker.** A small marker on a station whose price hasn't changed for 3 days or more (today only the unfolded chart says "inchangé depuis N jours").
 - **"Start from this station" with a real position.** In a place chosen by hand, "Partir d'ici" already exists. Still open: letting someone who uses their position start from a station they pass anyway (a far reference keeps counting the driving saved by closer stations).

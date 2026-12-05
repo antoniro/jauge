@@ -93,7 +93,7 @@ What the Fill volume costs at a Station's Posted price: "66,55 $ pour ton plein 
 _Avoid_: Total, amount (the amount of a card is its Real savings)
 
 **Better option**:
-On a Reference station the person picked: the Best fill-up, when it saves at least $0.50 more. Shown as "meilleure option".
+On a Reference station: the Best fill-up, when it saves at least 1 ¢ more, shown in the orange row below ("Il y a mieux" from $0.50 up, "Bon choix, à quelques sous près" for 1–49 ¢).
 _Avoid_: Recommendation, suggestion
 
 ## Where the person is looking
