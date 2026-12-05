@@ -52,7 +52,7 @@ function wordsOf(stop: Stop, wide: boolean): Words {
           'le détour : aller-retour ou aller simple',
           'le rayon de recherche',
         ],
-        after: 'Tu y trouveras aussi ton appli d’itinéraire, le thème et la section À propos.',
+        after: 'Tu y trouveras aussi ta préférence d’appli d’itinéraire, le thème et la section « À propos ».',
       }
   }
 }
