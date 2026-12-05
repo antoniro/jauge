@@ -935,6 +935,31 @@ test.describe('the map', () => {
     await expect(dot).toBeInViewport()
   })
 
+  test(
+    'showing a station, the map keeps in view the reference its card is compared with',
+    { tag: '@both' },
+    async ({ page }, info) => {
+      const wide = info.project.name === 'wide'
+      await openWithPosition(page)
+      // a reference far from the person, then the best fill-up, whose card says "vs" that reference
+      await makeReference(page, wide, lastRow(page))
+      await clickRow(page, wide, rowAt(page, 1))
+      await expect(frontCard(page).getByRole('button', { name: /^Comparée à ta référence/ })).toBeVisible()
+      await mapAtRest(page)
+      // the reference's whole sign is in the part of the map left clear: under the controls, above the cards, beside
+      // the column
+      const sign = (await page.locator('.price-sign.ref > span').boundingBox())!
+      const controls = (await page.locator(wide ? '.wide-controls' : '.top-controls').boundingBox())!
+      const { width, height } = page.viewportSize()!
+      const left = wide ? await page.locator('.column').evaluate((column) => column.getBoundingClientRect().right) : 0
+      const bottom = wide ? height : (await frontCard(page).boundingBox())!.y
+      expect(sign.y).toBeGreaterThanOrEqual(controls.y + controls.height)
+      expect(sign.y + sign.height).toBeLessThanOrEqual(bottom)
+      expect(sign.x).toBeGreaterThanOrEqual(left)
+      expect(sign.x + sign.width).toBeLessThanOrEqual(width)
+    },
+  )
+
   test('shows a station again when its sign or its card is tapped, even if it was already in front', async ({
     page,
   }) => {
@@ -1322,6 +1347,42 @@ test.describe('the map', () => {
     expect(during.every((bubble) => bubble.moved != null)).toBe(true)
     // and the ones pushed off the screen left the map while it moved, not once it stopped
     expect(during.length).toBeLessThan(before.length)
+  })
+
+  test('while the app takes the map to a station, the prices step off it, and come back once it is there', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openWithPosition(page)
+    await mapAtRest(page)
+    const tags = page.locator('.station-map .price-sign.quiet')
+    expect(await tags.count()).toBeGreaterThan(5)
+    // every frame while the map glides: the fewest light tags on the page, and whether the selected sign stayed
+    await page.evaluate(`{
+      const map = document.querySelector('.station-map')
+      map.dataset.fewestTags = '999'
+      const look = () => {
+        if (map.classList.contains('stowing')) {
+          map.dataset.glided = 'yes'
+          const count = map.querySelectorAll('.price-sign.quiet').length
+          map.dataset.fewestTags = String(Math.min(count, Number(map.dataset.fewestTags)))
+          if (!map.querySelector('.price-sign.on')) map.dataset.lostSelected = 'yes'
+        }
+        requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    }`)
+    await clickRow(page, false, rowAt(page, 8))
+    const map = page.locator('.station-map')
+    await expect(map).toHaveAttribute('data-glided', 'yes')
+    await expect(map).not.toHaveClass(/stowing/)
+    await mapAtRest(page)
+    // on the way the light tags were off the page, the selected station's sign stayed
+    await expect(map).toHaveAttribute('data-fewest-tags', '0')
+    await expect(map).not.toHaveAttribute('data-lost-selected')
+    // once there, they are back, and none is left waiting
+    expect(await tags.count()).toBeGreaterThan(5)
+    await expect(page.locator('.station-map .held')).toHaveCount(0)
   })
 
   for (const [where, open] of [

@@ -57,6 +57,7 @@
   transition:
     transform 0.28s var(--spring),
     translate 0.28s var(--spring),
+    scale 0.36s var(--spring),
     background 0.2s,
     opacity 0.2s;
   animation: sign-drop 0.5s var(--spring) backwards;
@@ -267,7 +268,8 @@
   /* coming: it rises onto its dot */
   transition:
     opacity 0.2s ease-out,
-    transform 0.3s var(--spring);
+    transform 0.3s var(--spring),
+    scale 0.3s var(--spring);
 }
 .price-sign.quiet span::after {
   content: none;
@@ -287,6 +289,30 @@
   transition:
     opacity 0.16s ease-in,
     transform 0.16s ease-in;
+}
+
+/* ---------- while the app glides the camera ----------
+   The prices and the bubbles fade out quickly ("stowing", set on the map by PriceMap), then leave the page until the
+   camera stops; the selected sign and the best one stay ("kept"). Put back, each waits its turn ("held"), then grows
+   into place: a sign from its pointer, like a bubble or a tag coming onto the map. A sign put back ("back") does
+   not drop in again. */
+/* The fades are on the marker itself (its opacity, set by PriceMap through MapLibre), which has a layer of its own:
+   they stay smooth however busy the page is. Never !important: the browser could not hand them to the GPU. */
+.station-map .maplibregl-marker {
+  transition: opacity 0.24s ease-out;
+}
+.station-map.stowing .maplibregl-marker:not(.kept):not(.position-dot) {
+  pointer-events: none;
+  transition: opacity 0.12s ease-in;
+}
+.price-sign.back span {
+  animation: none;
+}
+.station-map .maplibregl-marker.held {
+  pointer-events: none;
+}
+.maplibregl-marker.held > span {
+  scale: 0.8;
 }
 
 /* ---------- the person's position ---------- */
@@ -341,7 +367,8 @@
   /* coming: it grows into place with the app's spring */
   transition:
     opacity 0.2s ease-out,
-    transform 0.36s var(--spring);
+    transform 0.36s var(--spring),
+    scale 0.36s var(--spring);
 }
 .area-bubble:active > span {
   transform: scale(0.95);

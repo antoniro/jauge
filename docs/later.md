@@ -15,6 +15,8 @@ Things decided or noticed but not done yet, so they don't get lost. Last updated
 - **Detour line on a card**: it can now say a station is farther but uses less fuel (highway); the wording needs a pass.
 - **Phone cards**: when road distances arrive late and reorder the cards, the cards next to the front one jump instead of sliding.
 - **Computer animations still below 60 fps on a slow laptop**: opening details on a card (~40 fps); picking another station while details are open (18–31 fps, the map's own move); the first frame of a Liste ↔ Fiches switch (~0.4 s).
+- **Price signs drawn by the map itself.** Signs are page elements over the map: app-driven moves now hide them and bring them back after, but while the person drags, the map runs at ~50 fps with a short stall about every 0.1 s. Drawing the signs as a MapLibre layer would make drags fully smooth; it means redoing the declutter rules, the slide-aside moves and the grow-in.
+- **List → station move on a phone** still drops some frames because the list closing and the cards arriving happen at the same moment the camera starts.
 - **Design doc pictures** (`docs/design/img/`) still show older layouts; screenshots aren't committed, so refresh them only on purpose.
 
 ## Map and data

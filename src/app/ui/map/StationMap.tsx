@@ -15,6 +15,8 @@ interface Props {
   bestId?: string
   referenceId?: string
   selected: Station | null
+  /** the station the selected one's card is compared with ("vs" on it), framed with it */
+  compared: Station | null
   /** the person's own position: the "you are here" dot */
   position: Point | null
   /** what the person last asked of the map: it moves on a new request, and at no other time (useScreen) */
@@ -39,7 +41,7 @@ export default function StationMap(props: Props) {
 }
 
 function ThemedMap(props: Props) {
-  const { dark, stations, fuel, signs, bestId, referenceId, selected, position, asked, start, bounds } = props
+  const { dark, stations, fuel, signs, bestId, referenceId, selected, compared, position, asked, start, bounds } = props
   const { coverTop, coverBottom, coverLeft, onPick, onAway, onCentred } = props
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<PriceMap>(null)
@@ -76,8 +78,8 @@ function ThemedMap(props: Props) {
     // map stays where they put it.
     const camera = asked.count !== answered.current ? asked.how : 'stay'
     answered.current = asked.count
-    map.current!.lookAt({ start, selected, bounds, cover }, camera)
-  }, [start, selected, bounds, coverTop, coverBottom, coverLeft, asked])
+    map.current!.lookAt({ start, selected, compared, bounds, cover }, camera)
+  }, [start, selected, compared, bounds, coverTop, coverBottom, coverLeft, asked])
 
   return <div ref={box} className="station-map" />
 }

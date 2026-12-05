@@ -156,6 +156,7 @@ export default function MainScreen({
           bestId={ranking ? ranking.best.station.id : signs[0]?.id}
           referenceId={ranking?.reference.station.id}
           selected={selected}
+          compared={ranking && !ranking.cards[front]?.isReference ? ranking.reference.station : null}
           position={looking.at === 'position' ? looking.position : null}
           asked={asked}
           start={ranking?.start ?? null}
