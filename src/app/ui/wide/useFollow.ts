@@ -11,6 +11,12 @@ import { clamp } from '../clamp'
 const FOLLOW_MS = 340
 /** How long the selected station takes to glide into view, in ms. */
 const GLIDE_MS = 260
+/**
+ * How long the column keeps up at most with what unfolds, in ms: it stops when it has unfolded, which on a busy
+ * computer can be well after FOLLOW_MS. Stopping at FOLLOW_MS left the strip of a row selected far down half under
+ * the edge of the column.
+ */
+const WAIT_MS = 1500
 
 /**
  * How far down `el` stands in what scrolls (from the top of its content), by its laid out box: not moved by a scale
@@ -78,14 +84,18 @@ export function useFollow({
     const grows = still ? 0 : (details?.offsetHeight ?? 0) + hidden
     const height = el.offsetHeight
     const from = topIn(scroller, el) - scroller.scrollTop
-    // where its top edge ends: where it is, unless its bottom would be out of view; never above what covers the top
-    const to = Math.max(above, Math.min(from, scroller.clientHeight - below - height - grows))
+    // where its top edge ends, by how tall it will be: where it is, unless its bottom would be out of view; never
+    // above what covers the top
+    const end = (tall: number) => Math.max(above, Math.min(from, scroller.clientHeight - below - tall))
+    const to = end(height + grows)
     // another view was just put in the place of this one: it opens on the selected station
     if (still || before.box !== scroller) {
       put(scroller, topIn(scroller, el) - to)
       return
     }
     if (Math.abs(to - from) < 1 && !folding) return
+    // a station out of view glides in; one in view moves in step with what unfolds, which it shows as it goes
+    const far = from < 0 || from + height > scroller.clientHeight
     const started = performance.now()
     let frame = 0
     const stop = () => {
@@ -94,13 +104,17 @@ export function useFollow({
       scroller.removeEventListener('pointerdown', stop)
     }
     const step = () => {
-      const t = Math.min(1, (performance.now() - started) / (grows ? FOLLOW_MS : GLIDE_MS))
-      // in step with the unfolding itself; with nothing unfolding, a short glide
-      const done = grows ? clamp((el.offsetHeight - height) / grows, 0, 1) : 1 - (1 - t) ** 3
-      const wanted = topIn(scroller, el) - (from + (to - from) * (t === 1 ? 1 : done))
+      const now = performance.now() - started
+      const t = Math.min(1, now / (grows && !far ? FOLLOW_MS : GLIDE_MS))
+      // what has unfolded so far: how tall it is now says it, and what is still to come is counted where it ends
+      const grown = clamp(el.offsetHeight - height, 0, grows)
+      const unfolded = grows - grown < 1 || now > WAIT_MS
+      const done = grows && !far ? grown / grows : 1 - (1 - t) ** 3
+      const last = t === 1 && unfolded
+      const wanted = topIn(scroller, el) - (from + (end(el.offsetHeight + grows - grown) - from) * (last ? 1 : done))
       if (Math.abs(scroller.scrollTop - wanted) > 0.5) put(scroller, wanted)
-      if (t < 1) frame = requestAnimationFrame(step)
-      else stop()
+      if (last) stop()
+      else frame = requestAnimationFrame(step)
     }
     // the wheel or a press takes the column back at once
     scroller.addEventListener('wheel', stop, { passive: true })

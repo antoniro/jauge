@@ -724,6 +724,11 @@
   content-visibility: auto;
   contain-intrinsic-size: auto var(--row-size, 114px);
 }
+/* The selected station's row is always drawn: selected far out of view, what it unfolds opens while the column
+   glides to it (wide/useFollow), instead of only once it arrives */
+.column .station-list > li[data-on] {
+  content-visibility: visible;
+}
 /* the selected station when it is not one of the ranked ones: last, a little apart, without a rank */
 .column .station-list li[data-kept] {
   margin-top: 10px;
