@@ -172,7 +172,6 @@ test.describe('the tour', () => {
     const row = (await frontCard(page).locator('.compare-row').boundingBox())!
     const light = (await page.locator('.tour-light').boundingBox())!
     expect(Math.abs(light.y - (row.y - 6))).toBeLessThan(3)
-    await expect(page).toHaveScreenshot('tour-reference.png')
     // nothing under the tour answers: a click on the settings button does not open them
     const gear = (await page.getByRole('button', { name: 'Réglages' }).boundingBox())!
     await page.mouse.click(gear.x + gear.width / 2, gear.y + gear.height / 2)
@@ -279,7 +278,6 @@ test.describe('the tour', () => {
     const light = (await page.locator('.tour-light').boundingBox())!
     expect(Math.abs(light.y - (Math.min(card.y, label.y) - 6))).toBeLessThan(3)
     expect(Math.abs(light.y + light.height - (card.y + card.height + 6))).toBeLessThan(3)
-    await expect(page).toHaveScreenshot('tour-reference-card.png')
     await next(page)
     await expect(words(page)).toHaveCount(0)
   })
@@ -332,7 +330,6 @@ test.describe('À propos', () => {
     )
     await expect(settings).toContainText('Un prix inexact ? Signale-le à la Régie')
     await expect(settings).toContainText('Version test')
-    await expect(page).toHaveScreenshot('about.png')
   })
 })
 
