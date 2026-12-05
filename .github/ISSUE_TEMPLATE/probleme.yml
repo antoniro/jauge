@@ -1,0 +1,39 @@
+name: Signaler un problème
+description: Quelque chose ne marche pas, est mêlant ou semble faux dans Jauge.
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps d’écrire! Un **prix inexact** se corrige à la source : signale-le à la Régie de l’énergie avec « Prix inexact ? », dans les détails de la station.
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Qu’est-ce qui s’est passé?
+      description: Ce que tu as fait, ce que tu as vu, et ce à quoi tu t’attendais.
+      placeholder: J’ai touché « Y aller » et…
+    validations:
+      required: true
+  - type: input
+    id: endroit
+    attributes:
+      label: Où étais-tu?
+      description: La ville ou le quartier, et la station s’il y en a une en cause. Facultatif.
+  - type: dropdown
+    id: appareil
+    attributes:
+      label: Sur quoi?
+      options:
+        - Téléphone
+        - Ordinateur
+        - Tablette
+  - type: input
+    id: version
+    attributes:
+      label: Version de Jauge
+      description: Rempli d’avance quand tu passes par « Signaler un problème » dans les réglages (tout en bas).
+  - type: textarea
+    id: captures
+    attributes:
+      label: Captures d’écran
+      description: Si tu en as, glisse-les ici.

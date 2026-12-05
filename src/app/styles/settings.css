@@ -90,3 +90,59 @@
 .settings-stepper + .settings-stepper {
   margin-top: 8px;
 }
+
+/* À propos, at the foot: who made Jauge, then where to go from here, one row each, then the small print */
+.about {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.about-by {
+  margin: 0;
+  font-size: 15px;
+}
+/* the brackets stay with the name they hold */
+.about-handle {
+  white-space: nowrap;
+}
+.about-by a {
+  /* a 44 px tall hit area, without moving the line */
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
+  color: inherit;
+  font-weight: 600;
+}
+.about-links {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--surface-2);
+}
+.about-links li + li {
+  border-top: 1px solid var(--line);
+}
+.about-links a,
+.about-links button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.about-links svg {
+  color: var(--ink-3);
+}
+.about-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.about-note + .about-note {
+  margin-top: 4px;
+}

@@ -1,5 +1,5 @@
 // The settings sheet: the fill-up (fuel and litres, the same two as at the top of the screen), the car and what it
-// consumes, how the detour counts, the search radius, the maps app for directions, the theme.
+// consumes, how the detour counts, the search radius, the maps app for directions, the theme; at its foot, À propos.
 import { FUEL_LABEL } from '../domain/format'
 import type { CityHighway } from '../domain/fuel'
 import { averageChosen, consumptionOf, switchedTo } from '../domain/fuel'
@@ -7,7 +7,8 @@ import type { Fuel } from '../domain/station'
 import { FUELS } from '../domain/station'
 import type { ChangeSettings, Settings as SettingsType } from '../state/settings'
 import { clamp } from './clamp'
-import { IconCar, IconCarSmall, IconMinus, IconPlus, IconSuv } from './icons'
+import { REPORT_PROBLEM, REPOSITORY, VERSION } from '../version'
+import { IconCar, IconCarSmall, IconMinus, IconPlus, IconRight, IconSuv } from './icons'
 import { LitresStepper } from './LitresStepper'
 import { Segmented } from './Segmented'
 
@@ -27,6 +28,8 @@ interface Props {
   onChange: ChangeSettings
   /** the fuel changes more than a setting: the cards and the map follow */
   onFuel: (fuel: Fuel) => void
+  /** "Revoir la visite": the settings close and the tour starts again over the screen */
+  onReplay: () => void
 }
 
 const inBounds = (value: number) => clamp(value, MIN_CONSUMPTION, MAX_CONSUMPTION)
@@ -66,7 +69,52 @@ function ConsumptionStepper({
   )
 }
 
-export function Settings({ settings, onChange, onFuel }: Props) {
+/** Who made Jauge, where its code is, where to say something is wrong, and which version this is. */
+function About({ onReplay }: { onReplay: () => void }) {
+  return (
+    <section className="about">
+      <h3>À propos</h3>
+      <p className="about-by">
+        Conçu et développé par Anthony Gbegan{' '}
+        <span className="about-handle">
+          (
+          <a href="https://github.com/antoniro" target="_blank" rel="noreferrer">
+            antoniro
+          </a>
+          )
+        </span>{' '}
+        · Studio Letonna
+      </p>
+      <ul className="about-links">
+        <li>
+          <a href={REPOSITORY} target="_blank" rel="noreferrer">
+            Code source sur GitHub
+            <IconRight />
+          </a>
+        </li>
+        <li>
+          <a href={REPORT_PROBLEM} target="_blank" rel="noreferrer">
+            Signaler un problème
+            <IconRight />
+          </a>
+        </li>
+        <li>
+          <button onClick={onReplay}>
+            Revoir la visite
+            <IconRight />
+          </button>
+        </li>
+      </ul>
+      <p className="about-note">
+        Un prix inexact{'\u00a0'}? Signale-le à la Régie avec «{'\u00a0'}Prix inexact{'\u00a0'}?{'\u00a0'}», dans les
+        détails de la station.
+      </p>
+      <p className="about-note">Version {VERSION}</p>
+    </section>
+  )
+}
+
+export function Settings({ settings, onChange, onFuel, onReplay }: Props) {
   const { consumption, consumptionMode: mode, consumptionSplit: split } = settings
   const car = CARS.find((c) => consumptionOf(settings).average <= c.upTo)
   /** the town and highway pair the person set; the average keeps its own number */
@@ -183,6 +231,8 @@ export function Settings({ settings, onChange, onFuel }: Props) {
           ]}
         />
       </section>
+
+      <About onReplay={onReplay} />
     </div>
   )
 }

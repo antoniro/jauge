@@ -72,6 +72,7 @@ const emptyStyle = (credits: boolean) => ({
  * without, it has none and every distance is estimated. With `roadsUntil`, they arrive only once it resolves: when the
  * test says so, however slow the machine is, for a test that must see the estimates before the road distances come in.
  * Given a tile's name (`-295_181`), it says when that tile arrives: one hold per step, for road distances in two steps.
+ * With `tour`, the tour shows as on a first visit; otherwise it counts as seen, out of the way of what is tested.
  */
 export async function prepare(
   page: Page,
@@ -83,8 +84,14 @@ export async function prepare(
     prices = (_stations: Saved[]) => {},
     roads = false,
     roadsUntil = undefined as Promise<unknown> | ((tile: string) => Promise<unknown>) | undefined,
+    tour = false,
   } = {},
 ) {
+  if (!tour)
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('jauge.tour'))
+        localStorage.setItem('jauge.tour', JSON.stringify(['prices', 'reference', 'fill', 'settings']))
+    })
   if (timers) await page.clock.install({ time: NOW })
   else await page.clock.setFixedTime(NOW)
   await page.route(`${DATA}stations.json`, (r) =>

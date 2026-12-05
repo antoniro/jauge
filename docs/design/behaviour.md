@@ -9,10 +9,11 @@ Every rule here was tried in throwaway mockups and agreed with the project owner
 | Screen | What it is for |
 |---|---|
 | First open | Says what Jauge does and asks where to look |
+| Tour | A few pointers over the main screen, once |
 | Main screen | The map, the best stations as cards, the full list |
 | Unfolded card | One station's details, in place (on a computer, also under a row of the list) |
 | Place search | Look somewhere else |
-| Settings | Your car, your radius, your preferences |
+| Settings | Your car, your radius, your preferences; who made Jauge |
 | Report a price | Tell the Régie a price is wrong |
 
 There is no separate station page and no navigation bar. Everything happens on the main screen.
@@ -206,6 +207,9 @@ Changing fuel or litres updates every amount in place; numbers roll. Changing fu
 - **Itinéraire**: which maps app "Y aller" opens (Google Maps, Waze, Apple Plans).
 - **Thème**: Auto (follows the device), Clair, Sombre.
 - **Langue** (Français, English) is drawn in the picture above but not offered yet: it arrives with the English wording.
+- **À propos**, at the foot, under a thin line: "Conçu et développé par Anthony Gbegan (antoniro) · Studio Letonna", the handle linking to its GitHub profile. Then three rows: "Code source sur GitHub" (the repository), "Signaler un problème" (GitHub's problem form, with the version already filled in) and "Revoir la visite" (the settings close and the tour starts again, see "The tour"). Then, small: wrong prices go to the Régie through "Prix inexact ?", and the version: the day of the commit the app was built from and the commit's short name ("Version 2026-12-05 · 668d60c7").
+
+GitHub offers two forms in French, "Signaler un problème" and "Proposer une idée", and no blank issue; a third link there sends a wrong price to the Régie (`.github/ISSUE_TEMPLATE/`).
 
 ## Reporting a wrong price
 
@@ -220,6 +224,21 @@ The Régie's site has no page per station and no form another site can submit to
 ![First open](img/welcome-dark.webp)
 
 Shown once. The name, three lines saying what Jauge does, two buttons ("Autour de moi", "Choisir un endroit"), and the source of the prices.
+
+## The tour
+
+After the first open, a few pointers over the real screen say where things are. The screen is dimmed deeply but for one thing, in a light with a white ring and a soft glow, so that it is the one bright thing on screen, and a small dark panel beside it (with a thin light border, in both themes) says what that thing is: a title, one or two sentences, "Passer" and "Suivant" ("Compris" on the last), and "2 / 4" when there are several. When the last stop is the settings, its buttons are "Plus tard" and "Ouvrir les réglages", which ends the tour with the settings open, to set the car at once. The keyboard is on the main button as soon as a stop shows. Nothing under it can be tapped or reached with the keyboard while it shows; Escape is "Passer".
+
+The cards explain themselves (the amount "sur ton plein", "vs" the reference), so the tour only points at what is easy to miss: how to change the reference, and the controls that change every amount.
+
+- **Around the person**: the reference ("Ta station de référence": Jauge compares every station with it within a radius, which the settings change; to change it, open a station's details and tap "Ma référence"). The light is on the card in front when that card is the reference, its label included (its last row is about another station: the better one, or "la suivante"); otherwise on that card's "vs" row, which names the reference. Then the fill-up button ("Ton plein": choose the fuel and how many litres; the savings are worked out from them) and the settings button ("Tes réglages": what else counts in the calculation, as a short list: the car's average consumption, the detour counted there and back or one way, the search radius; then, apart, a sentence saying the maps app, the theme and À propos are there too).
+- **In a place chosen by hand**: there are no cards yet, so the overview gets "Choisis ta station de référence" over the list (choose a station on the map or in the list below; Jauge takes it as the reference and says whether there is better around; on a computer, the list on the left, then "Partir d'ici"), then the fill-up and the settings. The reference's stop waits for the first cards, alone, with the same words.
+- Each stop is shown once, and counts as seen once passed: a tour cut short (the app closed) starts again from the next stop. The overview's stop waits, for someone who started from their position, until their first overview. "Passer" counts every stop as seen, those still to come included. "Revoir la visite" in the settings shows them again, as far as what is on screen allows.
+- It starts once the screen is at rest for a moment (0,7 s): the map loaded, nothing waiting (prices, position, road distances), nothing open (a sheet, a report, an unfolded card, the phone's list, the fill-up menu). A stop whose thing is not on screen for 1,5 s is passed.
+- On the dev server only, `/?premiere-visite` forgets the place and the tour seen, to see a first visit again on a phone.
+- A thing partly out of view (a row low in the column's list, on a short window) is scrolled into view first (again if the window changes size), and the light keeps to what shows of it.
+- The light glides from one thing to the next with the cards' spring; the words go under it when they fit, else over it, else beside it, and always stay inside the window (on a very short one, their words scroll and their buttons stay in view). With reduced motion, everything is simply there.
+- The words are the same on a phone and on a computer, except where a tap is a click: each layout points at its own controls (on a computer, in the column's view in use: the card as on a phone, or the reference's row of the list).
 
 ## On a computer
 
@@ -269,7 +288,7 @@ A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-c
 ## Words
 
 - French first, informal ("tu"). English follows the device language.
-- No instruction text anywhere.
+- No instruction text anywhere, except the tour (see "The tour"), shown once.
 - An action keeps one name everywhere: "Y aller", "Ma référence", "Meilleur plein", "Prix inexact ?".
 - The source line is "Prix déclarés par les stations à la Régie de l'énergie" (shortened to "…à la Régie" where space is tight).
 - Prices are asked for again every five minutes while the app is open and in view, so they are normally at most half an hour old. When they could not be refreshed for more than an hour, the source line says so instead, in full ink behind a small warning sign: "Prix de la Régie pas à jour depuis le 22 nov. à 14 h" (on a phone, where the line is short, "Prix pas à jour depuis le 22 nov. à 14 h"). It says so the moment the prices on screen turn an hour old, without waiting for a request to come back. Each source of prices (ours, then the copy shipped with the site, then the Régie's own feed) has 8 seconds to answer in full: one that answers an error, or stalls even after it began, is given up and the next one is asked. Old prices never pass for current ones.

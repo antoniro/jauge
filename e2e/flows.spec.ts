@@ -145,6 +145,66 @@ test.describe('first open', () => {
   })
 })
 
+test.describe('the tour', () => {
+  const words = (page: Page) => page.locator('.tour-words')
+  /** The stop on screen: its title, and where it is in the tour ("2 / 3"). */
+  const expectStop = async (page: Page, title: string, count: string) => {
+    await expect(words(page).getByRole('heading', { name: title })).toBeVisible()
+    await expect(words(page).locator('.tour-count')).toHaveText(count)
+  }
+
+  test('the first time: the reference, the fill-up, the settings, opened from there; À propos shows it again', async ({
+    page,
+  }) => {
+    await openWithPosition(page, { tour: true })
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    // the keyboard is in the words from the first stop, and nothing under the tour answers a tap
+    await expect(words(page).getByRole('button', { name: 'Suivant' })).toBeFocused()
+    const gear = (await page.getByRole('button', { name: 'Réglages' }).boundingBox())!
+    await page.mouse.click(gear.x + gear.width / 2, gear.y + gear.height / 2)
+    await expect(page.getByRole('dialog', { name: 'Réglages' })).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expectStop(page, 'Ton plein', '2 / 3')
+    await page.keyboard.press('Enter')
+    await expectStop(page, 'Tes réglages', '3 / 3')
+    await words(page).getByRole('button', { name: 'Ouvrir les réglages' }).click()
+    await expect(words(page)).toHaveCount(0)
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    // À propos, at their foot: who made Jauge, its code, where to report a problem (the version filled in)
+    await settings.getByRole('heading', { name: 'À propos' }).scrollIntoViewIfNeeded()
+    await expect(settings).toContainText('Conçu et développé par Anthony Gbegan (antoniro) · Studio Letonna')
+    await expect(settings.getByRole('link', { name: 'Code source sur GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/antoniro/jauge',
+    )
+    await expect(settings.getByRole('link', { name: 'Signaler un problème' })).toHaveAttribute(
+      'href',
+      /^https:\/\/github\.com\/antoniro\/jauge\/issues\/new\?template=probleme\.yml&version=.+/,
+    )
+    await expect(settings).toContainText(/Version \S+/)
+    await settings.getByRole('button', { name: 'Revoir la visite' }).click()
+    await expect(settings).toHaveCount(0)
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    await page.keyboard.press('Escape')
+    await expect(words(page)).toHaveCount(0)
+  })
+
+  test(
+    'on a short computer window, the reference far down the list is brought into view',
+    { tag: '@wide' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 700 })
+      await openWithPosition(page, { tour: true })
+      await expect(page.locator('.column')).toHaveAttribute('data-view', 'list')
+      await expectStop(page, 'Ta station de référence', '1 / 3')
+      await expect(page.locator('.column-list .list-row[data-ref]')).toBeInViewport({ ratio: 0.9 })
+      await expect(words(page)).toBeInViewport({ ratio: 1 })
+      const light = (await page.locator('.tour-light').boundingBox())!
+      expect(light.height).toBeGreaterThan(20)
+    },
+  )
+})
+
 test.describe('a place chosen by hand', () => {
   test(
     'shows an overview: prices, cheapest first, no ranking by savings',
