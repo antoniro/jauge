@@ -195,13 +195,17 @@ export function Tour({ tour, wide, onOpenSettings }: Props) {
   useLayoutEffect(() => {
     let frame = 0
     let missingSince = performance.now()
-    /** the window's size when the thing was last brought into view: once per stop, again if the window changes */
-    let scrolledFor = ''
+    /** the thing is brought into view once per stop, and again each time the window changes size */
+    let scrolled = false
+    let size = ''
     const look = () => {
       const el = targetOf(stop, wide)
-      const size = `${innerWidth}x${innerHeight}`
-      if (el && scrolledFor !== size && !wholeInView(el)) {
-        scrolledFor = size
+      if (size !== `${innerWidth}x${innerHeight}`) {
+        size = `${innerWidth}x${innerHeight}`
+        scrolled = false
+      }
+      if (el && !scrolled && !wholeInView(el)) {
+        scrolled = true
         el.scrollIntoView({ block: 'nearest' })
       }
       const next = el && boxOf(el)
