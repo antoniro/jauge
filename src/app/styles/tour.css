@@ -5,21 +5,27 @@
   inset: 0;
   z-index: 30;
 }
-/* the light: a hole in the dimming, its shadow being the dimming itself */
+/* the light: a hole in the dimming, its shadow being the dimming itself. The dimming is deep and the ring glows, so
+   that what is lit is the one bright thing on screen */
 .tour-light {
   position: absolute;
   pointer-events: none;
   box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.85),
-    0 0 0 200vmax rgba(8, 10, 13, 0.6);
+    0 0 0 2px #ffffff,
+    0 0 0 7px rgba(255, 255, 255, 0.16),
+    0 0 0 200vmax rgba(8, 10, 13, 0.78);
 }
+/* the words are dark, on the dimming, in both themes: they do not compete with what is lit */
 .tour-words {
+  --tour-ink: #f1f3f6;
+  --tour-ink-2: #b4bac4;
   position: absolute;
   padding: 16px 18px 14px;
   border-radius: 22px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-2);
+  background: #181b20;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--tour-ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   /* taller than a very short window: its words scroll, its buttons stay in view */
   display: flex;
   flex-direction: column;
@@ -30,7 +36,7 @@
   margin: 0;
   font-size: 12px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--tour-ink-2);
   font-variant-numeric: tabular-nums;
 }
 .tour-words h2 {
@@ -44,7 +50,7 @@
   overflow-y: auto;
   font-size: 15px;
   line-height: 1.4;
-  color: var(--ink-2);
+  color: var(--tour-ink-2);
 }
 .tour-words #tour-body p {
   margin: 0;
@@ -55,6 +61,9 @@
 }
 .tour-words #tour-body li + li {
   margin-top: 2px;
+}
+.tour-words #tour-body .tour-after {
+  margin-top: 8px;
 }
 /* "Plus tard" and "Ouvrir les réglages" just fit side by side at 320 px; with a wider font, one goes under the other */
 .tour-actions {
@@ -72,16 +81,16 @@
   padding: 0 6px;
   font-size: 15px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--tour-ink-2);
 }
-/* the next step on the dark pill: the orange belongs to the best fill-up */
+/* the next step on a white pill, the one bright button on the dark words: the orange belongs to the best fill-up */
 .tour-next {
   white-space: nowrap;
   height: 44px;
   padding: 0 22px;
   border-radius: 999px;
-  background: var(--pill);
-  color: var(--on-pill);
+  background: var(--tour-ink);
+  color: #000000;
   font-size: 15px;
   font-weight: 650;
   transition: transform 0.18s var(--spring);

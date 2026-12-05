@@ -18,6 +18,8 @@ interface Words {
   body: string
   /** what the stop names, one per line, under the body */
   list?: string[]
+  /** a last sentence, under the list */
+  after?: string
 }
 
 /** What each stop says. A computer has other words here and there: a click, the list on the left, "Partir d'ici". */
@@ -49,8 +51,8 @@ function wordsOf(stop: Stop, wide: boolean): Words {
           'la consommation moyenne de ta voiture',
           'le détour : aller-retour ou aller simple',
           'le rayon de recherche',
-          'et aussi ton appli d’itinéraire, le thème, et à propos de Jauge',
         ],
+        after: 'Tu y trouveras aussi ton appli d’itinéraire, le thème et la section À propos.',
       }
   }
 }
@@ -350,6 +352,7 @@ export function Tour({ tour, wide, onOpenSettings }: Props) {
               ))}
             </ul>
           )}
+          {words.after && <p className="tour-after">{glued(words.after)}</p>}
         </div>
         <div className="tour-actions">
           {endsOnSettings ? (
