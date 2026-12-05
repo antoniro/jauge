@@ -139,6 +139,16 @@ const EDGE_TAG = { beside: 40, above: 8, below: 26 }
 
 /** While the map moves, what it shows (which bubbles, which tags) is worked out again this often, in ms. */
 const REDRAW_MS = 100
+/**
+ * A glide waits for the page to draw a frame in less than this, in ms, before it starts, but never longer than
+ * CALM_WAIT_MS. What a tap sets off (cards coming in, the list closing) takes the first frames after it; a glide
+ * started under that work would have run half its course before its first frame, and seem to jump there.
+ */
+const CALM_FRAME_MS = 40
+const CALM_WAIT_MS = 400
+/** Waits for a moment when the page has nothing else to do; where the browser cannot say, a short while. */
+const whenIdle = (run: () => void) =>
+  'requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 50)
 
 /** How big the small dot of a station is, in px from its middle, at a few zooms: in between, in proportion. */
 const DOT_RADIUS: [zoom: number, radius: number][] = [
@@ -232,6 +242,11 @@ export class PriceMap {
 
   private readonly map: maplibregl.Map
   private readonly box: HTMLElement
+  /**
+   * How big the map is, in px, as MapLibre last measured it: read again only when it changes size. Read from the
+   * page while the map moves, it made the browser lay the whole page out again, several times a frame.
+   */
+  private size = { width: 0, height: 0 }
   /** what was asked for before the base map was ready; null once it is */
   private waiting: (() => void)[] | null = []
   private labelLayers: LabelLayer[] = []
@@ -279,6 +294,10 @@ export class PriceMap {
   private handMoves = 0
   /** the camera has been put somewhere once: from then on it glides instead of jumping */
   private placed = false
+  /** a glide asked for, waiting for a calm frame to start (`ease`) */
+  private pendingGlide = 0
+  /** which working out of the town bubbles ahead of time is the current one (`workOutAreas`) */
+  private areasTurn = 0
   /** what the camera was last put on (`subjectOf`), and whether it is still there: the person has not moved it since */
   private framed = ''
   private asPlaced = false
@@ -304,6 +323,10 @@ export class PriceMap {
       cancelPendingTileRequestsWhileZooming: false,
     })
     this.map.touchZoomRotate.disableRotation()
+    const measure = () => (this.size = { width: box.clientWidth, height: box.clientHeight })
+    measure()
+    // before anything else that listens: what follows a change of size reads the new one
+    this.map.on('resize', measure)
     this.map.setStyle(styleUrl(dark), { transformStyle: withoutPatterns })
     // how far the map has come, for the gauge shown while it loads on first opening (ui/MapLoader)
     mapLoading.reached('code')
@@ -318,6 +341,8 @@ export class PriceMap {
       if (by) this.movedByHand = by === 'person'
       // a move the person made themselves (a window that changes size also "moves" the map, and is not one)
       if ('originalEvent' in e && e.originalEvent) {
+        // a glide still waiting to start would take the map from under the person's finger
+        cancelAnimationFrame(this.pendingGlide)
         this.movedByHand = true
         this.handMoves++
         // the camera is where they put it: from then on it glides from there
@@ -331,8 +356,10 @@ export class PriceMap {
   }
 
   destroy() {
-    // any dot still fading stops there
+    // any dot still fading stops there, and a glide still waiting never starts
     this.dotFades.clear()
+    cancelAnimationFrame(this.pendingGlide)
+    this.areasTurn++
     this.map.remove()
   }
 
@@ -349,7 +376,10 @@ export class PriceMap {
         }
         this.fuel = fuel
         this.signed = signed
-        if (pricesChanged) this.areas.clear()
+        if (pricesChanged) {
+          this.areas.clear()
+          if (stations.length) this.workOutAreas()
+        }
         this.drawDots()
         sync(this.signs, new Map(signs.map((s) => [s.id, { station: s, price: s.prices[fuel]! }])), (sign) =>
           this.pin(
@@ -448,6 +478,7 @@ export class PriceMap {
     const zoom = this.cameraFor(bounds, OVERVIEW_ZOOM)?.zoom
     if (zoom == null || zoom >= this.map.getZoom()) return
     // no centre and no padding given: the spot in the middle of what was in view stays there
+    cancelAnimationFrame(this.pendingGlide)
     this.map.easeTo({ zoom, duration: reducedMotion() ? 0 : 700, essential: true }, BY_APP)
     // the camera is where the person was looking, not on the overview: it is theirs
     this.asPlaced = false
@@ -603,9 +634,10 @@ export class PriceMap {
   private tellSpot() {
     const { pointed } = this
     if (!pointed) return this.onSpot(null)
-    const frame = this.box.getBoundingClientRect()
     if (pointed.from === 'map') {
-      // the middle of the top edge of the price the mouse is on
+      // the middle of the top edge of the price the mouse is on (measured on the page: only here, as it forces
+      // the page to be laid out again, every frame while the map moves)
+      const frame = this.box.getBoundingClientRect()
       const price = this.under?.firstElementChild?.getBoundingClientRect()
       if (!price) return this.onSpot(null)
       const x = price.left + price.width / 2 - frame.left
@@ -614,7 +646,7 @@ export class PriceMap {
     }
     const station = this.stations.find((s) => s.id === pointed.id)
     if (!station) return this.onSpot(null)
-    const { clientWidth: width, clientHeight: height } = this.box
+    const { width, height } = this.size
     const { top, bottom, left } = this.cover
     const at = this.map.project(lngLat(station))
     // shown: in what the controls and the column leave clear, not just somewhere under them
@@ -665,16 +697,37 @@ export class PriceMap {
     // does. Gliding straight across at the same zoom would cross country whose tiles are not there, and the map
     // would arrive empty and fill in by blocks. Rising, it shows the few tiles of a wide view, which stay under
     // the closer ones until those arrive.
-    if (duration && this.farOff(camera)) {
-      this.map.flyTo({ ...options, duration: Math.round(duration * FLY_LONGER), curve: 1.42 }, BY_APP)
-    } else this.map.easeTo({ ...options, duration }, BY_APP)
+    cancelAnimationFrame(this.pendingGlide)
+    if (!duration) return void this.map.easeTo({ ...options, duration }, BY_APP)
+    const far = this.farOff(camera)
+    this.whenCalm(() => {
+      if (far) this.map.flyTo({ ...options, duration: Math.round(duration * FLY_LONGER), curve: 1.42 }, BY_APP)
+      else this.map.easeTo({ ...options, duration }, BY_APP)
+    })
+  }
+
+  /**
+   * Runs `start` once the page draws its frames on time again (CALM_FRAME_MS), or after CALM_WAIT_MS at most. A
+   * glide keeps time: one started while the page is busy loses its first frames, and seems to jump.
+   */
+  private whenCalm(start: () => void) {
+    const asked = performance.now()
+    // when the frame before began: two frames that began close together came on time
+    let last: number | null = null
+    const wait = (began: number) => {
+      const calm = last != null && began - last < CALM_FRAME_MS
+      last = began
+      if (calm || performance.now() - asked >= CALM_WAIT_MS) start()
+      else this.pendingGlide = requestAnimationFrame(wait)
+    }
+    this.pendingGlide = requestAnimationFrame(wait)
   }
 
   /** Is where the camera goes well out of what the map shows now? */
   private farOff(camera: maplibregl.EaseToOptions) {
     if (camera.center == null) return false
     const at = this.map.project(maplibregl.LngLat.convert(camera.center))
-    const { clientWidth: width, clientHeight: height } = this.box
+    const { width, height } = this.size
     // how many screens away it is, counted at the zoom the camera ends at: a place in view once the camera has
     // zoomed out to where it goes is not far, the glide shows it all the way
     const screens = Math.max(Math.abs(at.x / width - 0.5), Math.abs(at.y / height - 0.5))
@@ -692,7 +745,7 @@ export class PriceMap {
   private warmTiles(camera: maplibregl.EaseToOptions) {
     if (camera.center == null || camera.zoom == null) return
     const { lng, lat } = maplibregl.LngLat.convert(camera.center)
-    const { clientWidth: width, clientHeight: height } = this.box
+    const { width, height } = this.size
     const { top, bottom, left, right } = this.padding
     for (const name of Object.keys(this.map.getStyle().sources)) {
       const source = this.map.getSource(name)
@@ -753,7 +806,7 @@ export class PriceMap {
 
   /** Centres on `at`, in whatever the covers leave clear, without the air kept around: it fits any window. */
   private centreOn(at: Point, maxZoom: number, ms: number) {
-    const { clientWidth: width, clientHeight: height } = this.box
+    const { width, height } = this.size
     const { top, bottom, left } = this.cover
     // a cover wider (or taller) than the window itself would still not fit: then it is halved until it does
     const fits = (covered: number, size: number) => (covered < size ? 1 : size / 2 / covered)
@@ -780,6 +833,7 @@ export class PriceMap {
     const camera = [stations, cheapest]
       .map((bounds) => this.cameraFor(bounds, Math.max(STEP_IN_UP_TO, closer)))
       .find((found) => found?.zoom != null && found.zoom >= closer)
+    cancelAnimationFrame(this.pendingGlide)
     this.map.easeTo(
       {
         ...(camera ?? { center: spot, zoom: closer }),
@@ -806,7 +860,7 @@ export class PriceMap {
 
   /** Is `at` in the part of the map the controls, the cards and the list leave clear? */
   private inClearPart(at: Point) {
-    const { clientWidth: width, clientHeight: height } = this.box
+    const { width, height } = this.size
     const { top, bottom, left } = this.cover
     const { x, y } = this.map.project(lngLat(at))
     return x > Math.min(left, width / 2) && x < width && y > top && y < Math.max(height - bottom, top)
@@ -816,7 +870,7 @@ export class PriceMap {
   private reportAway() {
     const { start, map } = this
     if (!start || !this.movedByHand || map.getZoom() < LOCAL_FROM_ZOOM) return this.onAway(null)
-    const { clientWidth: width, clientHeight: height } = this.box
+    const { width, height } = this.size
     const own = map.project(lngLat(start))
     const inView = own.x > 0 && own.x < width && own.y > 0 && own.y < height
     const centre = map.getCenter()
@@ -889,9 +943,9 @@ export class PriceMap {
 
   /** Says whether a point is in what the map shows, `margin` px past its edges included. */
   private inView(margin = 0) {
-    const { clientWidth, clientHeight } = this.box
+    const { width, height } = this.size
     const northWest = this.map.unproject([-margin, -margin])
-    const southEast = this.map.unproject([clientWidth + margin, clientHeight + margin])
+    const southEast = this.map.unproject([width + margin, height + margin])
     return (p: Point) =>
       p.lon >= northWest.lng && p.lon <= southEast.lng && p.lat <= northWest.lat && p.lat >= southEast.lat
   }
@@ -1051,6 +1105,29 @@ export class PriceMap {
     // kept only once our own font is there: before that, another one is measured
     if (document.fonts.status === 'loaded') this.nameWidths.set(text, width)
     return width
+  }
+
+  /**
+   * Works out the town bubbles of every zoom step that shows them, a step at a time while the page has nothing else
+   * to do, the steps nearest the map's zoom first. Worked out only when the map got there, they took the frames of
+   * the first glide in: it stuttered, or seemed to jump.
+   */
+  private workOutAreas() {
+    const turn = ++this.areasTurn
+    const steps: number[] = []
+    for (let step = stepOf(REGIONS_BELOW_ZOOM); step < EVERY_PRICE_FROM_ZOOM; step += 0.5) steps.push(step)
+    const next = () => {
+      // other prices or another fuel since (their own turn has started), or the map is gone
+      if (turn !== this.areasTurn) return
+      const zoom = this.map.getZoom()
+      const step = steps
+        .filter((one) => !this.areas.has(one))
+        .sort((a, b) => Math.abs(a - zoom) - Math.abs(b - zoom))[0]
+      if (step == null) return
+      this.areasAt(step)
+      whenIdle(next)
+    }
+    whenIdle(next)
   }
 
   /** The town bubbles of a zoom step. */
