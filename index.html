@@ -103,14 +103,18 @@
     </div>
     <script>
       // the theme chosen in the settings, before anything is painted; and where the gauge goes: in the middle of
-      // the part of the map the controls and the column will leave clear (mapCover in ui/layout.ts)
+      // the part of the map the controls and the column will leave clear (mapCover in ui/layout.ts). A first visit
+      // opens on the welcome screen instead, which has no column: there the gauge is in the middle of the window.
+      var returning = false
       try {
         var theme = (JSON.parse(localStorage.getItem('jauge.settings')) || {}).theme
         if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+        returning = localStorage.getItem('jauge.start') != null
       } catch (e) {}
       var w = innerWidth
       var boot = document.getElementById('boot').style
-      if (w >= 1200) {
+      if (w >= 1200 && !returning) boot.padding = '0'
+      else if (w >= 1200) {
         var column = w < 1400 ? 356 : w < 1800 ? 380 : w < 2300 ? 400 : 420
         boot.padding = '106px 0 16px ' + (16 + column) + 'px'
       } else boot.padding = '66px 0 0'
