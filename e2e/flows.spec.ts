@@ -1015,6 +1015,27 @@ test.describe('the map', () => {
     await still()
   })
 
+  test('showing a station, the map keeps in view the reference its card is compared with', async ({ page }, info) => {
+    const wide = info.project.name === 'wide'
+    await openWithPosition(page)
+    // a reference far from the person, then the best fill-up, whose card says "vs" that reference
+    await makeReference(page, wide, lastRow(page))
+    await clickRow(page, wide, rowAt(page, 1))
+    await expect(frontCard(page).getByRole('button', { name: /^Comparée à ta référence/ })).toBeVisible()
+    await mapAtRest(page)
+    // the reference's whole sign is in the part of the map left clear: under the controls, above the cards, beside
+    // the column
+    const sign = (await page.locator('.price-sign.ref > span').boundingBox())!
+    const controls = (await page.locator(wide ? '.wide-controls' : '.top-controls').boundingBox())!
+    const { width, height } = page.viewportSize()!
+    const left = wide ? await page.locator('.column').evaluate((column) => column.getBoundingClientRect().right) : 0
+    const bottom = wide ? height : (await frontCard(page).boundingBox())!.y
+    expect(sign.y).toBeGreaterThanOrEqual(controls.y + controls.height)
+    expect(sign.y + sign.height).toBeLessThanOrEqual(bottom)
+    expect(sign.x).toBeGreaterThanOrEqual(left)
+    expect(sign.x + sign.width).toBeLessThanOrEqual(width)
+  })
+
   test('shows a station again when its sign or its card is tapped, even if it was already in front', async ({
     page,
   }) => {

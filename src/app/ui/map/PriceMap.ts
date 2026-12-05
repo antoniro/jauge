@@ -211,6 +211,11 @@ interface View {
   /** the starting point, when there is one */
   start: Point | null
   selected: Station | null
+  /**
+   * the station the selected one's card is compared with ("vs" on it): the reference, unless the selected station is
+   * the reference itself. Its sign is framed too.
+   */
+  compared: Station | null
   /** what to show when no station is selected */
   bounds: Bounds | null
   /** how much of the map the controls, the cards and the list cover on each side, in px */
@@ -517,26 +522,36 @@ export class PriceMap {
     this.asPlaced = false
   }
 
-  /** Puts the camera on the starting point and the selected station; without them, on the bounds, or on the person. */
+  /**
+   * Puts the camera on the starting point, the selected station and the station its card is compared with; without
+   * them, on the bounds, or on the person.
+   */
   private frame(view: View) {
-    const { start, selected, bounds } = view
+    const { start, selected, compared, bounds } = view
     this.framed = subjectOf(view)
     if (start && selected) {
-      if (estimatedKm(start, selected) < SAME_SPOT_KM) {
+      const pair = new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected))
+      // The station the card says it is compared with ("vs"), when the part of the map left clear has room for all
+      // three; the camera zooms out only as far as that takes. Without the room, the two of them.
+      const all =
+        compared && estimatedKm(start, compared) >= SAME_SPOT_KM
+          ? new maplibregl.LngLatBounds(pair.getSouthWest(), pair.getNorthEast()).extend(lngLat(compared))
+          : null
+      if (estimatedKm(start, selected) >= SAME_SPOT_KM) this.fit([all, pair], 14.2, 850, start)
+      // the selected station is the starting point: around it, with the one it is compared with when it can
+      else if (!all || !this.fit([all], 14.2, 850)) {
         // stay around it, close enough to read every price
         this.ease({ center: lngLat(selected), zoom: Math.max(this.map.getZoom(), 12.6) }, 800)
-      } else {
-        this.fit(new maplibregl.LngLatBounds(lngLat(start), lngLat(start)).extend(lngLat(selected)), 14.2, 850, start)
       }
     } else if (selected) {
       // a station looked at where nothing is ranked (the overview of a place, on a wide screen): there is no
       // starting point to frame it with, so the map goes to the station, close enough to read the prices around it
       this.ease({ center: lngLat(selected), zoom: Math.max(this.map.getZoom(), STATION_ZOOM) }, 850)
-    } else if (bounds) this.fit(bounds, OVERVIEW_ZOOM, 900)
+    } else if (bounds) this.fit([bounds], OVERVIEW_ZOOM, 900)
     // a position with nothing ranked around it (the prices are not there yet, or no station sells the fuel)
     else if (this.position) this.centreOn(this.position, OVERVIEW_ZOOM, 850)
     // nowhere to look yet: the valley, in the part of the map left clear
-    else if (!this.placed) this.fit(FIRST_VIEW, OVERVIEW_ZOOM, 0)
+    else if (!this.placed) this.fit([FIRST_VIEW], OVERVIEW_ZOOM, 0)
     this.asPlaced = true
     // with a position, the person is always part of what is framed
     this.setCentred(this.position != null)
@@ -973,17 +988,25 @@ export class PriceMap {
   }
 
   /**
-   * Frames `bounds` in the part of the map left clear. When that part is too thin to frame them (a narrow window
-   * with the list and an unfolded card beside the map), the camera centres on `fallback` instead, in what is left
-   * clear: the person, so that "Ma position" always shows them.
+   * Frames the first of `choices` that fits in the part of the map left clear (none is skipped). When that part is
+   * too thin to frame any (a narrow window with the list and an unfolded card beside the map), the camera centres on
+   * `fallback` instead, in what is left clear: the person, so that "Ma position" always shows them. Says whether the
+   * camera moved.
    */
-  private fit(bounds: maplibregl.LngLatBoundsLike, maxZoom: number, ms: number, fallback?: Point) {
+  private fit(choices: (maplibregl.LngLatBoundsLike | null)[], maxZoom: number, ms: number, fallback?: Point) {
     // MapLibre remembers its padding, and fitting bounds adds the new padding on top of it: once some is set,
     // it finds no room and gives up. So the camera is worked out with the new padding in place, the old one is
     // put back (`cameraFor`), and camera and padding then glide together.
-    const camera = this.cameraFor(bounds, maxZoom)
-    if (camera) this.ease(camera, ms)
-    else if (fallback) this.centreOn(fallback, maxZoom, ms)
+    for (const bounds of choices) {
+      const camera = bounds && this.cameraFor(bounds, maxZoom)
+      if (camera) {
+        this.ease(camera, ms)
+        return true
+      }
+    }
+    if (!fallback) return false
+    this.centreOn(fallback, maxZoom, ms)
+    return true
   }
 
   /** The camera that shows `bounds` in the part of the map left clear, if they fit there. */
