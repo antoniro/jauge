@@ -220,8 +220,13 @@ export async function mapAtRest(page: Page) {
  * is at rest again. With a position, checks the map did follow the mouse: the person's dot moved just as far.
  * `to` must be on the map: MapLibre ends a drag only when the mouse is let go over it.
  */
-export async function dragMap(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
-  await mapAtRest(page)
+export async function dragMap(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  { restBefore = true, restAfter = true, steps = 3 } = {},
+) {
+  if (restBefore) await mapAtRest(page)
   const shift = await page
     .locator('.station-map')
     .evaluate(
@@ -233,12 +238,12 @@ export async function dragMap(page: Page, from: { x: number; y: number }, to: { 
     )
   expect(shift, `no bare patch of map around ${from.x}, ${from.y}`).toBeDefined()
   const dot = page.locator('.position-dot')
-  const was = (await dot.count()) ? await dot.boundingBox() : null
+  const was = restAfter && (await dot.count()) ? await dot.boundingBox() : null
   await page.mouse.move(from.x, from.y + shift!)
   await page.mouse.down()
-  await page.mouse.move(to.x, to.y + shift!, { steps: 8 })
+  await page.mouse.move(to.x, to.y + shift!, { steps })
   await page.mouse.up()
-  await mapAtRest(page)
+  if (restAfter) await mapAtRest(page)
   if (!was) return
   const now = (await dot.boundingBox())!
   // the tests ask for reduced motion: the map does not coast on after the mouse lets go

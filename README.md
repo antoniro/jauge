@@ -41,8 +41,9 @@ You need Node 22 or newer.
 npm install
 npm run dev     # the app, at http://localhost:5173/
 npm test        # the rules (ranking, what the screen shows, history) and the price collector
-npm run e2e     # the main flows in a real browser, on fixed data (uses the Chrome installed on your machine)
-npm run shots   # save screenshots of the main screens in shots/ (no comparison)
+npm run e2e       # the main flows in a real browser, on fixed data (uses the Chrome installed on your machine)
+npm run e2e:smoke # a fast ~30 s subset of the main browser flows
+npm run shots     # save screenshots of the main screens in shots/ (no comparison)
 npm run lint    # oxlint; `npm run format` formats with Prettier
 npm run build   # type-check and build
 ```
