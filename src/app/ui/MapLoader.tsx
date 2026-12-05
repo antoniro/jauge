@@ -4,7 +4,7 @@
 // Its look is in styles/loader.css.
 import type { CSSProperties } from 'react'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { useMapLoading } from '../state/mapLoading'
+import { mapLoading, useMapLoading } from '../state/mapLoading'
 
 /** A load done within this time shows no gauge: it fades in only after it. Also in styles/loader.css. */
 const SHOW_AFTER_MS = 300
@@ -61,6 +61,10 @@ export function MapLoader({ cover, wide }: Props) {
     const leave = setTimeout(() => setPhase('leaving'), quick ? 0 : AT_F_MS)
     return () => clearTimeout(leave)
   }, [ready, phase])
+  // the map shows from here: the stations come in with it
+  useEffect(() => {
+    if (phase !== 'loading') mapLoading.shown()
+  }, [phase])
   useEffect(() => {
     if (phase !== 'leaving') return
     const gone = setTimeout(() => setPhase('gone'), LEAVE_MS)

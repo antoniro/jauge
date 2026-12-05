@@ -905,11 +905,13 @@ test.describe('the map', () => {
   })
 
   test('stays where the person moved it while it was still loading', async ({ page }) => {
-    // a slow phone: the cards show well before the map has loaded and put its camera on the person; here the map
-    // loads once the person has moved it
+    // a slow phone: the prices are ranked well before the map has loaded and put its camera on the person; here the
+    // map loads once the person has moved it. Meanwhile the stations wait for the map, out of sight
     const style = hold()
     await openWithPosition(page, { styleUntil: style.until })
     await expect(frontCard(page)).toContainText('Le meilleur plein')
+    await expect(frontCard(page), 'the cards wait for the map').toBeHidden()
+    await expect(page.getByRole('button', { name: 'Liste', exact: true }), 'and so does the list').toBeHidden()
     const dot = page.locator('.position-dot')
     await expect(dot, 'the map has not loaded yet').toHaveCount(0)
     const { width } = page.viewportSize()!
@@ -929,6 +931,8 @@ test.describe('the map', () => {
     await expect(dot, 'still loading after the drag').toHaveCount(0)
     style.letGo()
     await mapAtRest(page)
+    // the map is there: so are the stations
+    await expect(frontCard(page)).toBeVisible()
     // the map stayed where they put it: not on the person, and the button back to them says so
     await expect(dot).not.toBeInViewport()
     const recentre = page.getByRole('button', { name: 'Recentrer la carte sur ma position' })
@@ -1814,7 +1818,8 @@ test.describe('road distances', () => {
     await page.context().setGeolocation({ latitude: 45.32, longitude: -73.58 })
     await page.addInitScript(() => localStorage.setItem('jauge.start', JSON.stringify({ at: 'position' })))
     await page.goto('/')
-    await expect(page.getByText('à moins de 25 km').first()).toBeVisible()
+    // with the clock standing still the map never finishes loading: the stations are there, waiting for it unseen
+    await expect(page.getByText('à moins de 25 km').first()).toBeAttached()
     await expect(frontDistance(page)).toHaveText(/^\d+(,\d)? km$/)
     await page.waitForTimeout(1000)
     const shown = page.locator('article .go-button small, .list-row-main small span')

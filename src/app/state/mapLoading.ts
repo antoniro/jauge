@@ -19,9 +19,14 @@ export interface Loading {
   needle: number
   /** everything is there: the gauge gives way to the map */
   ready: boolean
+  /**
+   * the map shows, or has started fading in: the stations come in with it (MainScreen). They wait for it while the
+   * gauge is up, and only then: the prices and the ranking are often there first.
+   */
+  shown: boolean
 }
 
-let state: Loading = { needle: 0.06, ready: false }
+let state: Loading = { needle: 0.06, ready: false, shown: false }
 const steps = new Set<Step>()
 /** the screen waits for something of its own: prices, a position, road distances */
 let settling = true
@@ -31,13 +36,13 @@ let check = 0
 const heard = new Set<() => void>()
 
 function tell(next: Loading) {
-  if (next.needle === state.needle && next.ready === state.ready) return
+  if (next.needle === state.needle && next.ready === state.ready && next.shown === state.shown) return
   state = next
   for (const hear of heard) hear()
 }
 
 function finish() {
-  if (!state.ready) tell({ needle: 1, ready: true })
+  if (!state.ready) tell({ ...state, needle: 1, ready: true })
 }
 
 /** Ready once the map has its prices drawn, the screen is settled and the map has nothing left to load. */
@@ -64,6 +69,10 @@ export const mapLoading = {
   idle(now: boolean) {
     idle = now
     look()
+  },
+  /** The gauge has started giving way: the map shows. */
+  shown() {
+    if (!state.shown) tell({ ...state, shown: true })
   },
   /** The screen still waits for something of its own, or no longer does. */
   settling(now: boolean) {

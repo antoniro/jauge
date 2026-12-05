@@ -6,7 +6,7 @@ import { placeName, signsOf } from './domain/looking'
 import { townsWithStations } from './domain/places'
 import type { Fuel, Station } from './domain/station'
 import type { ChangeSettings, Settings as SettingsType } from './state/settings'
-import { mapLoading } from './state/mapLoading'
+import { mapLoading, useMapLoading } from './state/mapLoading'
 import { useScreen } from './state/useScreen'
 import './styles/controls.css'
 import './styles/map.css'
@@ -32,6 +32,9 @@ import { Toast } from './ui/Toast'
 import type { Controls } from './ui/TopControls'
 import { Welcome } from './ui/Welcome'
 import { WideLayout } from './ui/WideLayout'
+
+/** How long the stations take to come in once the map shows, delays included. Also in styles/loader.css. */
+const ENTERED_MS = 1100
 
 // the map library is most of the app's weight: everything else is on screen before it arrives
 const StationMap = lazy(() => import('./ui/map/StationMap'))
@@ -115,9 +118,23 @@ export default function MainScreen({
   // distances of the first ranking. The map then opens on what is in front, not on what comes before it.
   const settling = stations.length === 0 || held || locating
   useEffect(() => mapLoading.settling(settling), [settling])
+  // While the gauge is up the stations wait for the map (the prices and the ranking are often there first), then
+  // come in with it as it fades in (styles/loader.css). A map already showing changes nothing.
+  const { shown: mapShown } = useMapLoading()
+  const [arriving, setArriving] = useState<'waiting' | 'entering' | null>(mapShown ? null : 'waiting')
+  if (mapShown && arriving === 'waiting') setArriving('entering')
+  useEffect(() => {
+    if (arriving !== 'entering') return
+    const done = setTimeout(() => setArriving(null), ENTERED_MS)
+    return () => clearTimeout(done)
+  }, [arriving])
 
   return (
-    <div className={wide ? 'main-screen wide' : 'main-screen'} style={wide ? wideVariables(width) : undefined}>
+    <div
+      className={wide ? 'main-screen wide' : 'main-screen'}
+      style={wide ? wideVariables(width) : undefined}
+      data-arriving={arriving ?? undefined}
+    >
       {/* before the map in the page: with the keyboard, the controls and the stations come before the map's prices */}
       {wide && (
         <WideLayout
@@ -156,7 +173,7 @@ export default function MainScreen({
       <Toast text={notice} />
       {!wide && <PhoneLayout {...layout} />}
       <Recentre
-        shown={looking.at === 'position' && (wide || !screen.listOpen)}
+        shown={looking.at === 'position' && (wide || !screen.listOpen) && arriving !== 'waiting'}
         centred={centred}
         lift={wide ? 0 : cover.bottom}
         onRecentre={actions.showOnMap}

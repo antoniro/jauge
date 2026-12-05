@@ -135,3 +135,59 @@
     opacity: 0;
   }
 }
+
+/* The stations wait for the map (MainScreen, `arriving`): while the gauge is up they are not there, and they come in
+   as the map fades in, lightly one after the other: the list's head slides up, the cards rise, then their dots; on a
+   computer the column slides in and its cards rise. All in ENTERED_MS (MainScreen). The controls at the top stay */
+.main-screen[data-arriving='waiting'] :is(.card-rail, .list-sheet, .column) {
+  visibility: hidden;
+}
+.main-screen[data-arriving='entering'] .list-sheet {
+  animation: arrive-slide 0.7s cubic-bezier(0.33, 1, 0.68, 1) 0.06s backwards;
+}
+.main-screen[data-arriving='entering'] .card-rail-track {
+  animation: arrive-rise 0.74s cubic-bezier(0.33, 1, 0.68, 1) 0.14s backwards;
+}
+.main-screen[data-arriving='entering'] .page-dots {
+  animation: arrive-dots 0.5s cubic-bezier(0.33, 1, 0.68, 1) 0.32s backwards;
+}
+.main-screen[data-arriving='entering'] .column {
+  animation: arrive-column 0.7s cubic-bezier(0.33, 1, 0.68, 1) 0.06s backwards;
+}
+.main-screen[data-arriving='entering'] .column-rail {
+  animation: arrive-rise 0.74s cubic-bezier(0.33, 1, 0.68, 1) 0.18s backwards;
+}
+@keyframes arrive-slide {
+  from {
+    translate: 0 100px;
+  }
+}
+@keyframes arrive-rise {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+@keyframes arrive-dots {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes arrive-column {
+  from {
+    opacity: 0;
+    translate: -20px 0;
+  }
+}
+/* with reduced motion they only fade in */
+@media (prefers-reduced-motion: reduce) {
+  .main-screen[data-arriving='entering'] :is(.list-sheet, .card-rail-track, .page-dots, .column, .column-rail) {
+    animation: arrive-fade 0.3s ease-out backwards;
+  }
+}
+@keyframes arrive-fade {
+  from {
+    opacity: 0;
+  }
+}
