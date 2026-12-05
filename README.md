@@ -31,6 +31,7 @@ Prices come from the [Régie de l'énergie](https://regieessencequebec.ca), to w
 | [`docs/roads.md`](docs/roads.md) | The road tiles road distances are measured on: how they are built from OpenStreetMap, and their format |
 | [`GLOSSARY.md`](GLOSSARY.md) | The words used in the code, the interface and the docs |
 | [`docs/adr/`](docs/adr) | Decisions that are hard to undo, and why they were made |
+| [`docs/later.md`](docs/later.md) | What is decided or noticed but not done yet |
 
 ## Run it
 
