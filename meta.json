@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-05T21:15:00Z",
+  "generatedAt": "2026-12-05T21:20:01Z",
   "since": "2026-11-26T20:25:00Z",
   "stations": 2483,
-  "changes": 202,
+  "changes": 17,
   "skipped": [
     {
       "name": "Hub Régie",
