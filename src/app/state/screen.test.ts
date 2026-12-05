@@ -14,6 +14,7 @@ const choices = {
   consumptionMode: 'average' as const,
   consumptionSplit: null,
   radiusKm: null,
+  detourCounted: 'roundTrip' as const,
 }
 const many = Array.from({ length: 14 }, (_, i) => station(`s${i}`, 0.002 + i * 0.0001, 140 + i))
 const stations = [station('near', 0.001, 150), ...many]

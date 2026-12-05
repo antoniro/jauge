@@ -36,6 +36,25 @@ describe('ranking by real savings', () => {
     expect(far.realCents).toBe(150 - far.detourCents)
   })
 
+  it('counts the detour one way for someone on their way somewhere, and says so', () => {
+    const both = ranked({ stations: [near, cheapFar] })
+    const once = ranked({ stations: [near, cheapFar], detourCounted: 'oneWay' })
+    expect(both.detourCounted).toBe('roundTrip')
+    expect(once.detourCounted).toBe('oneWay')
+    const far = (r: typeof once) => r.list.find((x) => x.station.id === 'cheapFar')!
+    expect(far(once).extraKm).toBeCloseTo(far(both).extraKm / 2, 10)
+    expect(far(once).detourCents).toBe(toCents((far(both).extraKm / 2) * (8 / 100) * 150))
+    expect(far(once).priceCents).toBe(far(both).priceCents)
+    expect(far(once).realCents).toBe(far(once).priceCents - far(once).detourCents)
+  })
+
+  it('makes a farther station worth it sooner when counted one way', () => {
+    // 2 cents cheaper on 50 L saves 1,00 $; 6 km farther at 8 L/100 km and 150 ¢ costs 0,72 $ each way
+    const sixKm = station('sixKm', 0.001 + 6 / 1.3 / 111.2, 148)
+    expect(ids({ stations: [near, sixKm] })[0]).toBe('near')
+    expect(ids({ stations: [near, sixKm], detourCounted: 'oneWay' })[0]).toBe('sixKm')
+  })
+
   it('puts the highest real savings first and lets them go negative', () => {
     const { list } = ranked({ stations: [near, cheapFar, dear] })
     expect(list.map((r) => r.station.id)).toEqual(['cheapFar', 'near', 'dear'])
@@ -107,7 +126,7 @@ describe('a station closer than the reference', () => {
     expect(other.extraKm).toBeCloseTo(estimatedKm(costco, onTheWay) * 2, 10)
     expect(other.detourCents).toBeGreaterThan(0)
     expect(other.realCents).toBe(-50 - other.detourCents)
-    expect(betterOption({ list, reference, radiusKm: 25 })).toBeNull()
+    expect(betterOption({ list, reference, radiusKm: 25, detourCounted: 'roundTrip' })).toBeNull()
   })
 })
 

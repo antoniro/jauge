@@ -23,7 +23,7 @@ export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
   const { reference, referencePicked } = shown
   const { id } = station
   // The two lines are the rounded parts of the amount, so they add up to it exactly
-  const detour = detourWords(ranked.extraKm, ranked.detourCents, ranked.extraEstimated)
+  const detour = detourWords(ranked.extraKm, ranked.detourCents, ranked.extraEstimated, shown.detourCounted)
   return (
     <>
       {!isReference && (
@@ -40,7 +40,9 @@ export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
           <p>
             <span>
               {detour.label}
-              <small>{detour.distance}</small>
+              <small>
+                {detour.distance}, <b>{detour.way}</b>
+              </small>
             </span>
             <em>{signedCents(ranked.detourCents)} $</em>
           </p>

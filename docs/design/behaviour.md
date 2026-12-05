@@ -23,12 +23,12 @@ For the chosen **fuel type**, every station is compared with the **reference sta
 
 ```
 price saving = (reference price − station price) × fill volume
-detour cost  = (litres to the station − litres to the reference) × 2 × reference price
+detour cost  = (litres to the station − litres to the reference) × trips × reference price
 litres       = town km × town consumption + highway km × highway consumption
 real savings = price saving − detour cost
 ```
 
-- *Extra distance* is how much farther the station is than the reference. It is counted there and back.
+- *Extra distance* is how much farther the station is than the reference. It is counted there and back by default (*trips* = 2), for someone who goes to fill up and comes back. Set to "Aller simple" (see "Settings"), it is counted once (*trips* = 1), for someone on their way somewhere: a station ahead on their way costs about nothing extra and one behind them the whole round trip, so one way is about right on average, though not for a given station. The detour line always says which one counted ("aller-retour" or "aller simple"). Finding the best station on the way to a destination is the real answer to that case, planned in [issue #2](https://github.com/antoniro/jauge/issues/2).
 - A station's distance is its **road distance**: the length of the fastest route from the starting point, as Google Maps or Waze would pick it, measured on the phone from OpenStreetMap's roads ([ADR 0008](../adr/0008-road-distances-on-the-phone-from-our-own-tiles.md), [`docs/roads.md`](../roads.md)). A station across the river from Saint-Roch is 29,5 km away by the bridges, not 7,1 km.
 - The litres a trip burns count each kind of road at its own consumption: highway driving (roads driven at 80 km/h or more) burns less per kilometre than town driving ([ADR 0009](../adr/0009-fuel-by-road-type.md)). The person sets one average; town and highway are worked out from it as for a regular car (8,0 on average is 9,0 in town and 6,8 on the highway), unless they set both themselves (see "Settings").
 - A station closer than the reference has a negative extra distance: the person would have driven to the reference anyway, so the driving they skip is money saved, and the detour cost is negative. This only happens with a position and a picked reference. The default reference is the closest station, and in a place the reference is where distances start, so nothing is closer than either.
@@ -195,6 +195,7 @@ Changing fuel or litres updates every amount in place; numbers roll. Changing fu
 
 - **Ton plein**: the fuel and the litres, the same two as at the top of the screen. Changing them here or there is the same thing: the other place shows the new value at once.
 - **Ta voiture**: three drawings, each a range of consumption (up to 7, 7.5 to 9.5, 10 and more, in L/100 km), plus a stepper for the exact number in steps of 0.5. The highlighted drawing follows the number. Under the drawings, the consumption is one average ("Moyenne", the default) or two numbers, in town and on the highway ("Ville et route"), filled in from the average the first time (9,0 and 6,8 for 8,0). The average then follows the pair, weighted 55 % town and 45 % highway as Natural Resources Canada's combined rating is. A hybrid, which burns less in town than on the highway, needs the pair. This control is a minimal one, waiting for its design.
+- **Détour**: how the extra distance counts, "Aller-retour" (the default) or "Aller simple" (see "Real savings"). It changes every amount, the ranking and the detour line's last words.
 - **Rayon de recherche**: Auto, 5, 10, 25, 50 km.
 - **Itinéraire**: which maps app "Y aller" opens (Google Maps, Waze, Apple Plans).
 - **Thème**: Auto (follows the device), Clair, Sombre.

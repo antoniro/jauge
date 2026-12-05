@@ -69,7 +69,7 @@ The Station every other one is compared against: the one the person would have g
 _Avoid_: Baseline station, default station, nearest
 
 **Detour cost**:
-What the extra driving to reach a Station costs, compared with going to the Reference station, counting the trip there and back: the litres it burns (town and highway kilometres each at their own Fuel consumption), at the Reference station's Posted price. It is negative for a Station closer than the Reference station, or reached on roads that burn less: the driving saved.
+What the extra driving to reach a Station costs, compared with going to the Reference station, counting the trip there and back, or one way when the person sets the detour to "Aller simple": the litres it burns (town and highway kilometres each at their own Fuel consumption), at the Reference station's Posted price. It is negative for a Station closer than the Reference station, or reached on roads that burn less: the driving saved.
 _Avoid_: Travel cost, driving cost
 
 **Real savings**:

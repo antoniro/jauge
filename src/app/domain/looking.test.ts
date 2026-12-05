@@ -11,6 +11,7 @@ const choices: Choices = {
   consumptionMode: 'average',
   consumptionSplit: null,
   radiusKm: null,
+  detourCounted: 'roundTrip',
 }
 const near = station('near', 0.001, 150)
 const cheap = station('cheap', 0.01, 147)

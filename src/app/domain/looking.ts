@@ -5,7 +5,7 @@
 import type { CityHighway, ConsumptionMode } from './fuel'
 import type { Place } from './places'
 import { around } from './places'
-import type { Ranked, Ranking, RoadDistances } from './ranking'
+import type { DetourCounted, Ranked, Ranking, RoadDistances } from './ranking'
 import { areaKm, rank } from './ranking'
 import type { Fuel, Point, Station } from './station'
 
@@ -28,6 +28,8 @@ export interface Choices {
   consumptionSplit: CityHighway | null
   /** null = automatic */
   radiusKm: number | null
+  /** the extra driving to a station counts there and back, or one way */
+  detourCounted: DetourCounted
 }
 
 /** Stations ranked by real savings from a starting point. */
