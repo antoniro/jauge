@@ -1,0 +1,17 @@
+name: Proposer une idée
+description: Une fonction qui te manque, ou une façon de rendre Jauge plus utile.
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Ton idée
+      description: Ce que tu aimerais pouvoir faire, et dans quelle situation.
+      placeholder: Quand je pars en voyage, j’aimerais…
+    validations:
+      required: true
+  - type: textarea
+    id: pourquoi
+    attributes:
+      label: Pourquoi ça t’aiderait?
+      description: Facultatif, mais ça aide à choisir quoi faire en premier.

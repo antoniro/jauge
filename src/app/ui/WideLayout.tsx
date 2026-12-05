@@ -127,11 +127,13 @@ export interface WideProps extends LayoutProps {
   report: Reported | null
   locating: boolean
   onSettingsChange: ChangeSettings
+  /** "Revoir la visite", in the settings */
+  onReplay: () => void
 }
 
 export function WideLayout(props: WideProps) {
   const { height, controls, shown, front, screen, settings, actions, outOfDateSince } = props
-  const { activeId, stations, towns, report, locating, onSettingsChange } = props
+  const { activeId, stations, towns, report, locating, onSettingsChange, onReplay } = props
   const still = useReducedMotion() ?? false
   const ranking = shown.kind === 'ranking' ? shown : null
   const { sheet } = screen
@@ -329,7 +331,7 @@ export function WideLayout(props: WideProps) {
               kind="settings"
               opener={opener('.settings-button')}
             >
-              <Settings settings={settings} onChange={onSettingsChange} onFuel={controls.onFuel} />
+              <Settings settings={settings} onChange={onSettingsChange} onFuel={controls.onFuel} onReplay={onReplay} />
             </Popover>
           </div>
         </div>

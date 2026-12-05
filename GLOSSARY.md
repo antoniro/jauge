@@ -126,6 +126,20 @@ _Avoid_: Neighbourhood (smaller than what is meant), district
 How much a place counts on the map: how many Stations it has, whatever their Fuel type. A Town part weighs the Stations of its town nearer its name than the middle of the town or another part's name. Where two Area prices would overlap, a place with three times the weight of the other (counting 2 more on each side) keeps the space, whatever the prices; from far out, only places heavy enough get an Area price at all.
 _Avoid_: Size, importance, population, known city
 
+## Around the app
+
+**Tour**:
+The few pointers shown over the real screen the first time, one Stop at a time, each lighting up one thing on it ("Revoir la visite" in the settings shows them again). The only instruction text in the app.
+_Avoid_: Onboarding, tutorial, walkthrough, coach marks
+
+**Stop**:
+One pointer of the Tour, about one thing on screen: where to start in an Overview, the Reference station and how to take another, the fill-up, the settings. Each is shown once.
+_Avoid_: Step, slide, hint
+
+**Version**:
+Which build of the app is running: the day of the commit it was built from and that commit's short name, shown in À propos and carried by a problem report.
+_Avoid_: Release, build number
+
 ## On a computer
 
 **Column**:
