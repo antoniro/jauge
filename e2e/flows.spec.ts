@@ -1349,40 +1349,59 @@ test.describe('the map', () => {
     expect(during.length).toBeLessThan(before.length)
   })
 
-  test('while the app takes the map to a station, the prices step off it, and come back once it is there', async ({
+  test('the app takes the map to a station: from further out the prices step off it on the way, close in they stay', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await openWithPosition(page)
+    await openFromFurtherOut(page)
     await mapAtRest(page)
-    const tags = page.locator('.station-map .price-sign.quiet')
-    expect(await tags.count()).toBeGreaterThan(5)
-    // every frame while the map glides: the fewest light tags on the page, and whether the selected sign stayed
-    await page.evaluate(`{
-      const map = document.querySelector('.station-map')
-      map.dataset.fewestTags = '999'
-      const look = () => {
-        if (map.classList.contains('stowing')) {
-          map.dataset.glided = 'yes'
-          const count = map.querySelectorAll('.price-sign.quiet').length
-          map.dataset.fewestTags = String(Math.min(count, Number(map.dataset.fewestTags)))
-          if (!map.querySelector('.price-sign.on')) map.dataset.lostSelected = 'yes'
-        }
-        requestAnimationFrame(look)
-      }
-      requestAnimationFrame(look)
-    }`)
-    await clickRow(page, false, rowAt(page, 8))
     const map = page.locator('.station-map')
+    // every frame: whether the prices stepped off, the fewest prices and bubbles on the page (but the signs that stay)
+    // while they were off, or at all close in, whether the selected sign stayed, and whether the best one moved (the camera did)
+    const watch = () =>
+      page.evaluate(`{
+        const map = document.querySelector('.station-map')
+        cancelAnimationFrame(Number(map.dataset.watching))
+        for (const key of ['glided', 'lostSelected', 'moved']) delete map.dataset[key]
+        map.dataset.fewestTags = '999'
+        let best = ''
+        const look = () => {
+          const stowing = map.classList.contains('stowing')
+          if (stowing) map.dataset.glided = 'yes'
+          if (stowing || map.dataset.closeIn) {
+            const count = map.querySelectorAll('.price-sign:not(.kept), .area-bubble').length
+            map.dataset.fewestTags = String(Math.min(count, Number(map.dataset.fewestTags)))
+          }
+          if (stowing && !map.querySelector('.price-sign.on')) map.dataset.lostSelected = 'yes'
+          const box = map.querySelector('.price-sign.best')?.getBoundingClientRect()
+          const at = box ? box.left + ',' + box.top : ''
+          if (best && at && at !== best) map.dataset.moved = 'yes'
+          best = at || best
+          map.dataset.watching = String(requestAnimationFrame(look))
+        }
+        map.dataset.watching = String(requestAnimationFrame(look))
+      }`)
+    const tags = map.locator('.price-sign, .area-bubble')
+    await watch()
+    await clickRow(page, false, rowAt(page, 1))
     await expect(map).toHaveAttribute('data-glided', 'yes')
     await expect(map).not.toHaveClass(/stowing/)
     await mapAtRest(page)
-    // on the way the light tags were off the page, the selected station's sign stayed
+    // on the way the prices and bubbles were off the page, the selected station's sign stayed
     await expect(map).toHaveAttribute('data-fewest-tags', '0')
     await expect(map).not.toHaveAttribute('data-lost-selected')
     // once there, they are back, and none is left waiting
     expect(await tags.count()).toBeGreaterThan(5)
     await expect(page.locator('.station-map .held')).toHaveCount(0)
+
+    // close in, another station: the camera glides there with the prices on the map all the way
+    await map.evaluate((el) => (el.dataset.closeIn = 'yes'))
+    await watch()
+    await clickRow(page, false, rowAt(page, 2))
+    await expect(map).toHaveAttribute('data-moved', 'yes')
+    await mapAtRest(page)
+    await expect(map).not.toHaveAttribute('data-glided')
+    expect(Number(await map.getAttribute('data-fewest-tags'))).toBeGreaterThan(5)
   })
 
   for (const [where, open] of [
