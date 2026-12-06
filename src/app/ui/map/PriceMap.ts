@@ -1514,6 +1514,7 @@ export class PriceMap {
         (a, b) => winsOver(areaOf(a), areaOf(b)),
         (a, b) => outranks(areaOf(a), areaOf(b)),
         BUBBLE_ASIDE,
+        BUBBLES_APART,
       ).map(({ item, dx, dy }) => [item, { dx, dy }]),
     )
     for (const tag of towns) {
