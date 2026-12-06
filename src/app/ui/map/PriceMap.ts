@@ -163,6 +163,11 @@ const RETURN_WAVES = 3
 /** A move smaller than this (px across, or zoom levels) is not worth taking them off for: they move with it. */
 const STOW_FROM_PX = 40
 const STOW_FROM_ZOOM = 0.2
+/**
+ * Nor is a glide that stays this close in, from a town and its surroundings (TOWN_ZOOM) inwards, at both ends: the
+ * map holds few prices and bubbles there, and they move with it. A flight rises on the way, and they step off.
+ */
+const STAY_FROM_ZOOM = TOWN_ZOOM
 /** Waits for a moment when the page has nothing else to do; where the browser cannot say, a short while. */
 const whenIdle = (run: () => void) =>
   'requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 50)
@@ -878,10 +883,13 @@ export class PriceMap {
 
   /**
    * Is the camera going far enough from where it is to take the prices off the map for the way? A small slide (a
-   * card unfolding) or a glide back onto what is already there moves them with the map instead.
+   * card unfolding), a glide back onto what is already there, or a glide that stays close in (STAY_FROM_ZOOM) moves
+   * them with the map instead.
    */
-  private worthStowing({ center, zoom, padding }: maplibregl.EaseToOptions) {
-    if (zoom != null && Math.abs(zoom - this.map.getZoom()) >= STOW_FROM_ZOOM) return true
+  private worthStowing({ center, zoom, padding }: maplibregl.EaseToOptions, fly: boolean) {
+    const now = this.map.getZoom()
+    if (!fly && Math.min(now, zoom ?? now) >= STAY_FROM_ZOOM) return false
+    if (zoom != null && Math.abs(zoom - now) >= STOW_FROM_ZOOM) return true
     if (center == null) return false
     const { width, height } = this.size
     const { top = 0, bottom = 0, left = 0, right = 0 } = (padding ?? this.map.getPadding()) as maplibregl.PaddingOptions
@@ -915,7 +923,7 @@ export class PriceMap {
     cancelAnimationFrame(this.pendingGlide)
     this.waitingToGlide = false
     if (!options.duration) return void this.map.easeTo(options, by)
-    if (this.worthStowing(options)) this.stow()
+    if (this.worthStowing(options, fly)) this.stow()
     this.whenCalm(() => (fly ? this.map.flyTo(options, by) : this.map.easeTo(options, by)))
   }
 
