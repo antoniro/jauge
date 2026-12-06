@@ -29,16 +29,16 @@ export interface Placed<T> {
 /**
  * Which of `items` get their room on the map, clear of what is `taken` already (signs, which nothing moves aside)
  * and of each other, with at least `apart` px between two of them; the room of those kept is added to `taken`.
- * `items` come in their usual order, the one that usually wins first. Where one would overlap some already kept, it takes their room only if it `wins` over every
- * one of them, and they step back. Otherwise it slides aside, up to `upTo` px (`asideFrom`), clear of the signs
- * and of every bubble that wins over it, all in one move from its own spot; where it lands, those in its way that
- * it wins over step back. With no such move, it steps back itself. One that stepped back gets its room again at the
- * end if what was in its way has stepped back too, or if it can slide clear of what is still there; once, it may
- * also slide aside as above, and those it wins over there step back in turn. And one that `outranks` everything
- * left in its way (a busy city, among villages) takes that room whatever happened before: nothing it outranks ever
- * hides it. `outranks` must be an order (if a outranks b and b outranks c, a outranks c),
- * and something that outranks another also `wins` over it. The same items always give the same answer, in the
- * usual order.
+ * `items` come in their usual order, the one that usually wins first. Where one would overlap some already kept, it
+ * takes their room only if it `wins` over every one of them, and they step back. Otherwise it slides aside, up to
+ * `upTo` px (`asideFrom`), clear of the signs and of every bubble that wins over it, all in one move from its own
+ * spot; where it lands, those in its way that it wins over step back. With no such move, it steps back itself. One
+ * that stepped back gets its room again at the end if what was in its way has stepped back too, or if it can slide
+ * clear of what is still there; once, it may also slide aside as above, and those it wins over there step back in
+ * turn. And one that `outranks` everything left in its way (a busy city, among villages) takes that room whatever
+ * happened before: nothing it outranks ever hides it. `outranks` must be an order (if a outranks b and b outranks c,
+ * a outranks c), and something that outranks another also `wins` over it. The same items always give the same
+ * answer, in the usual order.
  */
 export function claimEach<T>(
   items: T[],
