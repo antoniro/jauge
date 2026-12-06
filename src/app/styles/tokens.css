@@ -64,7 +64,8 @@
   --ink-2: #a9afb9;
   --ink-3: #6f7682;
   --line: rgba(255, 255, 255, 0.1);
-  --pill: #f1f3f6;
+  /* softer than Nuit asphalte: a full near-white glares on a dark screen at night */
+  --pill: #cfd3d9;
   --on-pill: #000000;
   --map-land: #14171b;
   --map-water: #07090b;
