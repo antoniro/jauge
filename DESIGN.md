@@ -356,7 +356,7 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **View switch** (computer): two sides in a pill, "Liste" and "Fiches", each with its icon, in the column's head. The side in use sits on an Enseigne thumb that slides to the other (0.42 s, a slight overshoot). The track is a 9% tint of Asphalte, so it shows on the relief.
 - **Car size**: three vehicles from the icon sets: a small car, a car and an SUV. Each stands for a range of consumption; the highlighted one follows the number. They set the average, so they show under "Moyenne" only.
 - **Consumption stepper**: as the litres stepper, the number followed by "L/100 km". Each of the town and highway pair is named on its left, in Asphalte 15 px semibold ("Ville", "Autoroute"), the buttons and the number kept to the right. Under the stepper(s), one line in Gravier 13 px says what the numbers come to.
-- **Switch**: a setting on or off. A Papier 2 row, its words on the left in Asphalte 15 px semibold (they switch it too), a round (i) right after them when the setting needs a reason (it shows the reason under the row, in Gravier 13 px), and the switch at the right end: a 44 × 26 px track, a 9% tint of Asphalte when off, Enseigne when on, never Cône; its Papier knob slides with the spring. Used for "J'ai une carte Costco".
+- **Switch**: a setting on or off. A Papier 2 row, its words on the left in Asphalte 15 px semibold (they switch it too), a round (i) right after them when the setting needs a reason (it shows the reason under the row, in Gravier 13 px), and the switch at the right end: a 44 × 26 px track, a 22% tint of Asphalte when off, Enseigne when on, never Cône; its Papier knob slides with the spring. Used for "J'ai une carte Costco".
 
 ### List rows
 

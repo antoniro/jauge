@@ -100,12 +100,12 @@
   gap: 4px;
   padding-left: 16px;
 }
-.settings-stepper-name {
+.settings-stepper > .settings-stepper-name {
   flex: none;
   margin-right: auto;
   font-size: 15px;
   font-weight: 600;
-  color: var(--ink) !important;
+  color: var(--ink);
 }
 .settings-stepper[data-named] > span[aria-live] {
   justify-content: center;

@@ -96,7 +96,8 @@ export function forgetMissingStart(screen: Screen, stations: Station[]): Screen 
   const { looking } = screen
   if (looking.at !== 'place' || looking.startId == null || stations.length === 0) return screen
   if (stations.some((s) => s.id === looking.startId)) return screen
-  return { ...letGoInFront(screen), looking: { ...looking, startId: null } }
+  // as the × on "Ta référence" does, but what is open over the screen (the settings) stays open
+  return { ...screen, looking: { ...looking, startId: null }, selectedId: null, unfolded: false }
 }
 
 /**
