@@ -56,22 +56,16 @@ function startOfDay(t: number) {
 }
 
 /**
- * What is said beside the period switch: how young the history is, or how long the price has held. Whole days are
- * counted to when the prices date from (`pricesAt`), as the mark of a stale price is, so the two always agree.
+ * What is said beside the period switch: how young the history is, or how long the price has held, from its last
+ * change to when the prices on screen date from (`asOf`), as the mark of a stale price counts, so the two agree.
  */
-function caption(
-  knownFrom: number | undefined,
-  lastChange: number | undefined,
-  from: number,
-  now: number,
-  pricesAt: number,
-) {
+function caption(knownFrom: number | undefined, lastChange: number | undefined, from: number, asOf: number) {
   if (knownFrom == null || lastChange == null) return ''
   if (knownFrom > from) return `depuis le ${dayMonth.format(knownFrom)}`
-  const ago = now - lastChange
+  const ago = Math.max(0, asOf - lastChange)
   if (ago < HOUR) return `changé il y a ${Math.max(1, Math.round(ago / MINUTE))} min`
   if (ago < DAY) return `changé il y a ${Math.round(ago / HOUR)} h`
-  const days = Math.floor(((pricesAt || now) - lastChange) / DAY)
+  const days = Math.floor(ago / DAY)
   return `inchangé depuis ${days} ${days > 1 ? 'jours' : 'jour'}`
 }
 
@@ -153,7 +147,13 @@ export function PriceChart({ station, fuel, inView }: Props) {
         />
         <p aria-live="off">
           {reading == null ? (
-            caption(line[0]?.at, changes?.findLast((change) => change.price != null)?.at, from, now, pricesAt)
+            caption(
+              line[0]?.at,
+              // the posted price's own change, as for the stale mark; the history's when it has none
+              station.changedAt[fuel] ?? changes?.findLast((change) => change.price != null)?.at,
+              from,
+              pricesAt || now,
+            )
           ) : (
             <>
               <b>{fmtPrice(priceAt(line, reading) ?? price)}</b>{' '}

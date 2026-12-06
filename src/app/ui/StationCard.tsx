@@ -368,7 +368,7 @@ export function StationCard({
           <button
             className="card-chevron"
             aria-expanded={open}
-            aria-label={`${open ? 'Fermer les détails' : 'Voir les détails'} : ${stationName(station)}`}
+            aria-label={`${open ? 'Fermer les détails' : 'Voir les détails'} : ${stationName(station)}${stale == null ? '' : `. ${stalePriceWords(stale)}`}`}
             onClick={inFront(toggle)}
           >
             <IconDown />
