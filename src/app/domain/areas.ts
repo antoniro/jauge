@@ -165,14 +165,23 @@ export function weightiestFirst(a: AreaPrice, b: AreaPrice) {
  */
 const CLEARLY_BIGGER = 3
 const COUNTED_MORE = 2
+/**
+ * So is a place with twice the stations of another and at least 20 more: Montréal (187) against Laval (71), Laval
+ * against Terrebonne (31). Between small places (16 against 6) the price still decides.
+ */
+const TWICE_AS_BIG = 2
+const MANY_MORE = 20
 
 /**
  * Is `a`'s place clearly bigger than `b`'s, so that `b` never hides it? Terrebonne (31 stations) next to
- * Saint-Roch-de-l'Achigan (3), Laval (71) next to Saint-Eustache (18). It is an order: a place outranks every
- * place that one outranks.
+ * Saint-Roch-de-l'Achigan (3), Laval (71) next to Saint-Eustache (18), Montréal (187) next to Laval. It is an
+ * order: a place outranks every place that one outranks.
  */
 export function outranks(a: AreaPrice, b: AreaPrice) {
-  return a.weight + COUNTED_MORE >= CLEARLY_BIGGER * (b.weight + COUNTED_MORE)
+  return (
+    a.weight + COUNTED_MORE >= CLEARLY_BIGGER * (b.weight + COUNTED_MORE) ||
+    (a.weight >= TWICE_AS_BIG * b.weight && a.weight - b.weight >= MANY_MORE)
+  )
 }
 
 /** 5 ¢/L, in tenths of a cent as prices are shown: a bubble this much cheaper wins the space, unless outranked. */
@@ -200,7 +209,7 @@ export function winsOver(a: AreaPrice, b: AreaPrice) {
  */
 export function minWeightAt(zoom: number) {
   const step = Math.floor(zoom * 2) / 2
-  return step < 7.5 ? 5 : step < 8 ? 4 : step < 8.5 ? 3 : step < 9.5 ? 2 : 1
+  return step < 8 ? 5 : step < 9 ? 4 : step < 9.5 ? 3 : step < 10 ? 2 : 1
 }
 
 /** One name at a time: of the bubbles that share a name, only the cheapest is kept. */

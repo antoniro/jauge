@@ -5,7 +5,7 @@ colors:
   beton: "#E6E8EC"
   papier: "#FFFFFF"
   papier-2: "#F1F2F5"
-  commande: "#FFFFFF"
+  commande: "#343A43"
   asphalte: "#14171C"
   gravier: "#565C66"
   gravier-pale: "#8A909A"
@@ -139,7 +139,7 @@ components:
     height: "48px"
   chip:
     backgroundColor: "{colors.commande}"
-    textColor: "{colors.asphalte}"
+    textColor: "{colors.nuit-asphalte}"
     rounded: "{rounded.pill}"
     height: "40px"
   sheet:
@@ -182,7 +182,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 ### Primary
 
 - **Cône** (`cone`): the only accent. It marks the best fill-up (its map sign, its card label, its price, its bar in the list, its row on the reference's card), the main action ("Y aller" on the best card, "Autour de moi"), the needle of the icon, and the "now" dot of the price chart. Text on it is black (`sur-cone`).
-- **Cône encre** (`cone-encre`, `nuit-cone-encre` in dark): the same orange darkened or lightened so small orange marks stay readable on the surface. Used for small icons such as the place pin.
+- **Cône encre** (`cone-encre`, `nuit-cone-encre` in dark): the same orange darkened or lightened so small orange marks stay readable on the surface. Used for small icons, and for the keyboard focus ring in the light theme. The place pin sits on Commande, so it takes the dark theme's in both themes.
 
 ### Signal
 
@@ -192,9 +192,9 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 ### Neutral
 
 - **Béton** (`beton` / `nuit-beton`): the page behind everything, and the welcome screen.
-- **Papier** (`papier` / `nuit-papier`): anything raised: cards, sheets, chips, the list.
+- **Papier** (`papier` / `nuit-papier`): anything raised: cards, sheets, the list. Not what floats over the map: that is Commande.
 - **Papier 2** (`papier-2` / `nuit-papier-2`): an inset inside a raised thing: the comparison row in a card, the chart block, a search field, a segmented control's track. On a computer, also the paper of a card that is not the selected one.
-- **Commande** (`commande` / `nuit-commande`): the controls that float over the map: the place chip, the fill-up chip, the settings button, the button back to my position. On the pale map it is Papier, and the Control shadow lifts it. On the dark map a shadow shows little, so the tone does the lifting: a clear step lighter than the map, than its roads and than Papier (1.6:1 against the map's land, where Papier is 1.04:1), with text and icons still in Asphalte (9:1). A control is never the colour of the map it sits on.
+- **Commande** (`commande` / `nuit-commande`, the same graphite in both themes): what floats over the map: the place chip, the fill-up chip, the settings button, the button back to my position, and the page dots beside a computer's column. One material in both themes, and the tone does the lifting, so a control never reads as one more bubble. On the pale map it is a clear step darker than the map and than the Papier bubbles and tags (9.6:1 against the map's land, where Papier is 1.2:1); on the dark map, where a shadow shows little, a clear step lighter than the map, its roads and Papier (1.6:1 against the map's land, where Papier is 1.04:1). Its text and icons are the dark theme's inks in both themes: Nuit asphalte (10.3:1), Nuit gravier for the arrows and the "L" (5.2:1), Nuit cône encre for the place pin (4.5:1). Until December 2026 it was Papier in the light theme, the colour of the bubbles. A control is never the colour of the map it sits on, nor of what is pinned to it. "Chercher ici" and "Liste" are not Commande: they are actions, in Enseigne.
 - **Asphalte** (`asphalte` / `nuit-asphalte`): text and icons.
 - **Gravier** (`gravier` / `nuit-gravier`): secondary text. This is the lightest grey allowed for text.
 - **Gravier pâle** (`gravier-pale` / `nuit-gravier-pale`): placeholders and decorative marks only. It fails 4.5:1 on Papier, so it never carries information.
@@ -250,7 +250,7 @@ The map keeps the selected station and the starting point clear of these layers.
 
 **A computer** (a window 1200 px wide or more; a narrower one gets the phone's layout). The map fills the window. Two things sit on it, 16 px from its edges:
 
-1. At the left, one column of stations. Its width follows the window, and stays narrow so that the map keeps the room: 356 px under 1400 px of window, 380 px up to 1800, 400 px up to 2300, 420 px beyond. Top to bottom: its head, 76 px on the relief (the name, a two-sided "Liste | Fiches" switch, then the station count), 40 px taller while the person has picked a reference, which it names in an outlined Papier chip ("Ta référence", the badge, the name, the price; the chip leads to that station, its × lets the pick go); the stations; its foot, 28 px, with the source line. The head and the foot have the same shape in both views: rounded on the outside (26 px), straight where the stations meet them, and what scrolls is cut along those two straight lines, never faded and never seen past a corner. A hairline and a short shadow show under the head only while stations have gone up under it, and above the foot only while more wait under it. The stations are shown one of two ways. As **cards** ("Fiches"): the phone's cards, one above the other, 14 px apart, standing on the map with nothing behind them, the head and the foot two strips of their own (the foot with the Low shadow). Beside them, the phone's page dots stood up: one per card, on a narrow Commande pill 6 px right of the column, in the middle of the room between the head and the foot; the selected card's dot is the long one (18 px), the best card's is Cône, the cards in view have darker dots (50%) than those scrolled away (24%). A click on a dot selects its card. As a **list** ("Liste"): the phone's rows on one panel from the head down to the foot; no dots. A window that shows three whole cards opens on the cards (from about 860 px of height), a shorter one on the list.
+1. At the left, one column of stations. Its width follows the window, and stays narrow so that the map keeps the room: 356 px under 1400 px of window, 380 px up to 1800, 400 px up to 2300, 420 px beyond. Top to bottom: its head, 76 px on the relief (the name, a two-sided "Liste | Fiches" switch, then the station count), 40 px taller while the person has picked a reference, which it names in an outlined Papier chip ("Ta référence", the badge, the name, the price; the chip leads to that station, its × lets the pick go); the stations; its foot, 28 px, with the source line. The head and the foot have the same shape in both views: rounded on the outside (26 px), straight where the stations meet them, and what scrolls is cut along those two straight lines, never faded and never seen past a corner. A hairline and a short shadow show under the head only while stations have gone up under it, and above the foot only while more wait under it. The stations are shown one of two ways. As **cards** ("Fiches"): the phone's cards, one above the other, 14 px apart, standing on the map with nothing behind them, the head and the foot two strips of their own (the foot with the Low shadow). Beside them, the phone's page dots stood up: one per card, on a narrow Commande pill 6 px right of the column, in the middle of the room between the head and the foot; the selected card's dot is the long one (18 px), the best card's is Cône, the cards in view have brighter dots (60%) than those scrolled away (42%: fainter, a dot no longer shows on graphite). A click on a dot selects its card. As a **list** ("Liste"): the phone's rows on one panel from the head down to the foot; no dots. A window that shows three whole cards opens on the cards (from about 860 px of height), a shorter one on the list.
 2. Across the top of the map, one row of controls, 44 px tall: the place chip at the left, right beside the column; the fill-up chip and the settings button at the right. What they open hangs under them (see Sheets and panels).
 
 The button back to my position has the bottom right corner of the map. "Chercher ici" and short messages appear under the row of controls. Nothing dims the map, and nothing ever covers the column.
@@ -269,9 +269,9 @@ Depth says "this floats over the map", and how high. There are four steps, lowes
 
 - **Map** (`--shadow-map`, `0 3px 8px -2px rgba(0,0,0,.35)`): what is pinned to the map: price signs, light tags, area and region bubbles. Short and close to the ground. The Papier ones (tags, bubbles) also carry a hairline, which keeps them apart from the map in the dark.
 - **Low** (`--shadow-1`, `0 1px 3px rgba(20,23,28,.14), 0 8px 20px -4px rgba(20,23,28,.26)`): small things that sit on a surface rather than on the map: the card labels, "Meilleur plein", the second button of the welcome screen.
-- **Control** (`--shadow-control`, `0 1px 2px rgba(20,23,28,.16), 0 5px 12px -2px rgba(20,23,28,.22), 0 16px 30px -8px rgba(20,23,28,.4)`): the controls that float over the map: the place chip, the fill-up chip, the settings button, the button back to my position. Longer and deeper than Map, so a control never reads as one more bubble.
+- **Control** (`--shadow-control`, `0 1px 0 rgba(255,255,255,.2) inset, 0 1px 2px rgba(20,23,28,.16), 0 5px 12px -2px rgba(20,23,28,.22), 0 16px 30px -8px rgba(20,23,28,.4)`): what floats over the map: the place chip, the fill-up chip, the settings button, the button back to my position, the page dots of a computer. Longer and deeper than Map, so a control never reads as one more bubble. The light line along its top edge gives the graphite its relief, and is stronger than in the dark (.2 against .14): among so much light the eye barely sees it.
 - **High** (`--shadow-2`, `0 2px 8px rgba(20,23,28,.14), 0 14px 36px -8px rgba(20,23,28,.34), 0 24px 52px -16px rgba(20,23,28,.38)`): station cards, panels, the "Chercher ici" pill, the menu under the fill-up chip.
-- In dark mode Low, Control and High use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.09) inset`; `.14` on the controls). Map has no such line: on the dark map a bubble is a flat outlined tag, a control a lit, raised pill in Commande, lighter than everything pinned to the map.
+- In dark mode Low, Control and High use darker, wider shadows with a faint light line along the top edge (`0 1px 0 rgba(255,255,255,.09) inset`; `.14` on the controls, which carry the line in both themes). Map has no such line: on the dark map a bubble is a flat outlined tag, a control a lit, raised pill in Commande, lighter than everything pinned to the map.
 
 ### Named Rules
 
@@ -342,11 +342,11 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **Quiet**: words and a 16 px icon in Gravier, no outline, as tall as the others to tap (44 px); Asphalte under the mouse. Used for "Prix inexact ?", which is about the Régie's data rather than the comparison.
 - **Round**: a circle with one icon. Over the map it is 44 px in Commande (settings, back to my position); inside a sheet or a panel it lies flat on Papier 2 (close). The chevron button of a computer's cards and rows is one too, 32 to 34 px: a faint disc, solid Enseigne on the selected station.
 - **Back to my position**: the round button on the map, with a target icon and no word. Its icon is its state, as in any maps app: the target with its centre filled in while the map is on the person, the bare outline of the target once the map was moved away. The centre pops in with the spring when the map comes back.
-- **Focus**: 2 px Cône outline, 2 px offset, on every control.
+- **Focus**: 2 px outline, 2 px offset, on every control, in Cône encre in the light theme and in Cône in the dark. Cône is too pale on the light map (2.6:1 on its land, 2.1:1 on its water), where Cône encre is 4.3:1 and 3.4:1 (5.1:1 on Papier). What floats over the map also fills the 2 px between itself and the ring with Papier, so the ring keeps its contrast over the water and over the control's own shadow.
 
 ### Chips and switches
 
-- **Chip** (`chip`): a Commande pill, 40 px tall (44 px in the row of controls of a computer), holding what is chosen and a small down arrow in Gravier. It opens the choice.
+- **Chip** (`chip`): a Commande pill, 40 px tall (44 px in the row of controls of a computer), holding what is chosen and a small down arrow in Gravier (Nuit gravier in the light theme, on graphite). It opens the choice.
 - **Place chip**: pin or target icon in orange, the place name. Opens the place search.
 - **Fill-up chip**: a pump icon in Gravier, the fuel, a thin upright line, then the litres written as the stepper writes them (the number in Big Shoulders, a quiet "L"). Its arrow turns over while its menu is open. When the fuel changes the chip takes its new width with a spring and the new word rises into place; the litres roll.
 - **Fill-up menu**: a Papier panel with 28 px corners, 238 px wide, hanging 8 px under the fill-up chip, its right edge on the chip's. Two Papier 2 tracks, 6 px apart: the fuel switch, and under it the litres stepper. It grows out of the chip (from 86%, with a quick spring) and its two rows arrive in turn, 0.05 s apart; it leaves faster than it came (0.14 s). It opens with its values in place: nothing rolls until the person changes something.

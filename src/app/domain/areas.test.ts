@@ -253,7 +253,17 @@ describe('which bubbles are shown', () => {
     expect(outranks(bubble('A', 150, 6), bubble('B', 150, 1))).toBe(false)
     expect(outranks(bubble('A', 150, 7), bubble('B', 150, 1))).toBe(true)
     expect(outranks(bubble('A', 150, 52), bubble('B', 150, 16))).toBe(true)
-    expect(outranks(bubble('A', 150, 51), bubble('B', 150, 16))).toBe(false)
+  })
+
+  it('so does one with twice the stations and 20 more: Montréal before Laval, but not 16 against 6', () => {
+    const montreal = bubble('Montréal', 159.4, 187)
+    const laval = bubble('Laval', 142.9, 71)
+    expect(outranks(montreal, laval)).toBe(true)
+    // 16,5 ¢ cheaper, and Montréal still keeps the space
+    expect(winsOver(laval, montreal)).toBe(false)
+    expect(outranks(bubble('A', 150, 40), bubble('B', 150, 20))).toBe(true)
+    expect(outranks(bubble('A', 150, 39), bubble('B', 150, 20))).toBe(false)
+    expect(outranks(bubble('A', 150, 16), bubble('B', 150, 6))).toBe(false)
   })
 
   it('of two places neither outranks, one at least 5 ¢ cheaper keeps the space: Saint-Roch before Saint-Lin', () => {
@@ -304,13 +314,13 @@ describe('which bubbles are shown', () => {
 
 describe('the fewest stations a place needs for its bubble', () => {
   it('rises as the map zooms out: from far out, only busier places', () => {
-    expect([12, 10, 9.5, 9, 8.5, 8, 7.5, 7, 6].map(minWeightAt)).toEqual([1, 1, 1, 2, 2, 3, 4, 5, 5])
+    expect([12, 10, 9.5, 9, 8.5, 8, 7.5, 7, 6].map(minWeightAt)).toEqual([1, 1, 2, 3, 4, 4, 5, 5, 5])
   })
   it('changes only on whole half zoom levels, where the bubbles are grouped again', () => {
-    expect(minWeightAt(9.49)).toBe(2)
-    expect(minWeightAt(8.49)).toBe(3)
-    expect(minWeightAt(7.99)).toBe(4)
-    expect(minWeightAt(7.49)).toBe(5)
+    expect(minWeightAt(9.99)).toBe(2)
+    expect(minWeightAt(9.49)).toBe(3)
+    expect(minWeightAt(8.99)).toBe(4)
+    expect(minWeightAt(7.99)).toBe(5)
   })
 })
 
