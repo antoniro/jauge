@@ -493,7 +493,7 @@ button.compare-row.better:active {
   letter-spacing: 0.02em;
 }
 :root[data-theme='dark'] .compare-row.better .price-pill {
-  background: #f1f3f6;
+  background: var(--pill);
 }
 .compare-row.better .price-pill small {
   font: 550 11px/1 var(--font-ui);

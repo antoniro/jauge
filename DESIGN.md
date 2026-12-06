@@ -30,7 +30,7 @@ colors:
   nuit-asphalte: "#F1F3F6"
   nuit-gravier: "#A9AFB9"
   nuit-gravier-pale: "#6F7682"
-  nuit-enseigne: "#F1F3F6"
+  nuit-enseigne: "#CFD3D9"
   nuit-sur-enseigne: "#000000"
   nuit-cone-encre: "#FF7C4A"
   nuit-carte-terre: "#14171B"
@@ -198,7 +198,7 @@ Cool greys taken from concrete and asphalt, true black for signs, and one orange
 - **Asphalte** (`asphalte` / `nuit-asphalte`): text and icons.
 - **Gravier** (`gravier` / `nuit-gravier`): secondary text. This is the lightest grey allowed for text.
 - **Gravier pâle** (`gravier-pale` / `nuit-gravier-pale`): placeholders and decorative marks only. It fails 4.5:1 on Papier, so it never carries information.
-- **Enseigne** (`enseigne` / `nuit-enseigne`): price signs and the selected state of switches. True black in light mode; near-white in dark mode, where the roles flip.
+- **Enseigne** (`enseigne` / `nuit-enseigne`): price signs and the selected state of switches. True black in light mode; a soft light grey in dark mode, where the roles flip. It is a step below Nuit asphalte on purpose: a full near-white block glares on a dark screen at night (made softer in December 2026).
 - **Carte** (`carte-terre`, `carte-eau`, `carte-route` and their `nuit-` versions): the map's land, water and roads. The map is recoloured to these; the map provider's own colours are never shown.
 
 ### Named Rules
@@ -289,7 +289,7 @@ Three families, each with a meaning:
 
 The topographic relief (soft embossed contour lines) is the only texture. It appears behind the welcome screen, behind the list's header strip, and over the map while it loads, nowhere else.
 
-Brand badges are round: a white disc with a fine outline, in both themes. A banner whose logo we have shows it there, exactly as its owner publishes it: only scaled, and set in the middle. That is 26 banners, about 96 stations out of 100: the ten largest (Esso, Petro-Canada, Shell, Ultramar, Harnois, Irving, Sonic, Couche-Tard, Crevier, Canadian Tire) and every smaller one whose logo its owner publishes, from Nutrinor and Costco down to banners with a single station. A banner's compact mark is used when it has one (the shell, the owl, the triangle), its full logo otherwise; Petro-Canada is the one exception, shown as its maple leaf without the name under it, which cannot be read at this size. Each logo is sized by eye so that all weigh about the same: a wide wordmark takes nearly the whole width, a square stays clear of the outline at its corners. Every other station, with or without a banner, shows one grey pump icon in the same disc. Never initials, never a logo drawn by us. The ten largest banners' logos come with the app; a smaller banner's is fetched when a badge first shows it, and the badge shows the pump if that fails. The logo files and where each comes from are in `src/app/assets/logos/` (see its `LOGOS.md`); they belong to their owners and are not under the MIT licence.
+Brand badges are round: a white disc with a fine outline, in both themes. In the dark the whole badge, disc and logo together, is dimmed to the tone of Nuit enseigne, so it does not glare and a logo's own white still matches its disc. A banner whose logo we have shows it there, exactly as its owner publishes it: only scaled, and set in the middle. That is 26 banners, about 96 stations out of 100: the ten largest (Esso, Petro-Canada, Shell, Ultramar, Harnois, Irving, Sonic, Couche-Tard, Crevier, Canadian Tire) and every smaller one whose logo its owner publishes, from Nutrinor and Costco down to banners with a single station. A banner's compact mark is used when it has one (the shell, the owl, the triangle), its full logo otherwise; Petro-Canada is the one exception, shown as its maple leaf without the name under it, which cannot be read at this size. Each logo is sized by eye so that all weigh about the same: a wide wordmark takes nearly the whole width, a square stays clear of the outline at its corners. Every other station, with or without a banner, shows one grey pump icon in the same disc. Never initials, never a logo drawn by us. The ten largest banners' logos come with the app; a smaller banner's is fetched when a badge first shows it, and the badge shows the pump if that fails. The logo files and where each comes from are in `src/app/assets/logos/` (see its `LOGOS.md`); they belong to their owners and are not under the MIT licence.
 
 ## Components
 

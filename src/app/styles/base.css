@@ -87,6 +87,11 @@ body {
 :root[data-theme='dark'] .brand-badge-disc {
   fill: #f1f3f6;
 }
+/* in the dark the whole badge is dimmed, disc and logo together, to the tone of Nuit enseigne: a logo's own white
+   stays the same white as its disc */
+:root[data-theme='dark'] .brand-badge {
+  filter: brightness(0.86);
+}
 /* the pump of a station with no logo: the disc is light in both themes, so its grey does not flip */
 .brand-badge-pump {
   color: #565c66;
