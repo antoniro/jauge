@@ -1,4 +1,4 @@
-/** The name with a car's fuel gauge, upright (F on top, E at the bottom): the icon in public/icon.svg, pared down for small sizes. */
+/** The name with a car's fuel gauge, upright (full at the top, empty at the bottom): the icon in public/icon.svg, pared down for small sizes. */
 export function Wordmark() {
   return (
     <span className="wordmark" aria-label="Jauge">

@@ -114,9 +114,7 @@ export function MapLoader({ cover, wide }: Props) {
             />
           )
         })}
-        <path className="gauge-letter" d="M20.5 6.8H15.5v7.4M15.5 10.5h4" />
-        <path className="gauge-letter" d="M20.5 49.8H15.5v7.4h5M15.5 53.5h4" />
-        <g className="gauge-pump" transform="translate(46.5 49.5) scale(0.84)">
+        <g className="gauge-pump" transform="translate(45 49.5) scale(0.95)">
           <path d="M-4.200 5.500V-4.300c0-.8.600-1.400 1.400-1.400h3.400c.8 0 1.400.6 1.400 1.400V5.500M-5.400 5.500h8.600M-2.400-3.200h3v2.600h-3zM2 -.600h1.300c.7 0 1.200.5 1.200 1.200v2.300a1.300 1.300 0 0 0 2.600 0V-2.400L5 -4.600" />
         </g>
         <g className="gauge-needle" style={{ rotate: `${angle(needle)}deg` }}>

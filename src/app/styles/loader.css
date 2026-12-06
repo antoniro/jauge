@@ -71,13 +71,9 @@
 .gauge-tick[data-passed] {
   opacity: 0.7;
 }
-.gauge-letter,
 .gauge-pump {
   stroke: currentColor;
-  stroke-width: 2.1;
-}
-.gauge-pump {
-  stroke-width: 1.8;
+  stroke-width: 1.5;
   opacity: 0.8;
 }
 .gauge-hub {
