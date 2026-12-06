@@ -393,7 +393,7 @@ test.describe('with a position', () => {
     await frontCard(page)
       .getByRole('button', { name: /Voir les détails/ })
       .click()
-    await expect(frontCard(page).getByText('inchangé depuis 37 jours')).toBeVisible()
+    await expect(frontCard(page).getByText('inchangé depuis 37 jours', { exact: true })).toBeVisible()
     await expect(frontCard(page).locator('.price-chart-line path.step')).toHaveCount(1)
   })
 
