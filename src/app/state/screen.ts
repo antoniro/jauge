@@ -84,8 +84,27 @@ export function forgetUnpricedPick(screen: Screen, stations: Station[], fuel: Fu
   const { looking } = screen
   if (looking.at !== 'position' || looking.referenceId == null || stations.length === 0) return screen
   if (stations.find((s) => s.id === looking.referenceId)?.prices[fuel] != null) return screen
-  return { ...screen, looking: { ...looking, referenceId: null } }
+  return { ...letGoInFront(screen), looking: { ...looking, referenceId: null } }
 }
+
+/**
+ * A starting point in a place that is no longer among the stations at all (Costco stations left out, or new prices
+ * without it) is forgotten: the place goes back to its overview, and the station coming back does not start from it
+ * again without a word. One that only lacks the fuel chosen is kept: going back to its fuel starts from it again.
+ */
+export function forgetMissingStart(screen: Screen, stations: Station[]): Screen {
+  const { looking } = screen
+  if (looking.at !== 'place' || looking.startId == null || stations.length === 0) return screen
+  if (stations.some((s) => s.id === looking.startId)) return screen
+  // as the × on "Ta référence" does, but what is open over the screen (the settings) stays open
+  return { ...screen, looking: { ...looking, startId: null }, selectedId: null, unfolded: false }
+}
+
+/**
+ * The station forgotten was the one in front when nothing else is selected (the picked reference, the starting
+ * point): an open card folds rather than silently become another station's.
+ */
+const letGoInFront = (screen: Screen): Screen => (screen.selectedId == null ? { ...screen, unfolded: false } : screen)
 
 /**
  * A selected station that lost its price for the fuel chosen (new prices without it) is let go at once, and its card
@@ -208,11 +227,22 @@ export function makeReference(screen: Screen, id: string, around: Around): Scree
   if (looking.at === 'nowhere') return screen
   if (looking.at === 'place') return { ...screen, looking: { ...looking, startId: id }, selectedId: null }
   const station = around.stations.find((s) => s.id === id)
-  if (station && tooFarToDriveFor(looking.position, station, around)) {
-    const place = townAround(around.stations, station)
-    return { ...screen, looking: { at: 'place', place, startId: id }, selectedId: null, away: null }
-  }
+  if (station && tooFarToDriveFor(looking.position, station, around)) return startFrom(screen, id, around)
   return { ...screen, looking: { ...looking, referenceId: id }, selectedId: null }
+}
+
+/**
+ * "Partir d'ici": distances and savings start from this station, as if the person stood there; it is the reference
+ * too. Around a position, its town becomes the place looked at, as for a station too far to drive for: the person
+ * passes this station anyway, so the driving to closer ones is not saved. In a place it is the tap that starts.
+ */
+export function startFrom(screen: Screen, id: string, around: Around): Screen {
+  const { looking } = screen
+  if (looking.at === 'place') return { ...screen, looking: { ...looking, startId: id }, selectedId: null }
+  const station = around.stations.find((s) => s.id === id)
+  if (looking.at !== 'position' || !station) return screen
+  const place = townAround(around.stations, station)
+  return { ...screen, looking: { at: 'place', place, startId: id }, selectedId: null, away: null }
 }
 
 /**

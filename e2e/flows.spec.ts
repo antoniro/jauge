@@ -329,6 +329,11 @@ test.describe('with a position', () => {
     await expect(card.getByRole('button', { name: 'Prix inexact ?' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(detailsButton(page)).toHaveAttribute('aria-expanded', 'false')
+    // around the position, "Partir d'ici" starts from the station, in its town: the card folds, the chip says where
+    await detailsButton(page).click()
+    await card.getByRole('button', { name: 'Partir d’ici' }).click()
+    await expect(page.getByRole('button', { name: /Tu regardes autour de : Longueuil/ })).toBeVisible()
+    await expect(detailsButton(page)).toHaveAttribute('aria-expanded', 'false')
   })
 
   test('on narrow and wide phones the card in front sits in the middle, its neighbours peeking in', async ({
@@ -388,7 +393,7 @@ test.describe('with a position', () => {
     await frontCard(page)
       .getByRole('button', { name: /Voir les détails/ })
       .click()
-    await expect(frontCard(page).getByText('inchangé depuis 37 jours')).toBeVisible()
+    await expect(frontCard(page).getByText('inchangé depuis 37 jours', { exact: true })).toBeVisible()
     await expect(frontCard(page).locator('.price-chart-line path.step')).toHaveCount(1)
   })
 
@@ -1680,8 +1685,8 @@ test.describe('settings', () => {
     await page.getByRole('button', { name: 'Réglages' }).click()
     const settings = page.getByRole('dialog', { name: 'Réglages' })
     const town = settings.getByRole('group', { name: 'Consommation en ville' })
-    const highway = settings.getByRole('group', { name: 'Consommation sur la route' })
-    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    const highway = settings.getByRole('group', { name: 'Consommation sur l’autoroute' })
+    await settings.getByRole('radio', { name: 'Ville et autoroute' }).click()
     // 8 L/100 km on average starts at 9,0 in town and 6,8 on the highway
     await expect(town).toContainText('9,0')
     await expect(highway).toContainText('6,8')
@@ -1694,17 +1699,27 @@ test.describe('settings', () => {
     await settings.getByRole('radio', { name: 'VUS ou camion' }).click()
     await expect(settings.getByRole('radio', { name: 'Moyenne', exact: true })).toBeChecked()
     await expect(settings.getByRole('group', { name: 'Consommation moyenne' })).toContainText('11,0')
-    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    await settings.getByRole('radio', { name: 'Ville et autoroute' }).click()
     await expect(town).toContainText('6,5')
     await expect(highway).toContainText('6,8')
     await page.reload()
     await page.getByRole('button', { name: 'Réglages' }).click()
     await expect(
-      page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'Ville et route' }),
+      page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'Ville et autoroute' }),
     ).toBeChecked()
     await expect(
       page.getByRole('dialog', { name: 'Réglages' }).getByRole('group', { name: 'Consommation en ville' }),
     ).toContainText('6,5')
+  })
+
+  test('without a Costco card, Costco stations are left out', async ({ page }) => {
+    await openWithPosition(page)
+    await page.getByRole('button', { name: 'Liste', exact: true }).click()
+    await expect(page.getByRole('button', { name: /^\d+\. Costco/ }).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('switch', { name: 'J’ai une carte Costco' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: /^\d+\. Costco/ })).toHaveCount(0)
   })
 
   test('"Y aller" opens the maps app chosen in the settings', async ({ page }) => {

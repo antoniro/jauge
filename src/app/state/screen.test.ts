@@ -173,6 +173,35 @@ describe('a station more than 50 km from the position', () => {
   })
 })
 
+describe('"Partir d\'ici" around a position', () => {
+  // a station the person drives past anyway, closer than any limit: it was only the reference until now
+  const onTheWay = station('onTheWay', 0.05, 139.9, { address: '5 boul. Taschereau, Brossard', region: 'Montérégie' })
+  const all = [...stations, onTheWay]
+
+  it('makes the station the starting point in its town: the driving to closer stations is no longer counted as saved', () => {
+    const picked = on.makeReference(screenAt(atPosition), 'onTheWay', around(all))
+    expect(picked.looking).toMatchObject({ at: 'position', referenceId: 'onTheWay' })
+    const next = on.startFrom(picked, 'onTheWay', around(all))
+    expect(next.looking).toMatchObject({ at: 'place', startId: 'onTheWay', place: { name: 'Brossard' } })
+    const shown = show(all, next.looking, choices)
+    if (shown.kind !== 'ranking') throw new Error('nothing ranked')
+    expect(shown.start).toBe(onTheWay)
+    expect(Math.min(...shown.list.map((r) => r.detourCents))).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('a starting point in a place', () => {
+  it('left out of the stations (no Costco card) gives the overview, and does not come back with the station', () => {
+    const started = screenAt({ ...atPlace, startId: 'near' }, { unfolded: true })
+    const without = stations.filter((s) => s.id !== 'near')
+    // its card, open in front, folds rather than become another station's
+    expect(on.forgetMissingStart(started, without)).toMatchObject({ looking: atPlace, unfolded: false })
+    // still there, without the fuel chosen: kept, for when that fuel comes back
+    const unpriced = stations.map((s) => (s.id === 'near' ? { ...s, prices: {} } : s))
+    expect(on.forgetMissingStart(started, unpriced)).toBe(started)
+  })
+})
+
 describe('a station in the countryside, where the closest one is already more than 50 km away', () => {
   // like 47.26, -71.86: the closest station 51,1 km away by road, Saint-Raymond at 52,4 km
   const at = (id: string, km: number, price: number) => station(id, km / 1.3 / 111.195, price)

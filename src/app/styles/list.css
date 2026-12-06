@@ -202,7 +202,16 @@
   opacity: 0.6;
 }
 .list-row-main small em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-style: normal;
+}
+/* a stale price's mark, after where the station is: it stays whole, the town gives way */
+.list-row-main small .stale-price,
+.list-row-main small .stale-price span {
+  color: var(--ink-2);
+  font-weight: 560;
 }
 .list-row-price {
   grid-area: pill;

@@ -9,6 +9,8 @@ export interface Settings extends Choices {
   routeApp: RouteApp
   /** 'auto' follows the device */
   theme: 'auto' | 'light' | 'dark'
+  /** the person has a Costco card; without one, Costco stations, whose gas is for members only, are left out */
+  costcoCard: boolean
 }
 
 const KEY = 'jauge.settings'
@@ -22,6 +24,7 @@ const DEFAULTS: Settings = {
   detourCounted: 'roundTrip',
   routeApp: 'google',
   theme: 'auto',
+  costcoCard: true,
 }
 
 export type ChangeSettings = (change: Partial<Settings>) => void

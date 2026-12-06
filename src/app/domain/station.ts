@@ -25,6 +25,24 @@ export interface Station extends Point {
 /** What a station is called on screen: its banner, or its own name when it has none. */
 export const stationName = (s: Station) => s.brand ?? s.name
 
+/** A Costco station: its gas is for members only (the "J'ai une carte Costco" setting). */
+export const isCostco = (s: Station) => s.brand === 'Costco'
+
+/** From this many whole days without a change, a posted price is marked as stale: it may no longer be up to date. */
+export const STALE_PRICE_DAYS = 3
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * How many whole days a station's posted price for this fuel has gone without changing, when that is
+ * STALE_PRICE_DAYS or more; null for a younger price, or when nobody knows.
+ */
+export function stalePriceDays(s: Station, fuel: Fuel, now: number): number | null {
+  const changedAt = s.changedAt[fuel]
+  if (changedAt == null || s.prices[fuel] == null) return null
+  const days = Math.floor((now - changedAt) / DAY_MS)
+  return days >= STALE_PRICE_DAYS ? days : null
+}
+
 /** The words that stay in lower case inside a French place name: "Saint-Roch-de-l'Achigan", "Venise-en-Québec". */
 const SMALL_WORDS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'sur', 'sous', 'en', 'et', 'à', 'au', 'aux'])
 const capitalised = (word: string) => word.charAt(0).toLocaleUpperCase('fr') + word.slice(1)

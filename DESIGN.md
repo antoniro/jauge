@@ -317,7 +317,8 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **"Y aller" shows where it goes**: the card's own badge, 22 px, right after the words, verb then destination. On the reference's card the button sits under another station's row, and the badge says without a word that it leads to the reference, not to that station. The badge's outline takes the button's text colour, so its white disc still shows on the white button of dark mode.
 - **Label** on the top edge, left: "Le meilleur plein" (Cône) or "Ta référence" (outlined, with a small × when the person chose it).
 - **Way back**, top edge, right: an orange "Meilleur plein" pill on any selected card that is not the best.
-- **Unfolded**: the card grows upward in place. Under the comparison row appear where the savings come from (price difference, detour), the other two fuels, the price chart, then "Ma référence" and "Prix inexact ?". "Y aller" stays at the bottom. The chevron turns.
+- **Unfolded**: the card grows upward in place. Under the comparison row appear where the savings come from (price difference, detour), the other two fuels, the price chart, then "Ma référence" (around the position, "Partir d'ici" beside it, the two sharing the width) and, under them, the quieter "Prix inexact ?". "Y aller" stays at the bottom. The chevron turns. On the narrowest phones (360 px and less) the two outlined buttons tighten (13 px words) so that each stays on one line.
+- **Stale price**: a price unchanged for 3 days or more ends the line under the name with a 12 px clock and the days ("5 j"), 12 px semibold in Gravier: quiet, but readable, never Gravier pâle. The address gives way to it (it is cut short first). The same mark ends a list row's second line, after the town.
 - **Motion**: 0.42 s, `cubic-bezier(.16, 1, .3, 1)`, the content fading in just after. Neighbouring cards are 94% scale; on a phone they fade out and the map dims while a card is unfolded.
 - **In the column of a computer** the card is the same, with three differences. Its chevron is a real button, 34 px, the one way into its details and out (the card itself only selects); it points down when the details are closed and turns over when they are open. A card that carries no label shows its rank in the label's place, a small Papier disc with the number in Big Shoulders. And it unfolds downward, quicker and without a bounce: 0.28 s to open (`cubic-bezier(.25, .4, .2, 1)`), 0.22 s to fold back, the content laid out once and only uncovered, so that nothing in it moves; with reduced motion it is simply there after a short fade. It has no "Meilleur plein" shortcut: the best card is the first of the column.
 - The best card's "Y aller" is Cône (`button-go`); every other card's is Enseigne (`button-go-quiet`).
@@ -331,12 +332,14 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - Two dotted levels, the highest and lowest price of the period, labelled on the right. Day lines and weekday labels underneath (dates for 30 days).
 - A "7 jours / 30 jours" switch on the left. On the right, when the price last changed. Sliding a finger or the mouse along the chart moves the dot and replaces that text with the price and time under the finger.
 - The line draws itself once when the card unfolds.
+- On a computer whose window is at least 900 px tall, the plot is half as tall again (120 units of the drawing instead of 80); the labels and the line keep their sizes.
 
 ### Buttons
 
 - **Main** (`button-go`): Cône pill, 44 px in cards, 52 to 56 px in sheets and on the welcome screen. Pressed: scales to 95%.
 - **Quiet main** (`button-go-quiet`): same shape in Enseigne.
-- **Outline** (`button-outline`): 1.5 px Asphalte outline. Selected: filled Enseigne. Used for "Ma référence" and "Prix inexact ?".
+- **Outline** (`button-outline`): 1.5 px Asphalte outline. Selected: filled Enseigne. Used for "Ma référence" (a pin stuck in) and "Partir d'ici" (a map pin).
+- **Quiet**: words and a 16 px icon in Gravier, no outline, as tall as the others to tap (44 px); Asphalte under the mouse. Used for "Prix inexact ?", which is about the Régie's data rather than the comparison.
 - **Round**: a circle with one icon. Over the map it is 44 px in Commande (settings, back to my position); inside a sheet or a panel it lies flat on Papier 2 (close). The chevron button of a computer's cards and rows is one too, 32 to 34 px: a faint disc, solid Enseigne on the selected station.
 - **Back to my position**: the round button on the map, with a target icon and no word. Its icon is its state, as in any maps app: the target with its centre filled in while the map is on the person, the bare outline of the target once the map was moved away. The centre pops in with the spring when the map comes back.
 - **Focus**: 2 px Cône outline, 2 px offset, on every control.
@@ -351,7 +354,9 @@ Brand badges are round: a white disc with a fine outline, in both themes. A bann
 - **Litres stepper**: minus, the number and "L", plus, on a Papier 2 track with two round Papier buttons (44 px). The number rolls. The same one in the fill-up menu and in the settings.
 - **Segmented control**: Papier 2 track, selected option on Enseigne. Used in settings and on the chart.
 - **View switch** (computer): two sides in a pill, "Liste" and "Fiches", each with its icon, in the column's head. The side in use sits on an Enseigne thumb that slides to the other (0.42 s, a slight overshoot). The track is a 9% tint of Asphalte, so it shows on the relief.
-- **Car size**: three vehicles from the icon sets: a small car, a car and an SUV. Each stands for a range of consumption; the highlighted one follows the number.
+- **Car size**: three vehicles from the icon sets: a small car, a car and an SUV. Each stands for a range of consumption; the highlighted one follows the number. They set the average, so they show under "Moyenne" only.
+- **Consumption stepper**: as the litres stepper, the number followed by "L/100 km". Each of the town and highway pair is named on its left, in Asphalte 15 px semibold ("Ville", "Autoroute"), the buttons and the number kept to the right. Under the stepper(s), one line in Gravier 13 px says what the numbers come to.
+- **Switch**: a setting on or off. A Papier 2 row, its words on the left in Asphalte 15 px semibold (they switch it too), a round (i) right after them when the setting needs a reason (it shows the reason under the row, in Gravier 13 px), and the switch at the right end: a 44 × 26 px track, a 22% tint of Asphalte when off, Enseigne when on, never Cône; its Papier knob slides with the spring. Used for "J'ai une carte Costco".
 
 ### List rows
 

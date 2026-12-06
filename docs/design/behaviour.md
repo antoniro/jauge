@@ -161,9 +161,11 @@ Unfolded, a card adds:
 
 1. **Why this amount**: the price difference and the detour (or the driving saved), as two lines.
 2. **The other two fuels** at that station.
-3. **The price chart**: 7 days by default, 30 on request. Every price change shows, including several in one day. Sliding along the chart reads the price at any moment.
-4. **"Ma référence"**: makes this station the reference, or releases it.
-5. **"Prix inexact ?"**: opens the report sheet.
+3. **The price chart**: 7 days by default, 30 on request. Every price change shows, including several in one day. Sliding along the chart reads the price at any moment. On a computer whose window is at least 900 px tall, it is drawn taller.
+4. **"Ma référence"**: makes this station the reference, or releases it. Around the person's position, beside it, **"Partir d'ici"**: distances and savings start from this station, as if the person stood there, and it is the reference too. It is for a station they drive past anyway: picked only as the reference, closer stations would count driving saved that is not. Its town becomes the place looked at, as for a station too far to drive for (see "Position and place"): the card folds, the place chip names the town, and "Ma position" in the place search brings the position back. The next visit still asks for the position.
+5. **"Prix inexact ?"**, under them, quieter: opens the report sheet.
+
+A card's and a list row's price is marked when it is **stale**: unchanged for 3 days or more, counted to when the prices on screen date from. A small clock and the days ("5 j") end the line under the station's name; the address or the town gives way. The map's signs do not carry it.
 
 ## The list
 
@@ -201,9 +203,10 @@ Changing fuel or litres updates every amount in place; numbers roll. Changing fu
 ![Settings](img/settings.webp)
 
 - **Ton plein**: the fuel and the litres, the same two as at the top of the screen. Changing them here or there is the same thing: the other place shows the new value at once.
-- **Ta voiture**: three drawings, each a range of consumption (up to 7, 7.5 to 9.5, 10 and more, in L/100 km), plus a stepper for the exact number in steps of 0.5. The highlighted drawing follows the number. Under the drawings, the consumption is one average ("Moyenne", the default) or two numbers, in town and on the highway ("Ville et route"), filled in from the average the first time (9,0 and 6,8 for 8,0). The average then follows the pair, weighted 55 % town and 45 % highway as Natural Resources Canada's combined rating is. A hybrid, which burns less in town than on the highway, needs the pair. This control is a minimal one, waiting for its design.
+- **Ta voiture**: "Consommation de carburant", then the two ways to give it, side by side: one average ("Moyenne", the default) or two numbers, in town and on the highway ("Ville et autoroute"). With the average: three drawings, each a range of consumption (up to 7, 7.5 to 9.5, 10 and more, in L/100 km), the highlighted one following the number, and a stepper for the exact number in steps of 0.5; under it, what the average comes to in town and on the highway ("Soit 9,0 L/100 km en ville et 6,8 L/100 km sur l'autoroute."). With the pair: a stepper for each, named on its left ("Ville", "Autoroute"), filled in from the average the first time (9,0 and 6,8 for 8,0); under them, the average they come to ("Soit 8,0 L/100 km en moyenne."), weighted 55 % town and 45 % highway as Natural Resources Canada's combined rating is. Every number keeps its "L/100 km". The drawings set the average, so they show with it only. A hybrid, which burns less in town than on the highway, needs the pair.
 - **Détour**: how the extra distance counts, "Aller-retour" (the default) or "Aller simple" (see "Real savings"). It changes every amount, the ranking and the detour line's last words.
 - **Rayon de recherche**: Auto, 5, 10, 25, 50 km.
+- **Stations**: "J'ai une carte Costco", a switch, on by default. Its (i) shows why under it: "Les stations Costco sont réservées aux membres. Sans carte, Jauge ne les montre pas." Off, Costco stations are left out everywhere: the map, the cards, the list, an overview, the place search. A Costco picked as the reference, selected, or started from in a place is let go as if new prices had come without it; switching the card back on does not bring it back.
 - **Itinéraire**: which maps app "Y aller" opens (Google Maps, Waze, Apple Plans).
 - **Thème**: Auto (follows the device), Clair, Sombre.
 - **Langue** (Français, English) is drawn in the picture above but not offered yet: it arrives with the English wording.
@@ -296,7 +299,6 @@ A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-c
 ## Not designed yet
 
 - Empty and error screens (the mascot Gazou belongs here). Loading is the map's gauge (DESIGN.md, "Motion, in general").
-- A stale price marker (a posted price unchanged for three days or more).
 - The English wording.
 - The privacy note.
 - Pull to refresh.
@@ -314,6 +316,5 @@ The app started from the mockups and is replacing their stand-ins one by one. St
 | "Y aller" opens Google Maps directly | Asks once which app |
 | If our data cannot be reached, the app shows the copy shipped with the site and says when its prices date from | Falls back to the Régie's own feed |
 | Road distances ignore turns (a left turn costs nothing) and ferries, and know the roads only a little past Quebec's border | Turn costs; roads farther outside Quebec |
-| The town and highway consumption control is a stand-in | Its designed version |
 
 Already replaced: the 26 banners whose logo we have show it and every other station a plain pump, prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, a computer gets its own layout, the route app and theme settings do what they say, and distances are by road instead of the straight line × 1.3.

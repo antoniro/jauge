@@ -27,7 +27,7 @@ A difference between a Station's Posted price and what it actually charges at th
 _Avoid_: Wrong price, app error, bug
 
 **Stale price**:
-A Posted price that has not changed for 3 days or more, which usually means the Station stopped updating it with the Régie.
+A Posted price that has not changed for 3 days or more, counted to when the prices on screen date from, which usually means the Station stopped updating it with the Régie. Cards and list rows mark it with a clock and the days.
 _Avoid_: Old price, outdated price, frozen price
 
 **Out-of-date prices**:
@@ -111,7 +111,7 @@ What the person sees after choosing a Place and before picking a Starting point:
 _Avoid_: Browse mode, explore
 
 **Starting point**:
-Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). On a computer a click in an Overview only selects, and "Partir d'ici" on the Selected station makes it the Starting point. A Station tapped too far from the Position to be the Reference station becomes the Starting point in its town, as if that town had been chosen by hand.
+Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). On a computer a click in an Overview only selects, and "Partir d'ici" on the Selected station makes it the Starting point. A Station tapped too far from the Position to be the Reference station becomes the Starting point in its town, as if that town had been chosen by hand; so does any Station whose "Partir d'ici" is used around the Position (one the person drives past anyway).
 _Avoid_: Origin, anchor, home
 
 **Area price**:
