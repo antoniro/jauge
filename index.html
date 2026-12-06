@@ -7,8 +7,9 @@
          square: the phone rounds the corners itself; the maskable one is drawn smaller, for Android's round masks) -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-title" content="Jauge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- no viewport-fit=cover: nothing in the app leaves room for a notch or the iPhone's home bar, so the phone keeps
+         the page clear of them (installed as an app, Safari's own bars no longer do) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
       content="Où faire le plein au Québec, classé selon ce que tu économises vraiment, détour compris."
