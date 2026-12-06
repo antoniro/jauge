@@ -6,7 +6,7 @@ import type { Ranked } from '../domain/ranking'
 import type { Fuel } from '../domain/station'
 import { FUELS } from '../domain/station'
 import type { Actions } from '../state/useScreen'
-import { IconCheck, IconFlag, IconPinMark } from './icons'
+import { IconCheck, IconFlag, IconPinMark, IconReference } from './icons'
 import { PriceChart } from './PriceChart'
 
 interface Props {
@@ -68,21 +68,41 @@ export function StationDetails({ fuel, ranked, shown, actions, open }: Props) {
             else actions.makeReference(id)
           }}
         >
-          {isReference ? <IconCheck /> : <IconPinMark />}Ma référence
+          {isReference ? <IconCheck /> : <IconReference />}Ma référence
         </button>
-        <button
-          className="outline-button"
-          // a wide screen opens the report beside this button, and gives the keyboard back to it
-          data-action="report"
-          onClick={(e) => {
-            e.stopPropagation()
-            actions.openSheet('report')
-          }}
-        >
-          <IconFlag />
-          Prix inexact ?
-        </button>
+        {/* around the position, distances can start from a station the person drives past anyway */}
+        {shown.fromPosition && (
+          <button
+            className="outline-button"
+            onClick={(e) => {
+              e.stopPropagation()
+              actions.startFrom(id)
+            }}
+          >
+            <IconPinMark />
+            Partir d’ici
+          </button>
+        )}
       </div>
+      <ReportButton onReport={() => actions.openSheet('report')} />
     </>
+  )
+}
+
+/** "Prix inexact ?": quieter than the actions above it, since it is about the Régie's data, not the comparison. */
+export function ReportButton({ onReport }: { onReport: () => void }) {
+  return (
+    <button
+      className="report-button"
+      // a wide screen opens the report beside this button, and gives the keyboard back to it
+      data-action="report"
+      onClick={(e) => {
+        e.stopPropagation()
+        onReport()
+      }}
+    >
+      <IconFlag />
+      Prix inexact ?
+    </button>
   )
 }

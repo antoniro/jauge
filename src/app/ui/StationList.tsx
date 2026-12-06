@@ -7,12 +7,14 @@ import { fmtDistance, fmtPrice, signedCents } from '../domain/format'
 import type { RankingShown, Shown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import type { Fuel, Station } from '../domain/station'
+import { useStaleDays } from '../state/pricesAt'
 import { stationName, stationWhere, townOf } from '../domain/station'
 import { BrandBadge } from './BrandBadge'
 import { clamp } from './clamp'
 import { SPRING, STILL } from './motion'
 import { Odometer } from './Odometer'
-import { LIVE_ROWS, rankedRowName } from './rows'
+import { StalePrice } from './StalePrice'
+import { LIVE_ROWS, rankedRowName, staleWords } from './rows'
 
 interface Props {
   fuel: Fuel
@@ -41,7 +43,17 @@ export function StationCount({ shown }: { shown: Shown }) {
  * What the row of a ranked station says: its rank, who, how far and where, its price; then a bar and the amount.
  * A station outside the ranking (the column's selected station, past the area compared) has no rank: `null`.
  */
-export function RankedRow({ ranked, rank, shown }: { ranked: Ranked; rank: number | null; shown: RankingShown }) {
+export function RankedRow({
+  ranked,
+  rank,
+  shown,
+  fuel,
+}: {
+  ranked: Ranked
+  rank: number | null
+  shown: RankingShown
+  fuel: Fuel
+}) {
   const { station, isReference } = ranked
   const amount = `${signedCents(-ranked.realCents)} $`
   // the bars are drawn against the best savings, in the cents shown: a station that saves 0,00 $ has no bar.
@@ -61,6 +73,7 @@ export function RankedRow({ ranked, rank, shown }: { ranked: Ranked; rank: numbe
             </>
           )}
           <em>{isReference && !shown.referencePicked ? 'la plus proche' : townOf(station) || stationWhere(station)}</em>
+          <StalePrice station={station} fuel={fuel} />
         </small>
       </span>
       <span className="price-pill list-row-price">
@@ -97,6 +110,7 @@ export function OverviewRow({ station, rank, fuel }: { station: Station; rank: n
         <b>{stationName(station)}</b>
         <small>
           <em>{stationWhere(station)}</em>
+          <StalePrice station={station} fuel={fuel} />
         </small>
       </span>
       <span className="price-pill list-row-price">
@@ -122,6 +136,8 @@ export function RoadCredit({ shown }: { shown: Shown }) {
 
 export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props) {
   const spring = useReducedMotion() ? STILL : SPRING
+  // a stale price is said in a row's name too: the mark under its name is not read out
+  const staleDays = useStaleDays()
   let rows: React.ReactNode = null
   if (shown.kind === 'overview') {
     rows = shown.stations.map((station, i) => (
@@ -130,7 +146,7 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
           className="list-row plain"
           data-best={i === 0 || undefined}
           onClick={() => onPick(station.id)}
-          aria-label={`${stationName(station)}, ${stationWhere(station)}, ${fmtPrice(station.prices[fuel]!)} cents le litre. Partir de cette station`}
+          aria-label={`${stationName(station)}, ${stationWhere(station)}, ${fmtPrice(station.prices[fuel]!)} cents le litre${staleWords(staleDays(station, fuel))}. Partir de cette station`}
         >
           <OverviewRow station={station} rank={i + 1} fuel={fuel} />
         </button>
@@ -148,9 +164,9 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
             data-best={i === 0 || undefined}
             data-ref={ranked.isReference || undefined}
             onClick={() => (id === selectedId ? onUnfold() : onPick(id))}
-            aria-label={`${rankedRowName(ranked, i + 1)}. Voir sur la carte`}
+            aria-label={`${rankedRowName(ranked, i + 1, staleDays(ranked.station, fuel))}. Voir sur la carte`}
           >
-            <RankedRow ranked={ranked} rank={i + 1} shown={shown} />
+            <RankedRow ranked={ranked} rank={i + 1} shown={shown} fuel={fuel} />
           </button>
         </motion.li>
       )

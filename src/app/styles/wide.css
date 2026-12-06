@@ -84,11 +84,11 @@
       background 0.18s,
       color 0.18s;
   }
-  /* the controls over the map darken a touch (they are moved by other things: no lift) */
+  /* the controls over the map lighten a touch (they are moved by other things: no lift) */
   .wide .chip:hover,
   .wide .settings-button:hover,
   .wide .recentre:hover {
-    background: color-mix(in oklab, var(--ink) 7%, var(--control));
+    background: color-mix(in oklab, var(--ink) 5%, var(--command));
   }
   .wide .go-button:hover {
     transform: scale(1.02);
@@ -311,13 +311,22 @@
 .popover-settings .settings-stepper {
   padding: 3px;
 }
+.popover-settings .settings-stepper[data-named] {
+  padding-left: 14px;
+}
+.popover-settings .toggle-row {
+  min-height: 44px;
+}
+.popover-settings .settings-note {
+  margin-top: 5px;
+}
 .popover-settings .settings-stepper button {
   width: 36px;
   height: 36px;
 }
 .popover-settings .car-sizes + .settings-stepper,
 .popover-settings .segmented + .settings-stepper,
-.popover-settings .car-sizes + .segmented,
+.popover-settings .segmented + .car-sizes,
 .popover-settings .settings-stepper + .settings-stepper {
   margin-top: 6px;
 }
@@ -348,7 +357,7 @@
   }
   .popover-settings .car-sizes + .settings-stepper,
   .popover-settings .segmented + .settings-stepper,
-  .popover-settings .car-sizes + .segmented,
+  .popover-settings .segmented + .car-sizes,
   .popover-settings .settings-stepper + .settings-stepper {
     margin-top: 8px;
   }
@@ -750,19 +759,11 @@
 .column .list-row .brand-badge {
   transition: transform 0.24s var(--spring);
 }
-.column .list-row-rank {
-  color: var(--ink-2);
-}
 .column .list-row[data-on] .list-row-rank {
   color: var(--ink);
 }
 .column .list-row[data-best] .list-row-rank {
   color: var(--on-accent);
-}
-.column .list-row-main small em {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* the price takes the colour of what the station is, as on its card and its sign */
 .column .list-row[data-best] .list-row-price {
@@ -904,9 +905,6 @@
 .station-card.flat > .card-more-inner:first-child {
   padding-top: 0;
 }
-.station-card.flat .card-actions:has(> :only-child) {
-  grid-template-columns: 1fr;
-}
 /* In the overview of a place nothing is compared yet. The selected row says what the fill-up costs there, in plain
    ink, and offers to start comparing from there */
 .row-start .unfold-inner {
@@ -978,7 +976,7 @@
   z-index: 3;
 }
 /* Beside the cards, the phone's page dots stood up, one per card, on a narrow pill in the middle of the room between
-   the head and the foot (wide/RailDots). The selected card's is the long one, the best card's orange; the cards in view have darker
+   the head and the foot (wide/RailDots). The selected card's is the long one, the best card's orange; the cards in view have brighter
    dots than those scrolled away. A click on one selects its card. Only with the cards, and not while they turn into
    rows */
 .rail-dots {
@@ -994,7 +992,7 @@
   padding: 5.5px 0;
   /* a narrow pill of its own, as solid as the controls: the map's prices never show through the dots */
   border-radius: 999px;
-  background: var(--control);
+  background: var(--command);
   box-shadow: var(--shadow-control);
   transition:
     top 0.24s cubic-bezier(0.25, 0.4, 0.2, 1),
@@ -1023,14 +1021,15 @@
   height: 6px;
   border-radius: 6px;
   background: var(--ink);
-  opacity: 0.24;
+  /* light on graphite: fainter than this, a dot scrolled away no longer shows */
+  opacity: 0.42;
   transition:
     height 0.3s var(--spring),
     opacity 0.2s,
     transform 0.2s var(--spring);
 }
 .rail-dots [data-seen] i {
-  opacity: 0.5;
+  opacity: 0.6;
 }
 .rail-dots [data-on] i {
   height: 18px;

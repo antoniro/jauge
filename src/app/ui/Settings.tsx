@@ -1,5 +1,6 @@
 // The settings sheet: the fill-up (fuel and litres, the same two as at the top of the screen), the car and what it
-// consumes, how the detour counts, the search radius, the maps app for directions, the theme.
+// consumes, how the detour counts, the search radius, the Costco card, the maps app for directions, the theme; at
+// its foot, À propos.
 import { FUEL_LABEL } from '../domain/format'
 import type { CityHighway } from '../domain/fuel'
 import { averageChosen, consumptionOf, switchedTo } from '../domain/fuel'
@@ -7,7 +8,9 @@ import type { Fuel } from '../domain/station'
 import { FUELS } from '../domain/station'
 import type { ChangeSettings, Settings as SettingsType } from '../state/settings'
 import { clamp } from './clamp'
-import { IconCar, IconCarSmall, IconMinus, IconPlus, IconSuv } from './icons'
+import { REPORT_PROBLEM, REPOSITORY, VERSION } from '../version'
+import { useId, useState } from 'react'
+import { IconCar, IconCarSmall, IconInfo, IconMinus, IconPlus, IconRight, IconSuv } from './icons'
 import { LitresStepper } from './LitresStepper'
 import { Segmented } from './Segmented'
 
@@ -27,38 +30,51 @@ interface Props {
   onChange: ChangeSettings
   /** the fuel changes more than a setting: the cards and the map follow */
   onFuel: (fuel: Fuel) => void
+  /** "Revoir la visite": the settings close and the tour starts again over the screen */
+  onReplay: () => void
 }
 
 const inBounds = (value: number) => clamp(value, MIN_CONSUMPTION, MAX_CONSUMPTION)
 /** One more or one less step of consumption, on the half litre. */
 const stepped = (value: number, by: number) => inBounds(Math.round((value + by) / STEP) * STEP)
 
-/** − 8,0 L / 100 km +, with what the number is for after it when there are two ("en ville", "sur la route"). */
+/**
+ * − 8,0 L/100 km +. With two numbers, each says which it is on its left ("Ville", "Autoroute"); the unit stays
+ * beside every number, so none can be read as anything else.
+ */
 function ConsumptionStepper({
   value,
   what,
   onChange,
 }: {
   value: number
-  what?: string
+  /** with two numbers: which one this is, and the same in a sentence for whoever does not see it */
+  what?: { label: string; words: string }
   onChange: (n: number) => void
 }) {
+  const words = what?.words ?? 'moyenne'
   return (
-    <div className="settings-stepper" role="group" aria-label={what ? `Consommation ${what}` : 'Consommation moyenne'}>
+    <div
+      className="settings-stepper"
+      data-named={what ? '' : undefined}
+      role="group"
+      aria-label={`Consommation ${words}`}
+    >
+      {what && <span className="settings-stepper-name">{what.label}</span>}
       <button
         onClick={() => onChange(stepped(value, -STEP))}
         disabled={value <= MIN_CONSUMPTION}
-        aria-label={`Consomme moins${what ? ` ${what}` : ''}`}
+        aria-label={`Consomme moins${what ? ` ${what.words}` : ''}`}
       >
         <IconMinus />
       </button>
       <span aria-live="polite">
-        <b>{oneDecimal.format(value)}</b> L / 100 km{what && <>&nbsp;{what}</>}
+        <b>{oneDecimal.format(value)}</b> L/100&nbsp;km
       </span>
       <button
         onClick={() => onChange(stepped(value, STEP))}
         disabled={value >= MAX_CONSUMPTION}
-        aria-label={`Consomme plus${what ? ` ${what}` : ''}`}
+        aria-label={`Consomme plus${what ? ` ${what.words}` : ''}`}
       >
         <IconPlus />
       </button>
@@ -66,9 +82,87 @@ function ConsumptionStepper({
   )
 }
 
-export function Settings({ settings, onChange, onFuel }: Props) {
+/** "J'ai une carte Costco", an (i) that says why it matters, and the switch at the end of the row. */
+function CostcoCard({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const [why, setWhy] = useState(false)
+  const id = useId()
+  return (
+    <>
+      <div className="toggle-row">
+        {/* the words switch it too */}
+        <label htmlFor={`${id}switch`}>J’ai une carte Costco</label>
+        <button
+          className="info-button"
+          aria-label="Pourquoi ?"
+          aria-expanded={why}
+          aria-controls={`${id}note`}
+          title={COSTCO_NOTE}
+          onClick={() => setWhy((open) => !open)}
+        >
+          <IconInfo />
+        </button>
+        <button id={`${id}switch`} className="toggle" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+          <i />
+        </button>
+      </div>
+      <p id={`${id}note`} className="settings-note" hidden={!why}>
+        {COSTCO_NOTE}
+      </p>
+    </>
+  )
+}
+const COSTCO_NOTE = 'Les stations Costco sont réservées aux membres. Sans carte, Jauge ne les montre pas.'
+
+/** Who made Jauge, where its code is, where to say something is wrong, and which version this is. */
+function About({ onReplay }: { onReplay: () => void }) {
+  return (
+    <section className="about">
+      <h3>À propos</h3>
+      <p className="about-by">
+        Conçu et développé par Anthony Gbegan{' '}
+        <span className="about-handle">
+          (
+          <a href="https://github.com/antoniro" target="_blank" rel="noreferrer">
+            antoniro
+          </a>
+          )
+        </span>{' '}
+        · Studio Letonna
+      </p>
+      <ul className="about-links">
+        <li>
+          <a href={REPOSITORY} target="_blank" rel="noreferrer">
+            Code source sur GitHub
+            <IconRight />
+          </a>
+        </li>
+        <li>
+          <a href={REPORT_PROBLEM} target="_blank" rel="noreferrer">
+            Signaler un problème
+            <IconRight />
+          </a>
+        </li>
+        <li>
+          <button onClick={onReplay}>
+            Revoir la visite
+            <IconRight />
+          </button>
+        </li>
+      </ul>
+      <p className="about-note">
+        Un prix inexact{'\u00a0'}? Signale-le à la Régie avec «{'\u00a0'}Prix inexact{'\u00a0'}?{'\u00a0'}», dans les
+        détails de la station.
+      </p>
+      <p className="about-note">Version {VERSION}</p>
+    </section>
+  )
+}
+
+export function Settings({ settings, onChange, onFuel, onReplay }: Props) {
   const { consumption, consumptionMode: mode, consumptionSplit: split } = settings
-  const car = CARS.find((c) => consumptionOf(settings).average <= c.upTo)
+  /** the numbers that count: the pair worked out from the average, or the average of the pair */
+  const used = consumptionOf(settings)
+  const car = CARS.find((c) => used.average <= c.upTo)
   /** the town and highway pair the person set; the average keeps its own number */
   const setSplit = (pair: CityHighway) => onChange({ consumptionSplit: pair })
   return (
@@ -88,41 +182,54 @@ export function Settings({ settings, onChange, onFuel }: Props) {
 
       <section>
         <h3>Ta voiture</h3>
-        <div className="car-sizes" role="radiogroup" aria-label="Taille de ta voiture">
-          {CARS.map((c) => (
-            <button
-              key={c.name}
-              role="radio"
-              aria-checked={c === car}
-              aria-label={c.name}
-              onClick={() => onChange(averageChosen(c.typical))}
-            >
-              <c.Icon />
-            </button>
-          ))}
-        </div>
-        {/* one average; or, for a car whose town and highway figures are far from the usual (a hybrid), both */}
+        {/* what the number is, then the two ways to give it, before the number itself */}
+        <p className="settings-label">Consommation de carburant</p>
         <Segmented
-          label="Consommation"
+          label="Consommation de carburant"
           value={mode}
           // each keeps its own numbers; the pair is filled in from the average the first time, within the steppers
           onChange={(how) => onChange(switchedTo(how, settings, inBounds))}
           options={[
             { value: 'average', label: 'Moyenne' },
-            { value: 'split', label: 'Ville et route' },
+            { value: 'split', label: 'Ville et autoroute' },
           ]}
         />
         {mode === 'split' && split ? (
           <>
-            <ConsumptionStepper value={split.city} what="en ville" onChange={(city) => setSplit({ ...split, city })} />
+            <ConsumptionStepper
+              value={split.city}
+              what={{ label: 'Ville', words: 'en ville' }}
+              onChange={(city) => setSplit({ ...split, city })}
+            />
             <ConsumptionStepper
               value={split.highway}
-              what="sur la route"
+              what={{ label: 'Autoroute', words: 'sur l’autoroute' }}
               onChange={(highway) => setSplit({ ...split, highway })}
             />
+            <p className="settings-note">Soit {oneDecimal.format(used.average)} L/100&nbsp;km en moyenne.</p>
           </>
         ) : (
-          <ConsumptionStepper value={consumption} onChange={(n) => onChange({ consumption: n })} />
+          <>
+            {/* the drawings set the average: they belong to it, not to the pair */}
+            <div className="car-sizes" role="radiogroup" aria-label="Taille de ta voiture">
+              {CARS.map((c) => (
+                <button
+                  key={c.name}
+                  role="radio"
+                  aria-checked={c === car}
+                  aria-label={c.name}
+                  onClick={() => onChange(averageChosen(c.typical))}
+                >
+                  <c.Icon />
+                </button>
+              ))}
+            </div>
+            <ConsumptionStepper value={consumption} onChange={(n) => onChange({ consumption: n })} />
+            <p className="settings-note">
+              Soit {oneDecimal.format(used.city)} L/100&nbsp;km en ville et {oneDecimal.format(used.highway)}{' '}
+              L/100&nbsp;km sur l’autoroute.
+            </p>
+          </>
         )}
       </section>
 
@@ -157,6 +264,11 @@ export function Settings({ settings, onChange, onFuel }: Props) {
       </section>
 
       <section>
+        <h3>Stations</h3>
+        <CostcoCard on={settings.costcoCard} onChange={(costcoCard) => onChange({ costcoCard })} />
+      </section>
+
+      <section>
         <h3>Itinéraire</h3>
         <Segmented
           label="Application pour l’itinéraire"
@@ -183,6 +295,8 @@ export function Settings({ settings, onChange, onFuel }: Props) {
           ]}
         />
       </section>
+
+      <About onReplay={onReplay} />
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { townsWithStations } from './domain/places'
 import type { Fuel, Station } from './domain/station'
 import type { ChangeSettings, Settings as SettingsType } from './state/settings'
 import { mapLoading, useMapLoading } from './state/mapLoading'
+import { useTour } from './state/tour'
 import { useScreen } from './state/useScreen'
 import './styles/controls.css'
 import './styles/map.css'
@@ -18,6 +19,7 @@ import './styles/welcome.css'
 import './styles/settings.css'
 import './styles/wide.css'
 import './styles/loader.css'
+import './styles/tour.css'
 import type { LayoutProps } from './ui/layout'
 import { ROOMY_FROM, mapCover, wideVariables } from './ui/layout'
 import { MapLoader } from './ui/MapLoader'
@@ -29,6 +31,7 @@ import { SearchHere } from './ui/SearchHere'
 import { Settings } from './ui/Settings'
 import { Sheet } from './ui/Sheet'
 import { Toast } from './ui/Toast'
+import { Tour } from './ui/Tour'
 import type { Controls } from './ui/TopControls'
 import { Welcome } from './ui/Welcome'
 import { WideLayout } from './ui/WideLayout'
@@ -51,6 +54,9 @@ interface Props {
   width: number
   height: number
 }
+
+/** The fill-up menu is open: the person is choosing, the tour waits for them. */
+const fillMenuOpen = () => document.querySelector('.fuel-chip[aria-expanded="true"]') != null
 
 export default function MainScreen({
   stations,
@@ -129,6 +135,21 @@ export default function MainScreen({
     return () => clearTimeout(done)
   }, [arriving])
 
+  // The tour waits for a screen at rest: the map there, nothing loading, nothing open over what it points at
+  const mapReady = useMapLoading().ready
+  const tour = useTour(
+    { cards: ranking != null, overview: shown.kind === 'overview' },
+    mapReady && !settling && !screen.welcome && sheet == null && !screen.unfolded && (wide || !screen.listOpen),
+    fillMenuOpen,
+  )
+  // what would keep the tour waiting is closed with the settings: an unfolded card, the phone's list
+  const replayTour = () => {
+    actions.closeSheet()
+    actions.fold()
+    actions.setListOpen(false)
+    tour.replay()
+  }
+
   return (
     <div
       className={wide ? 'main-screen wide' : 'main-screen'}
@@ -145,6 +166,7 @@ export default function MainScreen({
           report={report}
           locating={locating}
           onSettingsChange={onSettings}
+          onReplay={replayTour}
         />
       )}
       <Suspense>
@@ -203,10 +225,13 @@ export default function MainScreen({
       >
         <PlaceSearch towns={towns} locating={locating} onTown={actions.lookAtPlace} onMyPosition={actions.locate} />
       </Sheet>
+      <AnimatePresence>
+        {tour.stops.length > 0 && <Tour key="tour" tour={tour} wide={wide} onOpenSettings={controls.onSettings} />}
+      </AnimatePresence>
       {!wide && (
         <>
           <Sheet open={sheet === 'settings'} onClose={actions.closeSheet} wide={false} label="Réglages">
-            <Settings settings={settings} onChange={onSettings} onFuel={controls.onFuel} />
+            <Settings settings={settings} onChange={onSettings} onFuel={controls.onFuel} onReplay={replayTour} />
           </Sheet>
           <Sheet open={report != null} onClose={actions.closeSheet} wide={false} label="Signaler un prix inexact">
             {report && <ReportPrice fuel={fuel} ranked={report} />}

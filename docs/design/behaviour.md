@@ -9,10 +9,11 @@ Every rule here was tried in throwaway mockups and agreed with the project owner
 | Screen | What it is for |
 |---|---|
 | First open | Says what Jauge does and asks where to look |
+| Tour | A few pointers over the main screen, once |
 | Main screen | The map, the best stations as cards, the full list |
 | Unfolded card | One station's details, in place (on a computer, also under a row of the list) |
 | Place search | Look somewhere else |
-| Settings | Your car, your radius, your preferences |
+| Settings | Your car, your radius, your preferences; who made Jauge |
 | Report a price | Tell the Régie a price is wrong |
 
 There is no separate station page and no navigation bar. Everything happens on the main screen.
@@ -81,7 +82,7 @@ Jauge never pretends to know where the person is.
 ![Overview of a place](img/overview.webp)
 
 - the map fitted to the place;
-- every station's price (the few lowest get the solid signs, and the lowest of all takes the orange, since nothing is ranked yet);
+- every station's price, the way the map shows stations without a card (light tags up close, town bubbles further out), except the lowest of all, which takes the orange sign, since nothing is ranked yet. No other station gets a solid sign: black means a station has a card. Until December 2026 the eight lowest got black signs, which read as a ranking that did not exist, and a bubble beside one could show a lower price from outside the place;
 - the list sorted by posted price, one line per station: the stations the map of the place shows, and any other within the search radius of its middle;
 - no cards.
 
@@ -117,9 +118,10 @@ What the map shows depends on how far out it is zoomed:
 - A town's name is written once, in the middle of the town. Its other parts take the name of the borough or sector they are in, and sit where the base map writes that name: Rosemont, Verdun or Anjou in Montréal, Chomedey in Laval, Sainte-Foy in Québec, Chicoutimi and Jonquière in Saguenay. Each of those names is also written once: the cheapest stations around it give the price, and the bubble speaks for all of that part of town. So a dense city gets bubbles like everywhere else, each under a name of its own.
 - Those names come with the app, not from the base map as it draws: it only writes them from close up, and only some of them on a crowded screen. They are the names the base map itself has for the parts of the towns that are wider than a bubble (about 120 of them), kept in a data file that a script writes (`npm run parts`). GitHub runs it again each month on the latest stations, and saves the file only when a name changed. Two names of one town less than 1 km apart are both left out (they are voting districts or blocks, not parts people tell apart), and so are the few names in a short skip list (`scripts/parts/skip.json`). A double name keeps its first half ("Rosemont–La Petite-Patrie" is Rosemont), unless a town already has it ("Mercier–Hochelaga-Maisonneuve" is Hochelaga-Maisonneuve, Mercier being a town on the south shore).
 - Where a town has no named part (Brossard, or the far end of a town stretched along a road), the town's name is written again there only when its price is lower than the one in the middle, or a long way from it (about a phone's width); otherwise the town's bubble speaks for those stations too. And whatever the map holds, a name is on screen once at a time: of two bubbles with the same name, only the cheaper is shown.
-- From far out the map shows only the busier places, so it is not a carpet of villages: a bubble needs a place of at least 5 stations with the whole valley on screen (under zoom 7.5), 4, then 3 (from zoom 8), 2 (from 8.5), and any place from zoom 9.5, about a town and its surroundings. Empty-looking remote areas from far out are expected: stepping in shows them.
+- From far out the map shows only the busier places, so it is not a carpet of villages: a bubble needs a place of at least 5 stations with the whole valley on screen (under zoom 8), 4 with Montréal and its suburbs on a phone (from zoom 8), 3 (from 9), 2 (from 9.5), and any place from zoom 10, about a town and its surroundings. Until December 2026 it took 3 stations from zoom 8 and 2 from 8.5, so villages like Sainte-Martine (3 stations) crowded the view of Montréal. Empty-looking remote areas from far out are expected: stepping in shows them.
 - What a place weighs is how many stations it has in our own prices, whatever their fuel, so it does not change with the fuel or the zoom. A bubble named after a town weighs as much as the whole town, and so does each far end of it named after the town again. A part of a town (Anjou, Chomedey) weighs as many of the town's stations as are nearer its name than the middle of the town or any other part's name: Anjou is not Montréal. Why stations and not population: [ADR 0007](../adr/0007-a-place-weighs-its-number-of-stations.md).
-- Where two bubbles would overlap, a clearly bigger place keeps the space, whatever the prices: one with at least three times the stations of the other, counting 2 more on each side (31 stations against 3, 7 against 1, but not 3 against 1). North of Montréal, Terrebonne at 142,9 (31 stations) shows rather than Saint-Roch-de-l'Achigan at 131,5 (3); Laval (71) is not hidden by Saint-Eustache (18). Montréal is not three times as big as Laval, so Laval can take its space when it is 5 ¢ cheaper.
+- Bubbles keep at least 40 px of map between them, so the map is not tiled with them. Until December 2026 they sat 3 px apart and a view of Montréal on a phone held about 30.
+- Where two bubbles would be closer than that, a clearly bigger place keeps the space, whatever the prices: one with at least three times the stations of the other, counting 2 more on each side (31 stations against 3, 7 against 1, but not 3 against 1), or with twice the stations and at least 20 more (Montréal's 187 against Laval's 71, Laval against Terrebonne's 31, but not 16 against 6, where the price still decides). North of Montréal, Terrebonne at 142,9 (31 stations) shows rather than Saint-Roch-de-l'Achigan at 131,5 (3); Laval (71) is not hidden by Saint-Eustache (18), and Montréal is not hidden by Laval. Until December 2026 only three times counted, and Laval, 5 ¢ cheaper, took central Montréal's space.
 - Otherwise one at least 5 ¢ cheaper keeps the space, whatever the size of its place: Saint-Roch-de-l'Achigan at 131,5 shows rather than Saint-Lin–Laurentides at 155,9. The 5 ¢ are counted on the prices as shown, to the tenth of a cent: 4,9 ¢ cheaper is not enough. Otherwise the clearly bigger one keeps it (about four times as many stations), and of two alike, the cheaper.
 - The bubble that loses does not simply go: it slides out of the way, straight up, down, left or right, the shortest way that clears the signs and every bubble that wins over it, never more than 48 px in all (about its own height), so it stays over the place it speaks for. Where it lands, the bubbles it wins over make way, and may slide in turn. It slides there (DESIGN.md, "Price signs"). Only with no such move does it step back: Saint-Roch-de-l'Achigan at 131,5 stays on the map beside Terrebonne at zoom 8.5. A bubble that stepped back comes back when it has room again. The same bubbles always give the same answer, so nothing flickers as the map moves.
 - Signs come first: a bubble never covers one. A bubble that a sign would stand on moves aside the same way, in the same single move as away from the bubbles, or steps back. It matters most in a place chosen by hand: the orange sign of its lowest price stands in the town itself, often right where the town's bubble is (with Montréal chosen, the island once had no bubble at all).
@@ -160,9 +162,11 @@ Unfolded, a card adds:
 
 1. **Why this amount**: the price difference and the detour (or the driving saved), as two lines.
 2. **The other two fuels** at that station.
-3. **The price chart**: 7 days by default, 30 on request. Every price change shows, including several in one day. Sliding along the chart reads the price at any moment.
-4. **"Ma référence"**: makes this station the reference, or releases it.
-5. **"Prix inexact ?"**: opens the report sheet.
+3. **The price chart**: 7 days by default, 30 on request. Every price change shows, including several in one day. Sliding along the chart reads the price at any moment. On a computer whose window is at least 900 px tall, it is drawn taller.
+4. **"Ma référence"**: makes this station the reference, or releases it. Around the person's position, beside it, **"Partir d'ici"**: distances and savings start from this station, as if the person stood there, and it is the reference too. It is for a station they drive past anyway: picked only as the reference, closer stations would count driving saved that is not. Its town becomes the place looked at, as for a station too far to drive for (see "Position and place"): the card folds, the place chip names the town, and "Ma position" in the place search brings the position back. The next visit still asks for the position.
+5. **"Prix inexact ?"**, under them, quieter: opens the report sheet.
+
+A card's and a list row's price is marked when it is **stale**: unchanged for 3 days or more, counted to when the prices on screen date from. A small clock and the days ("5 j") end the line under the station's name; the address or the town gives way. The map's signs do not carry it.
 
 ## The list
 
@@ -200,12 +204,16 @@ Changing fuel or litres updates every amount in place; numbers roll. Changing fu
 ![Settings](img/settings.webp)
 
 - **Ton plein**: the fuel and the litres, the same two as at the top of the screen. Changing them here or there is the same thing: the other place shows the new value at once.
-- **Ta voiture**: three drawings, each a range of consumption (up to 7, 7.5 to 9.5, 10 and more, in L/100 km), plus a stepper for the exact number in steps of 0.5. The highlighted drawing follows the number. Under the drawings, the consumption is one average ("Moyenne", the default) or two numbers, in town and on the highway ("Ville et route"), filled in from the average the first time (9,0 and 6,8 for 8,0). The average then follows the pair, weighted 55 % town and 45 % highway as Natural Resources Canada's combined rating is. A hybrid, which burns less in town than on the highway, needs the pair. This control is a minimal one, waiting for its design.
+- **Ta voiture**: "Consommation de carburant", then the two ways to give it, side by side: one average ("Moyenne", the default) or two numbers, in town and on the highway ("Ville et autoroute"). With the average: three drawings, each a range of consumption (up to 7, 7.5 to 9.5, 10 and more, in L/100 km), the highlighted one following the number, and a stepper for the exact number in steps of 0.5; under it, what the average comes to in town and on the highway ("Soit 9,0 L/100 km en ville et 6,8 L/100 km sur l'autoroute."). With the pair: a stepper for each, named on its left ("Ville", "Autoroute"), filled in from the average the first time (9,0 and 6,8 for 8,0); under them, the average they come to ("Soit 8,0 L/100 km en moyenne."), weighted 55 % town and 45 % highway as Natural Resources Canada's combined rating is. Every number keeps its "L/100 km". The drawings set the average, so they show with it only. A hybrid, which burns less in town than on the highway, needs the pair.
 - **Détour**: how the extra distance counts, "Aller-retour" (the default) or "Aller simple" (see "Real savings"). It changes every amount, the ranking and the detour line's last words.
 - **Rayon de recherche**: Auto, 5, 10, 25, 50 km.
+- **Stations**: "J'ai une carte Costco", a switch, on by default. Its (i) shows why under it: "Les stations Costco sont réservées aux membres. Sans carte, Jauge ne les montre pas." Off, Costco stations are left out everywhere: the map, the cards, the list, an overview, the place search. A Costco picked as the reference, selected, or started from in a place is let go as if new prices had come without it; switching the card back on does not bring it back.
 - **Itinéraire**: which maps app "Y aller" opens (Google Maps, Waze, Apple Plans).
 - **Thème**: Auto (follows the device), Clair, Sombre.
 - **Langue** (Français, English) is drawn in the picture above but not offered yet: it arrives with the English wording.
+- **À propos**, at the foot, under a thin line: "Conçu et développé par Anthony Gbegan (antoniro) · Studio Letonna", the handle linking to its GitHub profile. Then three rows: "Code source sur GitHub" (the repository), "Signaler un problème" (GitHub's problem form, with the version already filled in) and "Revoir la visite" (the settings close and the tour starts again, see "The tour"). Then, small: wrong prices go to the Régie through "Prix inexact ?", and the version: the day of the commit the app was built from and the commit's short name ("Version 2026-12-05 · 668d60c7").
+
+GitHub offers two forms in French, "Signaler un problème" and "Proposer une idée", and no blank issue; a third link there sends a wrong price to the Régie (`.github/ISSUE_TEMPLATE/`).
 
 ## Reporting a wrong price
 
@@ -221,6 +229,21 @@ The Régie's site has no page per station and no form another site can submit to
 
 Shown once. The name, three lines saying what Jauge does, two buttons ("Autour de moi", "Choisir un endroit"), and the source of the prices.
 
+## The tour
+
+After the first open, a few pointers over the real screen say where things are. The screen is dimmed deeply but for one thing, in a light with a white ring and a soft glow, so that it is the one bright thing on screen, and a small dark panel beside it (with a thin light border, in both themes) says what that thing is: a title, one or two sentences, "Passer" and "Suivant" ("Compris" on the last), and "2 / 4" when there are several. When the last stop is the settings, its buttons are "Plus tard" and "Ouvrir les réglages", which ends the tour with the settings open, to set the car at once. The keyboard is on the main button as soon as a stop shows. Nothing under it can be tapped or reached with the keyboard while it shows; Escape is "Passer".
+
+The cards explain themselves (the amount "sur ton plein", "vs" the reference), so the tour only points at what is easy to miss: how to change the reference, and the controls that change every amount.
+
+- **Around the person**: the reference ("Ta station de référence": Jauge compares every station with it within a radius, which the settings change; to change it, open a station's details and tap "Ma référence"). The light is on the card in front when that card is the reference, its label included (its last row is about another station: the better one, or "la suivante"); otherwise on that card's "vs" row, which names the reference. Then the fill-up button ("Ton plein": choose the fuel and how many litres; the savings are worked out from them) and the settings button ("Tes réglages": what else counts in the calculation, as a short list: the car's average consumption, the detour counted there and back or one way, the search radius; then, apart, a sentence saying the maps app, the theme and À propos are there too).
+- **In a place chosen by hand**: there are no cards yet, so the overview gets "Choisis ta station de référence" over the list (choose a station on the map or in the list below; Jauge takes it as the reference and says whether there is better around; on a computer, the list on the left, then "Partir d'ici"), then the fill-up and the settings. The reference's stop waits for the first cards, alone, with the same words.
+- Each stop is shown once, and counts as seen once passed: a tour cut short (the app closed) starts again from the next stop. The overview's stop waits, for someone who started from their position, until their first overview. "Passer" counts every stop as seen, those still to come included. "Revoir la visite" in the settings shows them again, as far as what is on screen allows.
+- It starts once the screen is at rest for a moment (0,7 s): the map loaded, nothing waiting (prices, position, road distances), nothing open (a sheet, a report, an unfolded card, the phone's list, the fill-up menu). A stop whose thing is not on screen for 1,5 s is passed.
+- On the dev server only, `/?premiere-visite` forgets the place and the tour seen, to see a first visit again on a phone.
+- A thing partly out of view (a row low in the column's list, on a short window) is scrolled into view first (again if the window changes size), and the light keeps to what shows of it.
+- The light glides from one thing to the next with the cards' spring; the words go under it when they fit, else over it, else beside it, and always stay inside the window (on a very short one, their words scroll and their buttons stay in view). With reduced motion, everything is simply there.
+- The words are the same on a phone and on a computer, except where a tap is a click: each layout points at its own controls (on a computer, in the column's view in use: the card as on a phone, or the reference's row of the list).
+
 ## On a computer
 
 A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-computer-a-column-of-stations-beside-the-map.md)); a narrower one gets the phone's. Everything above holds; this is what differs.
@@ -229,7 +252,7 @@ A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-c
 
 - The head and the foot never move and never hide. The stations scroll between them and are cut along their edges, in both views; an edge shows only while something is under it.
 - A picked reference is named in the head, whatever is scrolled: a click on it goes to that station, its × lets the pick go.
-- Beside the cards, one dot per card, as under the phone's cards: the selected card's dot is long, the best card's orange, and the cards in view have darker dots than those scrolled away. A click on a dot selects that card, and the column goes to it. The list has none.
+- Beside the cards, one dot per card, as under the phone's cards: the selected card's dot is long, the best card's orange, and the cards in view have brighter dots than those scrolled away. A click on a dot selects that card, and the column goes to it. The list has none.
 
 - The switch chooses between two views of the same ranking. **Fiches**: the cards, one above the other, standing on the map. **Liste**: the rows, on one panel. The column opens on the cards when the window shows at least three of them whole between its head and its foot (from about 860 px of height), on the list otherwise. Once the person has pressed the switch, their view is kept on every visit, whatever the window.
 - Switching plays each card turning into its row, or back, and opens on the selected station. Only the switch plays it: not the stations arriving on screen, and not a switch made while details are open (the card is folding back). With reduced motion one view simply takes the place of the other.
@@ -269,7 +292,7 @@ A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-c
 ## Words
 
 - French first, informal ("tu"). English follows the device language.
-- No instruction text anywhere.
+- No instruction text anywhere, except the tour (see "The tour"), shown once.
 - An action keeps one name everywhere: "Y aller", "Ma référence", "Meilleur plein", "Prix inexact ?".
 - The source line is "Prix déclarés par les stations à la Régie de l'énergie" (shortened to "…à la Régie" where space is tight).
 - Prices are asked for again every five minutes while the app is open and in view, so they are normally at most half an hour old. When they could not be refreshed for more than an hour, the source line says so instead, in full ink behind a small warning sign: "Prix de la Régie pas à jour depuis le 22 nov. à 14 h" (on a phone, where the line is short, "Prix pas à jour depuis le 22 nov. à 14 h"). It says so the moment the prices on screen turn an hour old, without waiting for a request to come back. Each source of prices (ours, then the copy shipped with the site, then the Régie's own feed) has 8 seconds to answer in full: one that answers an error, or stalls even after it began, is given up and the next one is asked. Old prices never pass for current ones.
@@ -277,7 +300,6 @@ A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-c
 ## Not designed yet
 
 - Empty and error screens (the mascot Gazou belongs here). Loading is the map's gauge (DESIGN.md, "Motion, in general").
-- A stale price marker (a posted price unchanged for three days or more).
 - The English wording.
 - The privacy note.
 - Pull to refresh.
@@ -295,6 +317,5 @@ The app started from the mockups and is replacing their stand-ins one by one. St
 | "Y aller" opens Google Maps directly | Asks once which app |
 | If our data cannot be reached, the app shows the copy shipped with the site and says when its prices date from | Falls back to the Régie's own feed |
 | Road distances ignore turns (a left turn costs nothing) and ferries, and know the roads only a little past Quebec's border | Turn costs; roads farther outside Quebec |
-| The town and highway consumption control is a stand-in | Its designed version |
 
 Already replaced: the 26 banners whose logo we have show it and every other station a plain pump, prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, a computer gets its own layout, the route app and theme settings do what they say, and distances are by road instead of the straight line × 1.3.

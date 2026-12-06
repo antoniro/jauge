@@ -10,15 +10,18 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Clock,
   Flag,
   Fuel,
   GalleryVertical,
+  Info,
   List,
   LocateFixed,
   Map as MapSheet,
   MapPin,
   Minus,
   Navigation,
+  Pin,
   Plus,
   Search,
   SlidersHorizontal,
@@ -37,6 +40,8 @@ export const IconClose = icon(X, 18)
 export const IconSearch = icon(Search, 18)
 export const IconGear = icon(SlidersHorizontal, 18)
 export const IconPinMark = icon(MapPin, 18)
+/** "Ma référence": a pin stuck in, apart from the map pin of "Partir d'ici" */
+export const IconReference = icon(Pin, 18)
 export const IconMinus = icon(Minus, 18)
 export const IconPlus = icon(Plus, 18)
 export const IconCheck = icon(Check, 18)
@@ -57,6 +62,9 @@ export const IconCheckSmall = icon(Check, 16)
 export const IconCloseSmall = icon(X, 12)
 /** At the end of a row that leads to another station's card. */
 export const IconRight = icon(ChevronRight, 16)
+/** a stale price: how long it has not changed */
+export const IconClock = icon(Clock, 12)
+export const IconInfo = icon(Info, 16)
 /**
  * The vehicles of the settings: three shapes, each larger than the one before, so that small, medium and large
  * read at a glance. They are the buttons' whole content.

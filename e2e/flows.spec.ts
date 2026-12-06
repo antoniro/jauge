@@ -145,6 +145,66 @@ test.describe('first open', () => {
   })
 })
 
+test.describe('the tour', () => {
+  const words = (page: Page) => page.locator('.tour-words')
+  /** The stop on screen: its title, and where it is in the tour ("2 / 3"). */
+  const expectStop = async (page: Page, title: string, count: string) => {
+    await expect(words(page).getByRole('heading', { name: title })).toBeVisible()
+    await expect(words(page).locator('.tour-count')).toHaveText(count)
+  }
+
+  test('the first time: the reference, the fill-up, the settings, opened from there; À propos shows it again', async ({
+    page,
+  }) => {
+    await openWithPosition(page, { tour: true })
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    // the keyboard is in the words from the first stop, and nothing under the tour answers a tap
+    await expect(words(page).getByRole('button', { name: 'Suivant' })).toBeFocused()
+    const gear = (await page.getByRole('button', { name: 'Réglages' }).boundingBox())!
+    await page.mouse.click(gear.x + gear.width / 2, gear.y + gear.height / 2)
+    await expect(page.getByRole('dialog', { name: 'Réglages' })).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expectStop(page, 'Ton plein', '2 / 3')
+    await page.keyboard.press('Enter')
+    await expectStop(page, 'Tes réglages', '3 / 3')
+    await words(page).getByRole('button', { name: 'Ouvrir les réglages' }).click()
+    await expect(words(page)).toHaveCount(0)
+    const settings = page.getByRole('dialog', { name: 'Réglages' })
+    // À propos, at their foot: who made Jauge, its code, where to report a problem (the version filled in)
+    await settings.getByRole('heading', { name: 'À propos' }).scrollIntoViewIfNeeded()
+    await expect(settings).toContainText('Conçu et développé par Anthony Gbegan (antoniro) · Studio Letonna')
+    await expect(settings.getByRole('link', { name: 'Code source sur GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/antoniro/jauge',
+    )
+    await expect(settings.getByRole('link', { name: 'Signaler un problème' })).toHaveAttribute(
+      'href',
+      /^https:\/\/github\.com\/antoniro\/jauge\/issues\/new\?template=probleme\.yml&version=.+/,
+    )
+    await expect(settings).toContainText(/Version \S+/)
+    await settings.getByRole('button', { name: 'Revoir la visite' }).click()
+    await expect(settings).toHaveCount(0)
+    await expectStop(page, 'Ta station de référence', '1 / 3')
+    await page.keyboard.press('Escape')
+    await expect(words(page)).toHaveCount(0)
+  })
+
+  test(
+    'on a short computer window, the reference far down the list is brought into view',
+    { tag: '@wide' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 700 })
+      await openWithPosition(page, { tour: true })
+      await expect(page.locator('.column')).toHaveAttribute('data-view', 'list')
+      await expectStop(page, 'Ta station de référence', '1 / 3')
+      await expect(page.locator('.column-list .list-row[data-ref]')).toBeInViewport({ ratio: 0.9 })
+      await expect(words(page)).toBeInViewport({ ratio: 1 })
+      const light = (await page.locator('.tour-light').boundingBox())!
+      expect(light.height).toBeGreaterThan(20)
+    },
+  )
+})
+
 test.describe('a place chosen by hand', () => {
   test(
     'shows an overview: prices, cheapest first, no ranking by savings',
@@ -269,6 +329,11 @@ test.describe('with a position', () => {
     await expect(card.getByRole('button', { name: 'Prix inexact ?' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(detailsButton(page)).toHaveAttribute('aria-expanded', 'false')
+    // around the position, "Partir d'ici" starts from the station, in its town: the card folds, the chip says where
+    await detailsButton(page).click()
+    await card.getByRole('button', { name: 'Partir d’ici' }).click()
+    await expect(page.getByRole('button', { name: /Tu regardes autour de : Longueuil/ })).toBeVisible()
+    await expect(detailsButton(page)).toHaveAttribute('aria-expanded', 'false')
   })
 
   test('on narrow and wide phones the card in front sits in the middle, its neighbours peeking in', async ({
@@ -328,7 +393,7 @@ test.describe('with a position', () => {
     await frontCard(page)
       .getByRole('button', { name: /Voir les détails/ })
       .click()
-    await expect(frontCard(page).getByText('inchangé depuis 37 jours')).toBeVisible()
+    await expect(frontCard(page).getByText('inchangé depuis 37 jours', { exact: true })).toBeVisible()
     await expect(frontCard(page).locator('.price-chart-line path.step')).toHaveCount(1)
   })
 
@@ -1028,25 +1093,33 @@ test.describe('the map', () => {
     },
   )
 
-  // where each solid sign points, remembered on the sign itself, then how far each has moved since
-  const solidSigns = (page: Page) => page.locator('.price-sign:not(.quiet)')
-  const rememberSigns = (page: Page) =>
-    solidSigns(page).evaluateAll((signs) => {
-      for (const sign of signs) {
-        const box = sign.getBoundingClientRect()
-        sign.dataset.was = `${box.left + box.width / 2},${box.bottom}`
-      }
+  /**
+   * What the map shows: its edges (the map writes them down as it moves, west, north, east and south) and where it
+   * is on the page. In a place, before a starting point, the map may hold a single sign: nothing else to measure by.
+   */
+  type View = Record<'west' | 'north' | 'east' | 'south' | 'left' | 'top' | 'width' | 'height', number>
+  const mapView = (page: Page): Promise<View> =>
+    page.locator('.station-map').evaluate((map) => {
+      const [west, north, east, south] = map.dataset.view!.split(',').map(Number)
+      const { left, top, width, height } = map.getBoundingClientRect()
+      return { west, north, east, south, left, top, width, height }
     })
-  const signMoves = (page: Page) =>
-    solidSigns(page).evaluateAll((signs) =>
-      signs
-        .filter((sign) => sign.dataset.was)
-        .map((sign) => {
-          const box = sign.getBoundingClientRect()
-          const [x, y] = sign.dataset.was!.split(',').map(Number)
-          return { from: { x, y }, to: { x: box.left + box.width / 2, y: box.bottom } }
-        }),
-    )
+  /** How the map moved from one view to another: how much closer it is, and where a spot of the screen went. */
+  const moveFrom = (from: View, to: View) => {
+    // north to south, the map stretches the way the base map does (Web Mercator)
+    const down = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
+    return {
+      scale: (from.east - from.west) / (to.east - to.west),
+      now: (spot: { x: number; y: number }) => {
+        const lon = from.west + ((spot.x - from.left) / from.width) * (from.east - from.west)
+        const y = down(from.north) - ((spot.y - from.top) / from.height) * (down(from.north) - down(from.south))
+        return {
+          x: to.left + ((lon - to.west) / (to.east - to.west)) * to.width,
+          y: to.top + ((down(to.north) - y) / (down(to.north) - down(to.south))) * to.height,
+        }
+      },
+    }
+  }
 
   test('releasing the starting point zooms out where the person is looking, without moving across', async ({
     page,
@@ -1064,21 +1137,14 @@ test.describe('the map', () => {
       await page.mouse.dblclick(width - 70, 240)
       await mapAtRest(page)
     }
-    await rememberSigns(page)
+    const before = await mapView(page)
     await page.getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
     await expect(cards(page)).toHaveCount(0)
     await mapAtRest(page)
-    const signs = (await signMoves(page)).sort((a, b) => a.from.x - b.from.x)
-    expect(signs.length).toBeGreaterThan(1)
-    // two signs give how much the map zoomed out, and the one spot that did not move
-    const [a, b] = [signs[0], signs[signs.length - 1]]
-    const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
-    const scale = apart(a.to, b.to) / apart(a.from, b.from)
-    expect(scale).toBeLessThan(0.7)
-    const still = {
-      x: (a.to.x - scale * a.from.x) / (1 - scale),
-      y: (a.to.y - scale * a.from.y) / (1 - scale),
-    }
+    // the map zoomed out, and the middle of what it showed did not move
+    const move = moveFrom(before, await mapView(page))
+    expect(move.scale).toBeLessThan(0.7)
+    const still = move.now(middle)
     expect(Math.abs(still.x - middle.x)).toBeLessThan(6)
     expect(Math.abs(still.y - middle.y)).toBeLessThan(6)
   })
@@ -1089,13 +1155,11 @@ test.describe('the map', () => {
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     await makeReference(page, false, lastRow(page))
     await dragMap(page, { x: width - 30, y: 200 }, { x: width - 130, y: 230 })
-    await rememberSigns(page)
+    const before = await mapView(page)
     await page.getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
     await expect(frontCard(page)).not.toContainText('Ta référence')
     await page.waitForTimeout(300)
-    const signs = await signMoves(page)
-    expect(signs.length).toBeGreaterThan(1)
-    for (const { from, to } of signs) expect(to).toEqual(from)
+    expect(await mapView(page)).toEqual(before)
   })
 
   test('"Ma position" chosen again shows the person again, even after they drove on', async ({ page }) => {
@@ -1167,20 +1231,6 @@ test.describe('the map', () => {
     await expect(map).toHaveAttribute('data-band', 'area')
   })
 
-  /** How the map moved since `rememberSigns`: how much closer it is, and where a spot of the screen went. */
-  const mapMove = async (page: Page) => {
-    const signs = (await signMoves(page)).sort((a, b) => a.from.x - b.from.x)
-    const [a, b] = [signs[0], signs[signs.length - 1]]
-    const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
-    const scale = apart(a.to, b.to) / apart(a.from, b.from)
-    return {
-      scale,
-      now: (spot: { x: number; y: number }) => ({
-        x: a.to.x + scale * (spot.x - a.from.x),
-        y: a.to.y + scale * (spot.y - a.from.y),
-      }),
-    }
-  }
   /** A bubble nothing covers: its name, its price, and its middle on screen. */
   const bubbleInTheClear = (page: Page, kind: 'town' | 'region') =>
     page.locator(`.area-bubble.${kind}:not(.mini)`).evaluateAll((bubbles) => {
@@ -1258,12 +1308,12 @@ test.describe('the map', () => {
       await mapAtRest(page)
       const { width, height } = page.viewportSize()!
       const bubble = await bubbleInTheClear(page, 'region')
-      await rememberSigns(page)
+      const before = await mapView(page)
       await page.mouse.click(bubble.x, bubble.y)
       await expect(map).not.toHaveAttribute('data-band', 'region')
       const prices = page.locator('.price-sign.quiet:not(.mini), .area-bubble.town:not(.mini)')
       await expect(prices.first()).toBeInViewport()
-      const spot = (await mapMove(page)).now(bubble)
+      const spot = moveFrom(before, await mapView(page)).now(bubble)
       expect(spot.x).toBeGreaterThan(420)
       expect(spot.x).toBeLessThan(width)
       expect(spot.y).toBeGreaterThan(0)
@@ -1278,10 +1328,10 @@ test.describe('the map', () => {
     await expect(page.locator('.area-bubble.town:not(.mini)').first()).toBeVisible()
     const { width, height } = page.viewportSize()!
     const bubble = await bubbleInTheClear(page, 'town')
-    await rememberSigns(page)
+    const before = await mapView(page)
     await page.mouse.click(bubble.x, bubble.y)
     await mapAtRest(page)
-    const move = await mapMove(page)
+    const move = moveFrom(before, await mapView(page))
     // clearly closer: the town's stations are no longer one bubble
     expect(move.scale).toBeGreaterThan(2)
     // the place that was tapped is still on screen
@@ -1322,7 +1372,7 @@ test.describe('the map', () => {
     )
     expect(before.length).toBeGreaterThan(2)
     // a slow drag to the left, far enough to push the first bubble well off the screen, the finger still down
-    const far = Math.round(Math.min(...before.map((bubble) => bubble.middle)) + 120)
+    const far = Math.round(Math.min(...before.map((bubble) => bubble.middle)) + 200)
     expect(far).toBeLessThan(width - 40)
     await page.mouse.move(width - 20, 260)
     await page.mouse.down()
@@ -1343,10 +1393,11 @@ test.describe('the map', () => {
     for (const bubble of kept) {
       expect(Math.abs(bubble.moved! + far)).toBeLessThan(30)
     }
-    // none was made again in the meantime
-    expect(during.every((bubble) => bubble.moved != null)).toBe(true)
+    // none was made again in the meantime (one that had no room before may come in as the others leave: it is new)
+    const was = new Set(before.map((bubble) => bubble.text))
+    expect(during.filter((bubble) => was.has(bubble.text)).every((bubble) => bubble.moved != null)).toBe(true)
     // and the ones pushed off the screen left the map while it moved, not once it stopped
-    expect(during.length).toBeLessThan(before.length)
+    expect(before.filter((bubble) => !during.some((now) => now.text === bubble.text)).length).toBeGreaterThan(0)
   })
 
   test('the app takes the map to a station: from further out the prices step off it on the way, close in they stay', async ({
@@ -1406,7 +1457,25 @@ test.describe('the map', () => {
 
   for (const [where, open] of [
     ['around a position, every price shown', openWithPosition],
-    ['in a town seen from further out, with its bubbles', openAtBrossard],
+    [
+      // only the stations with a card have a solid sign: in a place, once a starting point is picked
+      'in a town seen from further out, with its bubbles',
+      async (page: Page) => {
+        await openAtBrossard(page)
+        await mapAtRest(page)
+        await startFrom(page, false, 0)
+        await expect(frontCard(page)).toContainText('Ta référence')
+        await mapAtRest(page)
+        // the map stepped in on it: back out, with the map's own keys, until the town bubbles are shown
+        const map = page.locator('.station-map')
+        await page.locator('.maplibregl-canvas').focus()
+        for (let i = 0; i < 4 && (await map.getAttribute('data-band')) !== 'area'; i++) {
+          await page.keyboard.press('-')
+          await mapAtRest(page)
+        }
+        await expect(map).toHaveAttribute('data-band', 'area')
+      },
+    ],
   ] as const) {
     test(`stations on one spot never pile up over a sign or a bubble: ${where}`, async ({ page }) => {
       await open(page)
@@ -1639,8 +1708,8 @@ test.describe('settings', () => {
     await page.getByRole('button', { name: 'Réglages' }).click()
     const settings = page.getByRole('dialog', { name: 'Réglages' })
     const town = settings.getByRole('group', { name: 'Consommation en ville' })
-    const highway = settings.getByRole('group', { name: 'Consommation sur la route' })
-    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    const highway = settings.getByRole('group', { name: 'Consommation sur l’autoroute' })
+    await settings.getByRole('radio', { name: 'Ville et autoroute' }).click()
     // 8 L/100 km on average starts at 9,0 in town and 6,8 on the highway
     await expect(town).toContainText('9,0')
     await expect(highway).toContainText('6,8')
@@ -1653,17 +1722,27 @@ test.describe('settings', () => {
     await settings.getByRole('radio', { name: 'VUS ou camion' }).click()
     await expect(settings.getByRole('radio', { name: 'Moyenne', exact: true })).toBeChecked()
     await expect(settings.getByRole('group', { name: 'Consommation moyenne' })).toContainText('11,0')
-    await settings.getByRole('radio', { name: 'Ville et route' }).click()
+    await settings.getByRole('radio', { name: 'Ville et autoroute' }).click()
     await expect(town).toContainText('6,5')
     await expect(highway).toContainText('6,8')
     await page.reload()
     await page.getByRole('button', { name: 'Réglages' }).click()
     await expect(
-      page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'Ville et route' }),
+      page.getByRole('dialog', { name: 'Réglages' }).getByRole('radio', { name: 'Ville et autoroute' }),
     ).toBeChecked()
     await expect(
       page.getByRole('dialog', { name: 'Réglages' }).getByRole('group', { name: 'Consommation en ville' }),
     ).toContainText('6,5')
+  })
+
+  test('without a Costco card, Costco stations are left out', async ({ page }) => {
+    await openWithPosition(page)
+    await page.getByRole('button', { name: 'Liste', exact: true }).click()
+    await expect(page.getByRole('button', { name: /^\d+\. Costco/ }).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Réglages' }).click()
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('switch', { name: 'J’ai une carte Costco' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: /^\d+\. Costco/ })).toHaveCount(0)
   })
 
   test('"Y aller" opens the maps app chosen in the settings', async ({ page }) => {

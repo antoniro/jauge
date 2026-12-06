@@ -39,6 +39,8 @@ export interface RankingShown extends Ranking {
   start: Point
   /** the reference is one the person picked, not the closest station by default */
   referencePicked: boolean
+  /** distances start from the person's own position, not from a station they chose to start from */
+  fromPosition: boolean
   /** the best fill-up: the first of the list */
   best: Ranked
   /** the stations that get a card, in the order of the cards */
@@ -53,8 +55,6 @@ export type Shown =
 
 /** How many of the best stations get a card, and a solid sign on the map. */
 const CARD_COUNT = 12
-/** In an overview nothing is ranked: the few lowest posted prices simply get the solid signs. */
-const OVERVIEW_SIGNS = 8
 const OVERVIEW_KM = 10
 
 const NOTHING: Shown = { kind: 'nothing' }
@@ -120,6 +120,7 @@ export function show(
     start,
     ...ranking,
     referencePicked,
+    fromPosition: looking.at === 'position',
     best: ranking.list[0],
     cards: cardsOf(ranking, referencePicked, selectedId),
   }
@@ -160,13 +161,14 @@ function cardsOf({ list, reference, kept }: Ranking, referencePicked: boolean, s
 }
 
 /**
- * The stations that get a solid sign on the map, most important first. In an overview, the station being looked at
- * (`selectedId`, wide screens) gets one too, like any selected station.
+ * The stations that get a solid sign on the map, most important first. In an overview nothing is ranked and no station
+ * has a card, so only the lowest posted price gets one (the orange sign): black always means "has a card". The station
+ * being looked at (`selectedId`, wide screens) gets one too, like any selected station.
  */
 export function signsOf(shown: Shown, selectedId: string | null = null): Station[] {
   if (shown.kind === 'ranking') return shown.cards.map((ranked) => ranked.station)
   if (shown.kind !== 'overview') return []
-  const lowest = shown.stations.slice(0, OVERVIEW_SIGNS)
+  const lowest = shown.stations.slice(0, 1)
   const selected = shown.stations.find((station) => station.id === selectedId)
   return selected && !lowest.includes(selected) ? [...lowest, selected] : lowest
 }

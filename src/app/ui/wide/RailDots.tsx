@@ -1,5 +1,5 @@
 // Beside the column's cards, a dot for each, one above the other: the phone's page dots, stood up. The selected card's
-// dot is the long one, the best card's is orange, and the cards in view have darker dots than the ones scrolled away:
+// dot is the long one, the best card's is orange, and the cards in view have brighter dots than the ones scrolled away:
 // where the column is, at a glance. A click on a dot selects its card, and the column goes to it, as a click on the card
 // does. The keyboard has the arrow keys for that: the dots are for the mouse, and left out for screen readers.
 import type { RefObject } from 'react'

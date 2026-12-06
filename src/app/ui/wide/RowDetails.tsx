@@ -7,10 +7,9 @@ import type { Station } from '../../domain/station'
 import { FUELS, stationWhere } from '../../domain/station'
 import type { Settings } from '../../state/settings'
 import type { Actions } from '../../state/useScreen'
-import { IconFlag } from '../icons'
 import { PriceChart } from '../PriceChart'
 import { Comparison, GoButton } from '../StationCard'
-import { StationDetails } from '../StationDetails'
+import { ReportButton, StationDetails } from '../StationDetails'
 
 interface RankedProps {
   ranked: Ranked
@@ -70,12 +69,7 @@ export function OverviewDetails({ station, settings, cheapest, open, onReport }:
           ))}
         </div>
         <PriceChart key={fuel} station={station} fuel={fuel} inView={open} />
-        <div className="card-actions">
-          <button className="outline-button" data-action="report" onClick={onReport}>
-            <IconFlag />
-            Prix inexact ?
-          </button>
-        </div>
+        <ReportButton onReport={onReport} />
       </div>
       <GoButton station={station} routeApp={settings.routeApp} quiet={!cheapest} />
     </div>

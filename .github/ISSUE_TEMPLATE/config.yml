@@ -1,0 +1,6 @@
+# Only the two forms: a blank issue is not offered. A wrong price goes to the Régie, which publishes it.
+blank_issues_enabled: false
+contact_links:
+  - name: Un prix inexact
+    url: https://regieessencequebec.ca/
+    about: Les stations déclarent leurs propres prix à la Régie de l’énergie. Un prix faux se corrige là, à la source.

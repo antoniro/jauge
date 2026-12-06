@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { station } from '../testing/stations'
-import { placeName, stationName, stationWhere, townKey, townName, townOf } from './station'
+import { stalePriceDays, placeName, stationName, stationWhere, townKey, townName, townOf } from './station'
 
 describe("a station's town", () => {
   it('is what its address ends with', () => {
@@ -99,5 +99,20 @@ describe('what a station shows of itself', () => {
       '37 rue Ontario, Notre-Dame-du-Nord',
     )
     expect(stationWhere(station('a', 0, 150, { address: 'sans ville' }))).toBe('sans ville')
+  })
+})
+
+describe('a stale price', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const now = Date.UTC(2026, 11, 5, 12)
+  const changed = (daysAgo: number) => station('a', 0, 150, { changedAt: { R: now - daysAgo * DAY } })
+  it('is one that has not changed for 3 whole days or more', () => {
+    expect(stalePriceDays(changed(2.9), 'R', now)).toBeNull()
+    expect(stalePriceDays(changed(3), 'R', now)).toBe(3)
+    expect(stalePriceDays(changed(9.5), 'R', now)).toBe(9)
+  })
+  it('is not said of a fuel without a price, or a price nobody knows the age of', () => {
+    expect(stalePriceDays(changed(10), 'D', now)).toBeNull()
+    expect(stalePriceDays(station('a', 0, 150), 'R', now)).toBeNull()
   })
 })

@@ -183,6 +183,27 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the address, and at its end a stale price's mark: the address gives way */
+.card-where-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.card-where-line .card-where {
+  min-width: 0;
+}
+/* a stale price: a clock and the days it has not changed, quiet but readable */
+.stale-price {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
 .card-where {
   margin: 1px 0 0;
   font-size: 12px;
@@ -205,6 +226,11 @@
 }
 .station-card[data-open] .card-chevron {
   transform: none;
+}
+/* in dark mode the card's own grey hardly shows on it: the button takes the controls' grey, as the settings button
+   (on a phone; the column's own rules, later, keep theirs) */
+:root[data-theme='dark'] .card-chevron {
+  background: var(--command);
 }
 
 /* how much you save, and the price */
@@ -612,11 +638,38 @@ button.compare-row.better:active {
   font: 750 20px/1 var(--font-num);
   letter-spacing: 0.01em;
 }
-/* "Ma référence" and "Prix inexact ?" */
+/* "Ma référence", and around the position "Partir d'ici"; alone, it takes the whole width */
 .card-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
+}
+/* the narrowest phones: "Ma référence" and "Partir d'ici" side by side, each on one line */
+@media (max-width: 360px) {
+  .card-actions .outline-button {
+    gap: 5px;
+    padding: 0 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+/* "Prix inexact ?", under them: a quiet button, as tall as the others to tap */
+.report-button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 44px;
+  margin-top: -6px;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink-2);
+}
+.report-button:hover {
+  color: var(--ink);
 }
 .outline-button {
   flex: none;

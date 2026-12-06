@@ -27,7 +27,7 @@ A difference between a Station's Posted price and what it actually charges at th
 _Avoid_: Wrong price, app error, bug
 
 **Stale price**:
-A Posted price that has not changed for 3 days or more, which usually means the Station stopped updating it with the Régie.
+A Posted price that has not changed for 3 days or more, counted to when the prices on screen date from, which usually means the Station stopped updating it with the Régie. Cards and list rows mark it with a clock and the days.
 _Avoid_: Old price, outdated price, frozen price
 
 **Out-of-date prices**:
@@ -111,7 +111,7 @@ What the person sees after choosing a Place and before picking a Starting point:
 _Avoid_: Browse mode, explore
 
 **Starting point**:
-Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). On a computer a click in an Overview only selects, and "Partir d'ici" on the Selected station makes it the Starting point. A Station tapped too far from the Position to be the Reference station becomes the Starting point in its town, as if that town had been chosen by hand.
+Where distances and Detour costs are measured from: the person's Position, or, after choosing a Place, the Station they tapped there (which is then also the Reference station). On a computer a click in an Overview only selects, and "Partir d'ici" on the Selected station makes it the Starting point. A Station tapped too far from the Position to be the Reference station becomes the Starting point in its town, as if that town had been chosen by hand; so does any Station whose "Partir d'ici" is used around the Position (one the person drives past anyway).
 _Avoid_: Origin, anchor, home
 
 **Area price**:
@@ -125,6 +125,20 @@ _Avoid_: Neighbourhood (smaller than what is meant), district
 **Place weight**:
 How much a place counts on the map: how many Stations it has, whatever their Fuel type. A Town part weighs the Stations of its town nearer its name than the middle of the town or another part's name. Where two Area prices would overlap, a place with three times the weight of the other (counting 2 more on each side) keeps the space, whatever the prices; from far out, only places heavy enough get an Area price at all.
 _Avoid_: Size, importance, population, known city
+
+## Around the app
+
+**Tour**:
+The few pointers shown over the real screen the first time, one Stop at a time, each lighting up one thing on it ("Revoir la visite" in the settings shows them again). The only instruction text in the app.
+_Avoid_: Onboarding, tutorial, walkthrough, coach marks
+
+**Stop**:
+One pointer of the Tour, about one thing on screen: where to start in an Overview, the Reference station and how to take another, the fill-up, the settings. Each is shown once.
+_Avoid_: Step, slide, hint
+
+**Version**:
+Which build of the app is running: the day of the commit it was built from and that commit's short name, shown in À propos and carried by a problem report.
+_Avoid_: Release, build number
 
 ## On a computer
 

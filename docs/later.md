@@ -2,16 +2,8 @@
 
 Things decided or noticed but not done yet, so they don't get lost. Last updated 2026-12-05. Remove an item when it ships.
 
-## Features already decided
-
-- **Costco setting.** A setting "I have a Costco card", ON by default, with a small info icon (tap/hover) saying Costco gas needs a membership. When off, Costco stations are left out.
-- **Old-price marker.** A small marker on a station whose price hasn't changed for 3 days or more (today only the unfolded chart says "inchangé depuis N jours").
-- **"Start from this station" with a real position.** In a place chosen by hand, "Partir d'ici" already exists. Still open: letting someone who uses their position start from a station they pass anyway (a far reference keeps counting the driving saved by closer stations).
-- **Taller price chart on big computer screens** (was in the computer-layout mockup, not built).
-
 ## Look and wording to polish
 
-- **Consumption setting** ("Moyenne" / "Ville et route"): its look and wording are still the minimal version built with road distances.
 - **Detour line on a card**: it can now say a station is farther but uses less fuel (highway); the wording needs a pass.
 - **Phone cards**: when road distances arrive late and reorder the cards, the cards next to the front one jump instead of sliding.
 - **Computer animations still below 60 fps on a slow laptop**: opening details on a card (~40 fps); picking another station while details are open (18–31 fps, the map's own move); the first frame of a Liste ↔ Fiches switch (~0.4 s).
