@@ -28,7 +28,7 @@ export interface Placed<T> {
 
 /**
  * Which of `items` get their room on the map, clear of what is `taken` already (signs, which nothing moves aside)
- * and of each other; the room of those kept is added to `taken`. `items` come in their usual order, the one that
+ * and of each other, with at least `apart` px between two of them; the room of those kept is added to `taken`. `items` come in their usual order, the one that
  * usually wins first. Where one would overlap some already kept, it takes their room only if it `wins` over every
  * one of them, and they step back. Otherwise it slides aside, up to `upTo` px (`asideFrom`), clear of the signs
  * and of every bubble that wins over it, all in one move from its own spot; where it lands, those in its way that
@@ -47,23 +47,29 @@ export function claimEach<T>(
   wins: (a: T, b: T) => boolean,
   outranks: (a: T, b: T) => boolean = () => false,
   upTo = 0,
+  apart = 0,
 ): Placed<T>[] {
   const home = new Map(items.map((item) => [item, boxOf(item)]))
   /** where each one kept sits */
   const at = new Map<T, Box>()
   let kept: T[] = []
+  /** the room one kept holds against the others: its own and `apart` px of map all around it */
+  const keeps = (item: T) => {
+    const box = at.get(item)!
+    return { x: box.x - apart, y: box.y - apart, width: box.width + 2 * apart, height: box.height + 2 * apart }
+  }
   /** Where `item` can go, given what it `beats`: its own spot, or a short way from it. Null if nowhere. */
   const spotFor = (item: T, beats: (a: T, b: T) => boolean): Box | null => {
     const own = home.get(item)!
-    const inTheWay = kept.filter((other) => overlap(at.get(other)!, own))
+    const inTheWay = kept.filter((other) => overlap(keeps(other), own))
     if (free(taken, own) && inTheWay.every((other) => beats(item, other))) return own
     if (!upTo) return null
-    const stronger = kept.filter((other) => !beats(item, other)).map((other) => at.get(other)!)
+    const stronger = kept.filter((other) => !beats(item, other)).map(keeps)
     const aside = asideFrom([...taken, ...stronger], own, upTo)
     return aside ? { ...own, x: own.x + aside.dx, y: own.y + aside.dy } : null
   }
   const takeRoom = (item: T, room: Box) => {
-    kept = kept.filter((other) => !overlap(at.get(other)!, room))
+    kept = kept.filter((other) => !overlap(keeps(other), room))
     kept.push(item)
     at.set(item, room)
   }

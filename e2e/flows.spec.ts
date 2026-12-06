@@ -1088,25 +1088,33 @@ test.describe('the map', () => {
     },
   )
 
-  // where each solid sign points, remembered on the sign itself, then how far each has moved since
-  const solidSigns = (page: Page) => page.locator('.price-sign:not(.quiet)')
-  const rememberSigns = (page: Page) =>
-    solidSigns(page).evaluateAll((signs) => {
-      for (const sign of signs) {
-        const box = sign.getBoundingClientRect()
-        sign.dataset.was = `${box.left + box.width / 2},${box.bottom}`
-      }
+  /**
+   * What the map shows: its edges (the map writes them down as it moves, west, north, east and south) and where it
+   * is on the page. In a place, before a starting point, the map may hold a single sign: nothing else to measure by.
+   */
+  type View = Record<'west' | 'north' | 'east' | 'south' | 'left' | 'top' | 'width' | 'height', number>
+  const mapView = (page: Page): Promise<View> =>
+    page.locator('.station-map').evaluate((map) => {
+      const [west, north, east, south] = map.dataset.view!.split(',').map(Number)
+      const { left, top, width, height } = map.getBoundingClientRect()
+      return { west, north, east, south, left, top, width, height }
     })
-  const signMoves = (page: Page) =>
-    solidSigns(page).evaluateAll((signs) =>
-      signs
-        .filter((sign) => sign.dataset.was)
-        .map((sign) => {
-          const box = sign.getBoundingClientRect()
-          const [x, y] = sign.dataset.was!.split(',').map(Number)
-          return { from: { x, y }, to: { x: box.left + box.width / 2, y: box.bottom } }
-        }),
-    )
+  /** How the map moved from one view to another: how much closer it is, and where a spot of the screen went. */
+  const moveFrom = (from: View, to: View) => {
+    // north to south, the map stretches the way the base map does (Web Mercator)
+    const down = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
+    return {
+      scale: (from.east - from.west) / (to.east - to.west),
+      now: (spot: { x: number; y: number }) => {
+        const lon = from.west + ((spot.x - from.left) / from.width) * (from.east - from.west)
+        const y = down(from.north) - ((spot.y - from.top) / from.height) * (down(from.north) - down(from.south))
+        return {
+          x: to.left + ((lon - to.west) / (to.east - to.west)) * to.width,
+          y: to.top + ((down(to.north) - y) / (down(to.north) - down(to.south))) * to.height,
+        }
+      },
+    }
+  }
 
   test('releasing the starting point zooms out where the person is looking, without moving across', async ({
     page,
@@ -1124,21 +1132,14 @@ test.describe('the map', () => {
       await page.mouse.dblclick(width - 70, 240)
       await mapAtRest(page)
     }
-    await rememberSigns(page)
+    const before = await mapView(page)
     await page.getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
     await expect(cards(page)).toHaveCount(0)
     await mapAtRest(page)
-    const signs = (await signMoves(page)).sort((a, b) => a.from.x - b.from.x)
-    expect(signs.length).toBeGreaterThan(1)
-    // two signs give how much the map zoomed out, and the one spot that did not move
-    const [a, b] = [signs[0], signs[signs.length - 1]]
-    const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
-    const scale = apart(a.to, b.to) / apart(a.from, b.from)
-    expect(scale).toBeLessThan(0.7)
-    const still = {
-      x: (a.to.x - scale * a.from.x) / (1 - scale),
-      y: (a.to.y - scale * a.from.y) / (1 - scale),
-    }
+    // the map zoomed out, and the middle of what it showed did not move
+    const move = moveFrom(before, await mapView(page))
+    expect(move.scale).toBeLessThan(0.7)
+    const still = move.now(middle)
     expect(Math.abs(still.x - middle.x)).toBeLessThan(6)
     expect(Math.abs(still.y - middle.y)).toBeLessThan(6)
   })
@@ -1149,13 +1150,11 @@ test.describe('the map', () => {
     await expect(frontCard(page)).toContainText('Le meilleur plein')
     await makeReference(page, false, lastRow(page))
     await dragMap(page, { x: width - 30, y: 200 }, { x: width - 130, y: 230 })
-    await rememberSigns(page)
+    const before = await mapView(page)
     await page.getByRole('button', { name: 'Ne plus prendre cette station comme référence' }).click()
     await expect(frontCard(page)).not.toContainText('Ta référence')
     await page.waitForTimeout(300)
-    const signs = await signMoves(page)
-    expect(signs.length).toBeGreaterThan(1)
-    for (const { from, to } of signs) expect(to).toEqual(from)
+    expect(await mapView(page)).toEqual(before)
   })
 
   test('"Ma position" chosen again shows the person again, even after they drove on', async ({ page }) => {
@@ -1227,20 +1226,6 @@ test.describe('the map', () => {
     await expect(map).toHaveAttribute('data-band', 'area')
   })
 
-  /** How the map moved since `rememberSigns`: how much closer it is, and where a spot of the screen went. */
-  const mapMove = async (page: Page) => {
-    const signs = (await signMoves(page)).sort((a, b) => a.from.x - b.from.x)
-    const [a, b] = [signs[0], signs[signs.length - 1]]
-    const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
-    const scale = apart(a.to, b.to) / apart(a.from, b.from)
-    return {
-      scale,
-      now: (spot: { x: number; y: number }) => ({
-        x: a.to.x + scale * (spot.x - a.from.x),
-        y: a.to.y + scale * (spot.y - a.from.y),
-      }),
-    }
-  }
   /** A bubble nothing covers: its name, its price, and its middle on screen. */
   const bubbleInTheClear = (page: Page, kind: 'town' | 'region') =>
     page.locator(`.area-bubble.${kind}:not(.mini)`).evaluateAll((bubbles) => {
@@ -1318,12 +1303,12 @@ test.describe('the map', () => {
       await mapAtRest(page)
       const { width, height } = page.viewportSize()!
       const bubble = await bubbleInTheClear(page, 'region')
-      await rememberSigns(page)
+      const before = await mapView(page)
       await page.mouse.click(bubble.x, bubble.y)
       await expect(map).not.toHaveAttribute('data-band', 'region')
       const prices = page.locator('.price-sign.quiet:not(.mini), .area-bubble.town:not(.mini)')
       await expect(prices.first()).toBeInViewport()
-      const spot = (await mapMove(page)).now(bubble)
+      const spot = moveFrom(before, await mapView(page)).now(bubble)
       expect(spot.x).toBeGreaterThan(420)
       expect(spot.x).toBeLessThan(width)
       expect(spot.y).toBeGreaterThan(0)
@@ -1338,10 +1323,10 @@ test.describe('the map', () => {
     await expect(page.locator('.area-bubble.town:not(.mini)').first()).toBeVisible()
     const { width, height } = page.viewportSize()!
     const bubble = await bubbleInTheClear(page, 'town')
-    await rememberSigns(page)
+    const before = await mapView(page)
     await page.mouse.click(bubble.x, bubble.y)
     await mapAtRest(page)
-    const move = await mapMove(page)
+    const move = moveFrom(before, await mapView(page))
     // clearly closer: the town's stations are no longer one bubble
     expect(move.scale).toBeGreaterThan(2)
     // the place that was tapped is still on screen
@@ -1382,7 +1367,7 @@ test.describe('the map', () => {
     )
     expect(before.length).toBeGreaterThan(2)
     // a slow drag to the left, far enough to push the first bubble well off the screen, the finger still down
-    const far = Math.round(Math.min(...before.map((bubble) => bubble.middle)) + 120)
+    const far = Math.round(Math.min(...before.map((bubble) => bubble.middle)) + 200)
     expect(far).toBeLessThan(width - 40)
     await page.mouse.move(width - 20, 260)
     await page.mouse.down()
@@ -1403,10 +1388,11 @@ test.describe('the map', () => {
     for (const bubble of kept) {
       expect(Math.abs(bubble.moved! + far)).toBeLessThan(30)
     }
-    // none was made again in the meantime
-    expect(during.every((bubble) => bubble.moved != null)).toBe(true)
+    // none was made again in the meantime (one that had no room before may come in as the others leave: it is new)
+    const was = new Set(before.map((bubble) => bubble.text))
+    expect(during.filter((bubble) => was.has(bubble.text)).every((bubble) => bubble.moved != null)).toBe(true)
     // and the ones pushed off the screen left the map while it moved, not once it stopped
-    expect(during.length).toBeLessThan(before.length)
+    expect(before.filter((bubble) => !during.some((now) => now.text === bubble.text)).length).toBeGreaterThan(0)
   })
 
   test('while the app takes the map to a station, the prices step off it, and come back once it is there', async ({
@@ -1447,7 +1433,25 @@ test.describe('the map', () => {
 
   for (const [where, open] of [
     ['around a position, every price shown', openWithPosition],
-    ['in a town seen from further out, with its bubbles', openAtBrossard],
+    [
+      // only the stations with a card have a solid sign: in a place, once a starting point is picked
+      'in a town seen from further out, with its bubbles',
+      async (page: Page) => {
+        await openAtBrossard(page)
+        await mapAtRest(page)
+        await startFrom(page, false, 0)
+        await expect(frontCard(page)).toContainText('Ta référence')
+        await mapAtRest(page)
+        // the map stepped in on it: back out, with the map's own keys, until the town bubbles are shown
+        const map = page.locator('.station-map')
+        await page.locator('.maplibregl-canvas').focus()
+        for (let i = 0; i < 4 && (await map.getAttribute('data-band')) !== 'area'; i++) {
+          await page.keyboard.press('-')
+          await mapAtRest(page)
+        }
+        await expect(map).toHaveAttribute('data-band', 'area')
+      },
+    ],
   ] as const) {
     test(`stations on one spot never pile up over a sign or a bubble: ${where}`, async ({ page }) => {
       await open(page)

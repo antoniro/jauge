@@ -104,6 +104,8 @@ const AREA_MARGIN = 90
  * px: about as far as it reaches.
  */
 const BUBBLE_ASIDE = 48
+/** Town bubbles keep at least this much map between them, in px: packed side by side they covered the whole screen. */
+const BUBBLES_APART = 40
 /** And light tags this far: a tag stands above its station, so it would otherwise appear already inside the screen. */
 const QUIET_MARGIN = 40
 
@@ -632,6 +634,15 @@ export class PriceMap {
     })
     // place names are only known once the map has finished drawing them
     map.on('idle', () => this.reportAway())
+    // What the map shows, as its west, north, east and south edges. The browser tests measure the map's moves by it:
+    // in a place, before a starting point, the map may hold a single sign and nothing else that stays where it is.
+    const noteView = () => {
+      const view = map.getBounds()
+      this.box.dataset.view = [view.getWest(), view.getNorth(), view.getEast(), view.getSouth()].join()
+    }
+    map.on('move', noteView)
+    map.on('resize', noteView)
+    noteView()
 
     const waiting = this.waiting!
     this.waiting = null
@@ -1264,9 +1275,9 @@ export class PriceMap {
 
   /**
    * Area: the lowest price of each town around what the map shows, for the places busy enough at this zoom
-   * (`minWeightAt`). A name is written once (`oneOfEachName`), and where two bubbles would overlap, the clearly
-   * bigger place stays (`outranks`); otherwise one at least 5 ¢ cheaper, otherwise the bigger, or the cheaper of
-   * two alike (`winsOver`). The one that loses, or that a sign would cover, slides aside when a small move clears
+   * (`minWeightAt`). A name is written once (`oneOfEachName`), and where two bubbles would be closer than
+   * `BUBBLES_APART`, the clearly bigger place stays (`outranks`); otherwise one at least 5 ¢ cheaper, otherwise the
+   * bigger, or the cheaper of two alike (`winsOver`). The one that loses, or that a sign would cover, slides aside when a small move clears
    * it (`claimEach`). A bubble that is still wanted is not touched; one whose town now has another lowest price
    * (another zoom step groups it differently) only gets the new price written on it.
    */
@@ -1291,6 +1302,7 @@ export class PriceMap {
         winsOver,
         outranks,
         BUBBLE_ASIDE,
+        BUBBLES_APART,
       )
       wanted = new Map(clear.slice(0, MAX_AREA_BUBBLES).map(({ item }) => [item.key, item]))
     }

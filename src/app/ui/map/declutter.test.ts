@@ -54,6 +54,15 @@ describe('bubbles that would overlap', () => {
   it('give the space to one that wins over the one in its way, which steps back', () => {
     expect(shown([item('town', 0, 1), item('cheap village', 10, 2, ['town'])])).toEqual(['cheap village'])
   })
+  it('keep `apart` px of map between two of them, but not between one and a sign', () => {
+    // 10 px apart
+    const pair = [item('a', 0, 1), item('b', 40, 2)]
+    const spaced = (items: Item[], taken: Box[] = []) =>
+      claimEach(items, wide, taken, wins, () => false, 0, 24).map(({ item }) => item.name)
+    expect(shown(pair)).toEqual(['a', 'b'])
+    expect(spaced(pair)).toEqual(['a'])
+    expect(spaced([item('a', 0, 1)], [{ x: 40, y: 0, width: 30, height: 20 }])).toEqual(['a'])
+  })
   it('give it only when it wins over every one in its way', () => {
     const items = [item('a', 0, 1), item('b', 40, 2), item('c', 25, 3, ['a'])]
     expect(shown(items)).toEqual(['a', 'b'])

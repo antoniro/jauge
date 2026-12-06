@@ -152,7 +152,7 @@
   height: 28px;
   border-radius: 50%;
   font: 700 20px/1 var(--font-num);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .list-row[data-best] .list-row-rank {
   background: var(--accent);

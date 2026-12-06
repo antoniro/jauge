@@ -64,6 +64,33 @@
   gap: 8px;
 }
 
+/* ---------- what floats over the map: Commande, with the inks that read on it ---------- */
+.chip,
+.settings-button,
+.recentre,
+.rail-dots {
+  --ink: var(--on-command);
+  --ink-2: var(--on-command-2);
+  --ink-3: var(--on-command-3);
+  --accent-ink: var(--command-accent);
+  color: var(--ink);
+}
+
+/* Over the map the focus ring has the map, the water or the control's own shadow behind it: a band of Papier between
+   the control and the ring keeps the ring clear of whatever is there */
+.app .chip:focus-visible,
+.app .settings-button:focus-visible,
+.app .recentre:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    var(--shadow-control);
+}
+.app .search-here:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    var(--shadow-2);
+}
+
 /* ---------- chip: one value and a small arrow; it opens the choice. The place, and on a phone the fuel ---------- */
 .chip {
   position: relative;
@@ -73,7 +100,7 @@
   height: 40px;
   padding: 0 10px 0 11px;
   border-radius: 999px;
-  background: var(--control);
+  background: var(--command);
   box-shadow: var(--shadow-control);
   font-size: 14px;
   font-weight: 550;
@@ -197,7 +224,6 @@
   display: flex;
   padding: 4px;
   background: var(--surface-2);
-  box-shadow: none;
 }
 .fuel-menu .fuel-option {
   flex: auto;
@@ -216,7 +242,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--control);
+  background: var(--command);
   box-shadow: var(--shadow-control);
   color: var(--ink);
   transition: transform 0.18s var(--spring);
@@ -237,7 +263,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--control);
+  background: var(--command);
   box-shadow: var(--shadow-control);
   color: var(--ink);
 }
@@ -263,8 +289,6 @@
   display: inline-flex;
   padding: 3px;
   border-radius: 999px;
-  background: var(--control);
-  box-shadow: var(--shadow-control);
 }
 .fuel-option {
   position: relative;
