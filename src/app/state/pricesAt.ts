@@ -7,8 +7,11 @@ import { stalePriceDays } from '../domain/station'
 /** When the prices on screen date from (milliseconds); 0 while there are none. */
 export const PricesAt = createContext(0)
 
-/** The days a station's price for this fuel has not changed, when it is stale; null otherwise. */
-export function useStalePrice(station: Station, fuel: Fuel) {
+/** How many days a station's price for a fuel has not changed, when it is stale; null otherwise. For a whole list. */
+export function useStaleDays() {
   const pricesAt = useContext(PricesAt)
-  return pricesAt ? stalePriceDays(station, fuel, pricesAt) : null
+  return (station: Station, fuel: Fuel) => (pricesAt ? stalePriceDays(station, fuel, pricesAt) : null)
 }
+
+/** The same, for one station. */
+export const useStalePrice = (station: Station, fuel: Fuel) => useStaleDays()(station, fuel)

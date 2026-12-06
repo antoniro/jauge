@@ -3,18 +3,18 @@
 // out for the phone's list sheet, where a tap on a row picks its station; the column of a wide screen has its own
 // (wide/ColumnList), where a click only selects it.
 import { motion, useReducedMotion } from 'motion/react'
-import { fmtDistance, fmtPrice, stalePriceWords, signedCents } from '../domain/format'
+import { fmtDistance, fmtPrice, signedCents } from '../domain/format'
 import type { RankingShown, Shown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import type { Fuel, Station } from '../domain/station'
-import { useStalePrice } from '../state/pricesAt'
+import { useStaleDays } from '../state/pricesAt'
 import { stationName, stationWhere, townOf } from '../domain/station'
 import { BrandBadge } from './BrandBadge'
 import { clamp } from './clamp'
 import { SPRING, STILL } from './motion'
 import { Odometer } from './Odometer'
 import { StalePrice } from './StalePrice'
-import { LIVE_ROWS, rankedRowName } from './rows'
+import { LIVE_ROWS, rankedRowName, staleWords } from './rows'
 
 interface Props {
   fuel: Fuel
@@ -134,73 +134,22 @@ export function RoadCredit({ shown }: { shown: Shown }) {
   )
 }
 
-/** A row of an overview on a phone: a tap starts from its station. */
-function PlainRowButton({
-  station,
-  fuel,
-  best,
-  onPick,
-  children,
-}: {
-  station: Station
-  fuel: Fuel
-  best: boolean
-  onPick: (id: string) => void
-  children: React.ReactNode
-}) {
-  const stale = useStalePrice(station, fuel)
-  return (
-    <button
-      className="list-row plain"
-      data-best={best || undefined}
-      onClick={() => onPick(station.id)}
-      aria-label={`${stationName(station)}, ${stationWhere(station)}, ${fmtPrice(station.prices[fuel]!)} cents le litre${stale == null ? '' : ` (${stalePriceWords(stale).toLowerCase()})`}. Partir de cette station`}
-    >
-      {children}
-    </button>
-  )
-}
-
-/** A ranked row on a phone: a tap shows its station, a tap on the one in front unfolds its card. */
-function RankedRowButton({
-  ranked,
-  rank,
-  fuel,
-  on,
-  onClick,
-  children,
-}: {
-  ranked: Ranked
-  rank: number
-  fuel: Fuel
-  on: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  const stale = useStalePrice(ranked.station, fuel)
-  return (
-    <button
-      className="list-row"
-      data-on={on || undefined}
-      data-best={rank === 1 || undefined}
-      data-ref={ranked.isReference || undefined}
-      onClick={onClick}
-      aria-label={`${rankedRowName(ranked, rank, stale)}. Voir sur la carte`}
-    >
-      {children}
-    </button>
-  )
-}
-
 export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props) {
   const spring = useReducedMotion() ? STILL : SPRING
+  // a stale price is said in a row's name too: the mark under its name is not read out
+  const staleDays = useStaleDays()
   let rows: React.ReactNode = null
   if (shown.kind === 'overview') {
     rows = shown.stations.map((station, i) => (
       <li key={station.id}>
-        <PlainRowButton station={station} fuel={fuel} best={i === 0} onPick={onPick}>
+        <button
+          className="list-row plain"
+          data-best={i === 0 || undefined}
+          onClick={() => onPick(station.id)}
+          aria-label={`${stationName(station)}, ${stationWhere(station)}, ${fmtPrice(station.prices[fuel]!)} cents le litre${staleWords(staleDays(station, fuel))}. Partir de cette station`}
+        >
           <OverviewRow station={station} rank={i + 1} fuel={fuel} />
-        </PlainRowButton>
+        </button>
       </li>
     ))
   }
@@ -209,15 +158,16 @@ export function StationList({ fuel, shown, selectedId, onPick, onUnfold }: Props
       const { id } = ranked.station
       return (
         <motion.li key={id} layout={i < LIVE_ROWS ? 'position' : false} transition={spring}>
-          <RankedRowButton
-            ranked={ranked}
-            rank={i + 1}
-            fuel={fuel}
-            on={id === selectedId}
+          <button
+            className="list-row"
+            data-on={id === selectedId || undefined}
+            data-best={i === 0 || undefined}
+            data-ref={ranked.isReference || undefined}
             onClick={() => (id === selectedId ? onUnfold() : onPick(id))}
+            aria-label={`${rankedRowName(ranked, i + 1, staleDays(ranked.station, fuel))}. Voir sur la carte`}
           >
             <RankedRow ranked={ranked} rank={i + 1} shown={shown} fuel={fuel} />
-          </RankedRowButton>
+          </button>
         </motion.li>
       )
     })

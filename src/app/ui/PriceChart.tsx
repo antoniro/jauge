@@ -1,12 +1,13 @@
 // The price chart of an unfolded card: what a station charged for one fuel over the last 7 or 30 days.
 // A smooth line: flat while the price holds, a soft ramp at each change, the area fading out underneath, a bold dot
 // for "now". Every change shows, several in one day included. Slide along it to read the price at any moment.
-import { useEffect, useId, useState } from 'react'
+import { useContext, useEffect, useId, useState } from 'react'
 import { loadHistory } from '../data/source'
 import { fmtPrice } from '../domain/format'
 import type { Change } from '../domain/history'
 import { priceAt, priceLine } from '../domain/history'
 import type { Fuel, Station } from '../domain/station'
+import { PricesAt } from '../state/pricesAt'
 import { linePath } from './chartLine'
 import { clamp } from './clamp'
 import { WIDE_FROM } from './layout'
@@ -54,14 +55,23 @@ function startOfDay(t: number) {
   return day.getTime()
 }
 
-/** What is said beside the period switch: how young the history is, or how long the price has held. */
-function caption(knownFrom: number | undefined, lastChange: number | undefined, from: number, now: number) {
+/**
+ * What is said beside the period switch: how young the history is, or how long the price has held. Whole days are
+ * counted to when the prices date from (`pricesAt`), as the mark of a stale price is, so the two always agree.
+ */
+function caption(
+  knownFrom: number | undefined,
+  lastChange: number | undefined,
+  from: number,
+  now: number,
+  pricesAt: number,
+) {
   if (knownFrom == null || lastChange == null) return ''
   if (knownFrom > from) return `depuis le ${dayMonth.format(knownFrom)}`
   const ago = now - lastChange
   if (ago < HOUR) return `changé il y a ${Math.max(1, Math.round(ago / MINUTE))} min`
   if (ago < DAY) return `changé il y a ${Math.round(ago / HOUR)} h`
-  const days = Math.floor(ago / DAY)
+  const days = Math.floor(((pricesAt || now) - lastChange) / DAY)
   return `inchangé depuis ${days} ${days > 1 ? 'jours' : 'jour'}`
 }
 
@@ -81,6 +91,7 @@ export function PriceChart({ station, fuel, inView }: Props) {
   /** the moment under the finger, while sliding along the line */
   const [reading, setReading] = useState<number | null>(null)
 
+  const pricesAt = useContext(PricesAt)
   const plotHeight = useTallWindow() ? PLOT_HEIGHT.tall : PLOT_HEIGHT.usual
   const bottom = PLOT.top + plotHeight
   const height = bottom + FOOT_BELOW
@@ -142,7 +153,7 @@ export function PriceChart({ station, fuel, inView }: Props) {
         />
         <p aria-live="off">
           {reading == null ? (
-            caption(line[0]?.at, changes?.findLast((change) => change.price != null)?.at, from, now)
+            caption(line[0]?.at, changes?.findLast((change) => change.price != null)?.at, from, now, pricesAt)
           ) : (
             <>
               <b>{fmtPrice(priceAt(line, reading) ?? price)}</b>{' '}

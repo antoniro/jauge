@@ -192,9 +192,10 @@ describe('"Partir d\'ici" around a position', () => {
 
 describe('a starting point in a place', () => {
   it('left out of the stations (no Costco card) gives the overview, and does not come back with the station', () => {
-    const started = screenAt({ ...atPlace, startId: 'near' })
+    const started = screenAt({ ...atPlace, startId: 'near' }, { unfolded: true })
     const without = stations.filter((s) => s.id !== 'near')
-    expect(on.forgetMissingStart(started, without).looking).toEqual(atPlace)
+    // its card, open in front, folds rather than become another station's
+    expect(on.forgetMissingStart(started, without)).toMatchObject({ looking: atPlace, unfolded: false })
     // still there, without the fuel chosen: kept, for when that fuel comes back
     const unpriced = stations.map((s) => (s.id === 'near' ? { ...s, prices: {} } : s))
     expect(on.forgetMissingStart(started, unpriced)).toBe(started)

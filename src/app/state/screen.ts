@@ -84,7 +84,7 @@ export function forgetUnpricedPick(screen: Screen, stations: Station[], fuel: Fu
   const { looking } = screen
   if (looking.at !== 'position' || looking.referenceId == null || stations.length === 0) return screen
   if (stations.find((s) => s.id === looking.referenceId)?.prices[fuel] != null) return screen
-  return { ...screen, looking: { ...looking, referenceId: null } }
+  return { ...letGoInFront(screen), looking: { ...looking, referenceId: null } }
 }
 
 /**
@@ -96,8 +96,14 @@ export function forgetMissingStart(screen: Screen, stations: Station[]): Screen 
   const { looking } = screen
   if (looking.at !== 'place' || looking.startId == null || stations.length === 0) return screen
   if (stations.some((s) => s.id === looking.startId)) return screen
-  return { ...screen, looking: { ...looking, startId: null } }
+  return { ...letGoInFront(screen), looking: { ...looking, startId: null } }
 }
+
+/**
+ * The station forgotten was the one in front when nothing else is selected (the picked reference, the starting
+ * point): an open card folds rather than silently become another station's.
+ */
+const letGoInFront = (screen: Screen): Screen => (screen.selectedId == null ? { ...screen, unfolded: false } : screen)
 
 /**
  * A selected station that lost its price for the fuel chosen (new prices without it) is let go at once, and its card

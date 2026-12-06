@@ -3,20 +3,19 @@
 // of a place, by posted price, and the selected row offers to start from its station.
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { memo, useContext, useRef } from 'react'
-import { fmtMoney, fmtPrice, stalePriceWords } from '../../domain/format'
+import { memo, useRef } from 'react'
+import { fmtMoney, fmtPrice } from '../../domain/format'
 import type { Shown } from '../../domain/looking'
 import { fillCents } from '../../domain/ranking'
-import type { Fuel, Station } from '../../domain/station'
-import { stalePriceDays, stationName, stationWhere } from '../../domain/station'
+import { stationName, stationWhere } from '../../domain/station'
 import { pointed } from '../../state/pointed'
-import { PricesAt } from '../../state/pricesAt'
+import { useStaleDays } from '../../state/pricesAt'
 import type { Settings } from '../../state/settings'
 import type { Actions } from '../../state/useScreen'
 import { IconDown, IconPinMark } from '../icons'
 import { SPRING, STILL } from '../motion'
 import { Odometer } from '../Odometer'
-import { LIVE_ROWS, listedIn, rankedRowName } from '../rows'
+import { LIVE_ROWS, listedIn, rankedRowName, staleWords } from '../rows'
 import { OverviewRow, RankedRow, RoadCredit } from '../StationList'
 import { OverviewDetails, RankedDetails } from './RowDetails'
 import { Unfold } from './Unfold'
@@ -56,12 +55,7 @@ export const ColumnList = memo(function ColumnList({
   useSkippedSize(rows, '--row-size', (li) => !li.matches('[data-on], [data-open], [data-kept]'))
   /** the row's place in the list: the selected one is raised, and its price on the map lights up with the row */
   // a stale price is said in a row's name too: the mark under its name is not read out
-  const pricesAt = useContext(PricesAt)
-  const staleDays = (station: Station, fuel: Fuel) => (pricesAt ? stalePriceDays(station, fuel, pricesAt) : null)
-  const staleWords = (station: Station, fuel: Fuel) => {
-    const days = staleDays(station, fuel)
-    return days == null ? '' : ` (${stalePriceWords(days).toLowerCase()})`
-  }
+  const staleDays = useStaleDays()
   const place = (id: string) => ({
     'data-row': id,
     'data-on': id === activeId || undefined,
@@ -116,7 +110,7 @@ export const ColumnList = memo(function ColumnList({
                   className="list-row plain"
                   {...row(id)}
                   data-best={i === 0 || undefined}
-                  aria-label={`${i + 1}. ${stationName(station)}, ${stationWhere(station)}, ${fmtPrice(price)} cents le litre${staleWords(station, fuel)}`}
+                  aria-label={`${i + 1}. ${stationName(station)}, ${stationWhere(station)}, ${fmtPrice(price)} cents le litre${staleWords(staleDays(station, fuel))}`}
                 >
                   <OverviewRow station={station} rank={i + 1} fuel={fuel} />
                 </button>

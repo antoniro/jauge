@@ -299,7 +299,6 @@ A window 1200 px wide or more gets its own layout ([ADR 0010](../adr/0010-on-a-c
 ## Not designed yet
 
 - Empty and error screens (the mascot Gazou belongs here). Loading is the map's gauge (DESIGN.md, "Motion, in general").
-- A stale price marker (a posted price unchanged for three days or more).
 - The English wording.
 - The privacy note.
 - Pull to refresh.
@@ -317,6 +316,5 @@ The app started from the mockups and is replacing their stand-ins one by one. St
 | "Y aller" opens Google Maps directly | Asks once which app |
 | If our data cannot be reached, the app shows the copy shipped with the site and says when its prices date from | Falls back to the Régie's own feed |
 | Road distances ignore turns (a left turn costs nothing) and ferries, and know the roads only a little past Quebec's border | Turn costs; roads farther outside Quebec |
-| The town and highway consumption control is a stand-in | Its designed version |
 
 Already replaced: the 26 banners whose logo we have show it and every other station a plain pump, prices come from our collector, the price chart draws recorded changes, nothing is ranked from an invented position, a computer gets its own layout, the route app and theme settings do what they say, and distances are by road instead of the straight line × 1.3.

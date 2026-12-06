@@ -656,6 +656,7 @@ button.compare-row.better:active {
 }
 /* "Prix inexact ?", under them: a quiet button, as tall as the others to tap */
 .report-button {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;

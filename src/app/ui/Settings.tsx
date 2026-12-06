@@ -226,7 +226,8 @@ export function Settings({ settings, onChange, onFuel, onReplay }: Props) {
             </div>
             <ConsumptionStepper value={consumption} onChange={(n) => onChange({ consumption: n })} />
             <p className="settings-note">
-              Soit {oneDecimal.format(used.city)} en ville et {oneDecimal.format(used.highway)} sur l’autoroute.
+              Soit {oneDecimal.format(used.city)} L/100&nbsp;km en ville et {oneDecimal.format(used.highway)}{' '}
+              L/100&nbsp;km sur l’autoroute.
             </p>
           </>
         )}

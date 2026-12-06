@@ -5,13 +5,14 @@ import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode, RefObject } from 'react'
 import type { RouteApp } from '../domain/directions'
 import { directionsUrl } from '../domain/directions'
-import { fmtDistance, fmtKm, fmtPrice, signedCents } from '../domain/format'
+import { fmtDistance, fmtKm, fmtPrice, signedCents, stalePriceWords } from '../domain/format'
 import type { RankingShown } from '../domain/looking'
 import type { Ranked } from '../domain/ranking'
 import { referenceVerdict } from '../domain/ranking'
 import type { Station } from '../domain/station'
 import { stationName, stationWhere } from '../domain/station'
 import type { Settings } from '../state/settings'
+import { useStalePrice } from '../state/pricesAt'
 import type { Actions } from '../state/useScreen'
 import { BrandBadge } from './BrandBadge'
 import { IconBack, IconCheckSmall, IconCloseSmall, IconDown, IconGo, IconPin, IconRight } from './icons'
@@ -220,6 +221,8 @@ export function StationCard({
     act()
   }
   const focusable = live ? 0 : -1
+  /** a stale price: marked under the name, and said in the name row's own name, which hides the mark */
+  const stale = useStalePrice(station, settings.fuel)
   const goToStation = column?.onStation ?? actions.select
 
   // The answer in large type. On any station: how much less (−) or more (+) you pay for the whole fill-up; the
@@ -343,7 +346,7 @@ export function StationCard({
           role: 'button',
           tabIndex: focusable,
           'aria-expanded': open,
-          'aria-label': `${stationName(station)}, ${stationWhere(station)}. ${open ? 'Replier' : 'Voir les détails'}`,
+          'aria-label': `${stationName(station)}, ${stationWhere(station)}${stale == null ? '' : `. ${stalePriceWords(stale)}`}. ${open ? 'Replier' : 'Voir les détails'}`,
           onClick: inFront(toggle),
           onKeyDown: (e: React.KeyboardEvent) => {
             if (e.key !== 'Enter' && e.key !== ' ') return
