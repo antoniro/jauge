@@ -1,9 +1,14 @@
 {
-  "generatedAt": "2026-12-11T20:15:00Z",
+  "generatedAt": "2026-12-11T20:20:00Z",
   "since": "2026-11-26T20:25:00Z",
   "stations": 2489,
-  "changes": 140,
+  "changes": 30,
   "skipped": [
+    {
+      "name": "Gaz-Bar St-Amand (9437-0228 Québec inc.)",
+      "address": "420 route 132, Saint-Moïse",
+      "reason": "no usable position"
+    },
     {
       "name": "Hub Régie",
       "address": "500 Boul. René-Lévesque Ouest, Montréal",
