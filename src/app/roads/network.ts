@@ -3,6 +3,7 @@
 //
 // Runs in the worker (worker.ts) and in the build script (scripts/roads/build.mjs), which is why it imports with
 // file extensions and nothing from the rest of the app.
+import type { Trip, TripAsk, Leg } from './messages.ts'
 import type { RawTile } from './tile.ts'
 import { CLASS_MASK, FIRST_STREET_CLASS, HIGHWAY, ONEWAY, UNITS, chordM, neighbour, tileKey } from './tile.ts'
 
@@ -87,28 +88,7 @@ export function assemble(tiles: RawTile[]): Network {
     if (w >= 0) len[e] += Math.round(chordM(lat[u], lon[u], lat[w], lon[w]))
   }
 
-  // the moves: along each edge, and back unless it is one-way
-  const off = new Uint32Array(V + 1)
-  for (let e = 0; e < E; e++) {
-    if (ev[e] < 0) continue
-    off[eu[e] + 1]++
-    if (!(flags[e] & ONEWAY)) off[ev[e] + 1]++
-  }
-  for (let v = 0; v < V; v++) off[v + 1] += off[v]
-  const fill = off.slice(0, V)
-  const to = new Int32Array(off[V])
-  const eid = new Int32Array(off[V])
-  for (let e = 0; e < E; e++) {
-    if (ev[e] < 0) continue
-    let k = fill[eu[e]]++
-    to[k] = ev[e]
-    eid[k] = e
-    if (!(flags[e] & ONEWAY)) {
-      k = fill[ev[e]]++
-      to[k] = eu[e]
-      eid[k] = e
-    }
-  }
+  const { off, to, eid } = moves(V, eu, ev, flags)
 
   const cells = new Map<number, number[]>()
   for (let e = 0; e < E; e++) {
@@ -126,6 +106,34 @@ export function assemble(tiles: RawTile[]): Network {
       }
   }
   return { V, lat, lon, border: Uint32Array.from(borders), E, eu, ev, len, flags, rate, off, to, eid, firstEdge, cells }
+}
+
+function moves(V: number, eu: Int32Array, ev: Int32Array, flags: Uint8Array) {
+  const E = eu.length
+  // the moves: along each edge, and back unless it is one-way
+  const off = new Uint32Array(V + 1)
+  for (let e = 0; e < E; e++) {
+    if (ev[e] < 0 || eu[e] < 0) continue
+    off[eu[e] + 1]++
+    if (!(flags[e] & ONEWAY)) off[ev[e] + 1]++
+  }
+  for (let v = 0; v < V; v++) off[v + 1] += off[v]
+  const fill = off.slice(0, V)
+  const to = new Int32Array(off[V])
+  const eid = new Int32Array(off[V])
+  for (let e = 0; e < E; e++) {
+    if (ev[e] < 0 || eu[e] < 0) continue
+    let k = fill[eu[e]]++
+    to[k] = ev[e]
+    eid[k] = e
+    if (!(flags[e] & ONEWAY)) {
+      k = fill[ev[e]]++
+      to[k] = eu[e]
+      eid[k] = e
+    }
+  }
+
+  return { off, to, eid }
 }
 
 /** A point put on the road: edge `e`, `t` of the way from its first end to its second, `offM` metres from the point. */
@@ -203,7 +211,65 @@ const U_TURN_M = 500
  * A station on a one-way service road (its own lane) is reached from either end: people drive in from the street.
  */
 export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (Reached | null)[] {
+  return search(net, start, targets).map((r) => r && { km: r.km, highwayKm: r.highwayKm })
+}
+
+/** Stops past this detour never appear in the UI (max selectable is 30 min), so skip tracing their paths. */
+const MAX_STOP_PATH_MIN = 35
+/** Simplification tolerance for stop paths, in degrees (~25 m): keeps every real turn while trimming straight highway nodes. */
+const PATH_TOLERANCE_DEG = 0.00025
+
+function trace(net: Network, previous: Int32Array, start: number, reverse: boolean): [number, number][] {
+  const out: [number, number][] = []
+  for (let v = start; v >= 0; v = previous[v]) out.push([net.lon[v] / UNITS, net.lat[v] / UNITS])
+  if (reverse) out.reverse()
+  return out
+}
+
+function simplify(points: [number, number][], eps: number): [number, number][] {
+  if (points.length <= 2) return points
+  const keep = new Uint8Array(points.length)
+  keep[0] = 1
+  keep[points.length - 1] = 1
+  const eps2 = eps * eps
+  const stack: [number, number][] = [[0, points.length - 1]]
+  while (stack.length) {
+    const [a, b] = stack.pop()!
+    const [ax, ay] = points[a]
+    const [bx, by] = points[b]
+    const dx = bx - ax
+    const dy = by - ay
+    const len2 = dx * dx + dy * dy
+    let best = -1
+    let maxD2 = eps2
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = points[i]
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0
+      const ex = px - (ax + t * dx)
+      const ey = py - (ay + t * dy)
+      const d2 = ex * ex + ey * ey
+      if (d2 > maxD2) {
+        maxD2 = d2
+        best = i
+      }
+    }
+    if (best >= 0) {
+      keep[best] = 1
+      stack.push([a, best], [best, b])
+    }
+  }
+  return points.filter((_, i) => keep[i])
+}
+
+interface SearchTrace {
+  previous: Int32Array
+  via: Int32Array
+}
+
+/** A trip uses the same search twice, keeping the predecessor tree so both the direct route and each stop's route can be drawn. */
+function search(net: Network, start: Snap, targets: (Snap | null)[], trip?: SearchTrace): (Leg | null)[] {
   const { V, eu, ev, len, flags, rate, off, to, eid } = net
+  const previous = trip?.previous
   const time = (e: number) => len[e] / rate[e]
   const cost = new Float64Array(V).fill(Infinity)
   const dist = new Float64Array(V)
@@ -235,7 +301,10 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
       if (ev[t.e] >= 0) wanted.add(ev[t.e])
     }
   let left = wanted.size
-  const borderAt = new Set(net.border)
+  // Trips compare only drives on the Quebec network. For nearby searches we still withhold
+  // a distance if a shortcut outside the network could be quicker.
+  const border = trip ? new Uint32Array(0) : net.border
+  const borderAt = new Set(border)
   const borders: number[] = []
   while (heap.size && left) {
     const u = heap.pop()
@@ -248,6 +317,7 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
       const e = eid[k]
       const c = cost[u] + time(e)
       if (c < cost[v]) {
+        if (previous) previous[v] = u
         cost[v] = c
         dist[v] = dist[u] + len[e]
         fast[v] = fast[u] + len[e] * isFast(e)
@@ -259,7 +329,7 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
   // The soonest a route could come back into the area at each border junction `c`, having left it at another one
   // `b` it reached: out there it is counted at the fastest speed there is, in a straight line. Out and straight back
   // in (the other side of a divided road) is a U-turn, not a way around.
-  const back = Array.from(net.border, (c) => {
+  const back = Array.from(border, (c) => {
     let soonest = Infinity
     for (const b of borders) {
       const outM = chordM(net.lat[b], net.lon[b], net.lat[c], net.lon[c])
@@ -272,19 +342,20 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
    * at least what our own route gains between that junction and `at` (or the straight line, whichever is longer).
    */
   const outsideFaster = (best: number, at: number) =>
-    net.border.some((c, i) => {
+    border.some((c, i) => {
       const on = Math.max(chordM(net.lat[c], net.lon[c], net.lat[at], net.lon[at]) / TOP_KMH, best - cost[c])
       return back[i] + on < best
     })
 
-  return targets.map((target) => {
+  return targets.map((target, i) => {
     if (!target) return null
     const e = target.e
-    const twoWay = !(flags[e] & ONEWAY) || (flags[e] & CLASS_MASK) === SERVICE_CLASS
-    let best = { cost: Infinity, m: 0, fastM: 0 }
+    const twoWay = !(flags[e] & ONEWAY) || (!trip && (flags[e] & CLASS_MASK) === SERVICE_CLASS)
+    let best = { via: -1, cost: Infinity, m: 0, fastM: 0 }
     const via = (v: number, part: number) => {
       const c = cost[v] + time(e) * part
-      if (c < best.cost) best = { cost: c, m: dist[v] + len[e] * part, fastM: fast[v] + len[e] * part * isFast(e) }
+      if (c < best.cost)
+        best = { via: v, cost: c, m: dist[v] + len[e] * part, fastM: fast[v] + len[e] * part * isFast(e) }
     }
     via(eu[e], target.t)
     // against a one-way only from its very end: the station is at that junction
@@ -293,11 +364,13 @@ export function measure(net: Network, start: Snap, targets: (Snap | null)[]): (R
     if (e === s && (target.t >= start.t || twoWay)) {
       const part = Math.abs(target.t - start.t)
       if (time(e) * part < best.cost)
-        best = { cost: time(e) * part, m: len[e] * part, fastM: len[e] * part * isFast(e) }
+        best = { via: -1, cost: time(e) * part, m: len[e] * part, fastM: len[e] * part * isFast(e) }
     }
     if (best.cost === Infinity) return null
     if (outsideFaster(best.cost, net.eu[e])) return null
-    return { km: best.m / 1000, highwayKm: best.fastM / 1000 }
+    if (trip) trip.via[i] = best.via
+    // Edge cost is metres divided by km/h.
+    return { km: best.m / 1000, highwayKm: best.fastM / 1000, minutes: (best.cost * 60) / 1000 }
   })
 }
 
@@ -316,7 +389,15 @@ export function measureFrom(
   stations: { id: string; lat: number; lon: number }[],
   matches: Matches | null,
 ): (Reached | null)[] | null {
-  const targets = stations.map(({ id, lat, lon }): Snap | null => {
+  const targets = stationSnaps(net, stations, matches)
+  const own = stations.findIndex((s) => s.lat === from.lat && s.lon === from.lon)
+  const start = targets[own] ?? snap(net, from)
+  if (!start || start.offM > OFF_ROAD_M) return null
+  return measure(net, start, targets)
+}
+
+function stationSnaps(net: Network, stations: TripAsk['stations'], matches: Matches | null) {
+  return stations.map(({ id, lat, lon }): Snap | null => {
     const match = matches?.[id]
     if (match && match[3] === lat && match[4] === lon) {
       const first = net.firstEdge.get(match[0])
@@ -325,10 +406,59 @@ export function measureFrom(
     const at = snap(net, { lat, lon })
     return at && at.offM <= OFF_ROAD_M ? at : null
   })
-  const own = stations.findIndex((s) => s.lat === from.lat && s.lon === from.lon)
-  const start = targets[own] ?? snap(net, from)
-  if (!start || start.offM > OFF_ROAD_M) return null
-  return measure(net, start, targets)
+}
+
+/** All stops in two searches, even on divided highways. Reading the roads backwards from the destination gives
+ * the station-to-destination legs, including which end of a one-way the driver may leave from. */
+export function routeTrip(net: Network, { from, end, stations }: TripAsk, matches: Matches | null): Trip | null {
+  const targets = stationSnaps(net, stations, matches)
+  const endpoint = (p: LatLon) => targets[stations.findIndex((s) => s.lat === p.lat && s.lon === p.lon)] ?? snap(net, p)
+  const start = endpoint(from)
+  const finish = endpoint(end)
+  if (!start || !finish || start.offM > OFF_ROAD_M || finish.offM > OFF_ROAD_M) return null
+  const forwardTrace: SearchTrace = {
+    previous: new Int32Array(net.V).fill(-1),
+    via: new Int32Array(targets.length + 1).fill(-1),
+  }
+  const [direct, ...out] = search(net, start, [finish, ...targets], forwardTrace)
+  if (!direct) return null
+  const startPoint: [number, number] = [from.lon, from.lat]
+  const endPoint: [number, number] = [end.lon, end.lat]
+  const path: Trip['path'] = [startPoint, ...trace(net, forwardTrace.previous, forwardTrace.via[0], true), endPoint]
+
+  const reverse = { ...net, eu: net.ev, ev: net.eu, ...moves(net.V, net.ev, net.eu, net.flags) }
+  const flip = (s: Snap) => ({ ...s, t: 1 - s.t })
+  const backTrace: SearchTrace = {
+    previous: new Int32Array(net.V).fill(-1),
+    via: new Int32Array(targets.length).fill(-1),
+  }
+  const back = search(
+    reverse,
+    flip(finish),
+    targets.map((t) => t && flip(t)),
+    backTrace,
+  )
+  const stops: Trip['stops'] = []
+  stations.forEach(({ id, lat, lon }, i) => {
+    const to = out[i],
+      onward = back[i]
+    if (!to || !onward) return
+    let stopPath: [number, number][] | undefined
+    if (to.minutes + onward.minutes - direct.minutes <= MAX_STOP_PATH_MIN) {
+      const stationPoint: [number, number] = [lon, lat]
+      const leg1 = simplify(
+        [startPoint, ...trace(net, forwardTrace.previous, forwardTrace.via[i + 1], true), stationPoint],
+        PATH_TOLERANCE_DEG,
+      )
+      const leg2 = simplify(
+        [stationPoint, ...trace(net, backTrace.previous, backTrace.via[i], false), endPoint],
+        PATH_TOLERANCE_DEG,
+      )
+      stopPath = [...leg1, ...leg2.slice(1)]
+    }
+    stops.push({ id, to, onward, ...(stopPath ? { path: stopPath } : {}) })
+  })
+  return { direct, path, stops }
 }
 
 /** A binary min-heap of junctions by cost. */

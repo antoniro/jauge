@@ -127,6 +127,7 @@ export interface WideProps extends LayoutProps {
   report: Reported | null
   locating: boolean
   onSettingsChange: ChangeSettings
+  onTrip: () => void
   /** "Revoir la visite", in the settings */
   onReplay: () => void
 }
@@ -307,7 +308,13 @@ export function WideLayout(props: WideProps) {
             opener={opener('.place-chip')}
             closesAway
           >
-            <PlaceSearch towns={towns} locating={locating} onTown={actions.lookAtPlace} onMyPosition={actions.locate} />
+            <PlaceSearch
+              onTrip={props.onTrip}
+              towns={towns}
+              locating={locating}
+              onTown={actions.lookAtPlace}
+              onMyPosition={actions.locate}
+            />
           </Popover>
         </div>
         <div className="wide-controls-end">

@@ -38,6 +38,11 @@ function wordsOf(stop: Stop, wide: boolean): Words {
         title: 'Ta station de référence',
         body: `Jauge compare chaque station à ta référence dans un rayon donné (qui peut être modifié dans les réglages). Pour changer de référence, ouvre les détails d’une station et ${tap} le bouton « Ma référence ».`,
       }
+    case 'trip':
+      return {
+        title: 'Changer d’endroit ou planifier un trajet',
+        body: `Pour voir les prix ailleurs, ${tap} ce bouton. Tu y trouveras aussi « Sur mon trajet » : dis où tu vas, et Jauge trouve l’arrêt qui te fait vraiment économiser sur ta route, détour compris.`,
+      }
     case 'fill':
       return {
         title: 'Ton plein',
@@ -70,12 +75,14 @@ function targetOf(stop: Stop, wide: boolean): HTMLElement | null {
         reference: listed
           ? ['.column-list .list-row[data-ref]']
           : ['.column-rail .station-card[data-on][data-ref]', '.column-rail .station-card[data-on] .compare-row'],
+        trip: ['.wide-controls .place-chip'],
         fill: ['.wide-controls .fuel-chip'],
         settings: ['.wide-controls .settings-button'],
       }
     : {
         prices: ['.list-head'],
         reference: ['.card-rail .station-card[data-on][data-ref]', '.card-rail .station-card[data-on] .compare-row'],
+        trip: ['.top-controls .place-chip'],
         fill: ['.top-controls .fuel-chip'],
         settings: ['.top-controls .settings-button'],
       }

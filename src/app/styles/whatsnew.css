@@ -1,0 +1,210 @@
+/* "Nouveauté": something added to Jauge, told once in a small panel: a drawing of it, a few words, and the way in.
+   A panel in the middle of a computer's window; on a phone, a sheet standing on the bottom edge. */
+
+.news {
+  --pad: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  margin: auto;
+  width: min(420px, 100%);
+  max-width: 100%;
+  max-height: 92dvh;
+  border: 0;
+  padding: 0;
+  border-radius: 28px;
+  box-shadow: var(--shadow-2);
+  overscroll-behavior: contain;
+}
+.news::backdrop {
+  background: rgb(0 0 0 / 42%);
+  animation: news-dim 0.25s both;
+}
+.news[data-leaving]::backdrop {
+  animation: news-clear 0.2s both;
+}
+@keyframes news-dim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes news-clear {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .news::backdrop,
+  .news[data-leaving]::backdrop {
+    animation-duration: 0.01ms;
+  }
+}
+/* the room is inside: a press on the dialog itself is a press beside the panel */
+.news-in {
+  padding: 14px var(--pad) 22px;
+}
+/* a phone: a sheet standing on the bottom edge, clear of the home bar */
+@media (width < 540px) {
+  .news {
+    --pad: 18px;
+    width: 100%;
+    margin-bottom: 0;
+    border-radius: 28px 28px 0 0;
+  }
+  .news-in {
+    padding-bottom: max(20px, env(safe-area-inset-bottom) + 10px);
+  }
+}
+
+.news header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+/* a label as the cards wear theirs */
+.news-kind {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  margin: 0;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--pill);
+  font-weight: 660;
+}
+.news header button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -6px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+/* ---------- the drawing: a corner of the map, and a drive across it as "Sur mon trajet" draws one ---------- */
+.news-drive {
+  height: 136px;
+  margin: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--map-land);
+}
+.news-drive svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.news-drive path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.news-drive .news-water {
+  fill: var(--map-water);
+}
+.news-road {
+  stroke: var(--map-road);
+  stroke-width: 6;
+}
+/* the direct drive, faint and dashed where the two part (ui/map/TripMap has the same greys) */
+.news-drive .news-direct {
+  stroke: var(--ink-2);
+  stroke-width: 3;
+  stroke-linecap: butt;
+  stroke-dasharray: 4.5 5.1;
+}
+:root[data-theme='dark'] .news-drive .news-direct {
+  stroke: var(--ink-3);
+}
+.news-casing {
+  stroke: var(--map-land);
+  stroke-width: 8.5;
+}
+.news-via {
+  stroke: var(--ink);
+  stroke-width: 4.5;
+}
+/* the two ends, as beside their names in the planner */
+.news-halo {
+  fill: var(--map-land);
+}
+.news-from {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+.news-to {
+  fill: var(--ink);
+}
+/* the best stop: an orange price sign, as on the map */
+.news-sign {
+  fill: var(--accent);
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 30%));
+}
+.news-sign text {
+  fill: var(--on-accent);
+  font: 700 15px/1 var(--font-num);
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+}
+
+/* ---------- the words, and the two ways out ---------- */
+.news h2 {
+  margin: 18px 0 6px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.news p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.news .news-kind {
+  color: var(--on-pill);
+  font-size: 12px;
+  line-height: 1;
+}
+.news .news-where {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.news-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.news-later {
+  flex: none;
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.news-later:active {
+  background: var(--surface-2);
+}
+@media (hover: hover) {
+  .news-later:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+}
+.news-try {
+  flex: 1;
+  height: 52px;
+}
+.news-try:active {
+  transform: scale(0.97);
+}

@@ -153,6 +153,21 @@ function About({ onReplay }: { onReplay: () => void }) {
         Un prix inexact{'\u00a0'}? Signale-le à la Régie avec «{'\u00a0'}Prix inexact{'\u00a0'}?{'\u00a0'}», dans les
         détails de la station.
       </p>
+      <p className="about-note">
+        Carte{' '}
+        <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
+          OpenFreeMap
+        </a>{' '}
+        (
+        <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">
+          © OpenMapTiles
+        </a>
+        ,{' '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          © OpenStreetMap
+        </a>
+        ). Recherche d’adresses : Gouvernement du Québec (iCherche) et OpenStreetMap.
+      </p>
       <p className="about-note">Version {VERSION}</p>
     </section>
   )

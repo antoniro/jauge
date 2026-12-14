@@ -1,29 +1,58 @@
-// Where to look: the person's own position, or a town found by name (accents and capitals do not matter).
+// Where to look: the person's own position, or a town or neighbourhood found by name (accents, hyphens and capitals do not matter).
 import { useMemo, useState } from 'react'
-import type { Town } from '../domain/places'
-import { IconLocate, IconPinMark, IconSearch } from './icons'
+import { placeMatchKey, townPartPlaces, type Place, type Town } from '../domain/places'
+import { IconFlag, IconLocate, IconPinMark, IconSearch } from './icons'
 
 const SHOWN_AT_ONCE = 40
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 interface Props {
   towns: Town[]
   locating: boolean
-  onTown: (town: Town) => void
+  onTown: (place: Place) => void
   onMyPosition: () => void
+  onTrip: () => void
 }
 
-export function PlaceSearch({ towns, locating, onTown, onMyPosition }: Props) {
+export function PlaceSearch({ towns, locating, onTown, onMyPosition, onTrip }: Props) {
   const [query, setQuery] = useState('')
-  const found = useMemo(() => {
-    const wanted = plain(query.trim())
-    return (wanted ? towns.filter((town) => plain(town.name).includes(wanted)) : towns).slice(0, SHOWN_AT_ONCE)
-  }, [query, towns])
+  const parts = useMemo(() => townPartPlaces(towns), [towns])
   /** Names that two towns share: those rows also say which region they are in. */
   const shared = useMemo(() => {
     const seen = new Set<string>()
     return new Set(towns.filter((town) => seen.size === seen.add(town.name).size).map((town) => town.name))
   }, [towns])
+  const found = useMemo(() => {
+    const wanted = placeMatchKey(query.trim())
+    if (!wanted) {
+      return towns.slice(0, SHOWN_AT_ONCE).map((town) => ({
+        key: `${town.name}|${town.region}`,
+        place: town as Place,
+        detail: `${shared.has(town.name) ? `${town.region} · ` : ''}${town.stations} ${town.stations > 1 ? 'stations' : 'station'}`,
+      }))
+    }
+    const matches = [
+      ...towns
+        .filter((town) => placeMatchKey(town.name).includes(wanted))
+        .map((town) => ({
+          key: `${town.name}|${town.region}`,
+          place: town as Place,
+          detail: `${shared.has(town.name) ? `${town.region} · ` : ''}${town.stations} ${town.stations > 1 ? 'stations' : 'station'}`,
+          exact: placeMatchKey(town.name) === wanted,
+          starts: placeMatchKey(town.name).startsWith(wanted),
+        })),
+      ...parts
+        .filter((part) => placeMatchKey(part.name).includes(wanted))
+        .map((part) => ({
+          key: `part|${part.name}|${part.parent}`,
+          place: part as Place,
+          detail: part.parent,
+          exact: placeMatchKey(part.name) === wanted,
+          starts: placeMatchKey(part.name).startsWith(wanted),
+        })),
+    ]
+    matches.sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.starts) - Number(a.starts))
+    return matches.slice(0, SHOWN_AT_ONCE)
+  }, [query, towns, parts, shared])
   return (
     <div className="place-search">
       <label className="search-field">
@@ -47,17 +76,22 @@ export function PlaceSearch({ towns, locating, onTown, onMyPosition }: Props) {
             <b>Ma position</b>
           </button>
         </li>
-        {found.map((town) => (
-          <li key={`${town.name}|${town.region}`}>
-            <button className="place-row" onClick={() => onTown(town)}>
+        <li>
+          <button className="place-row" onClick={onTrip}>
+            <span className="place-row-icon">
+              <IconFlag />
+            </span>
+            <b>Sur mon trajet</b>
+          </button>
+        </li>
+        {found.map(({ key, place, detail }) => (
+          <li key={key}>
+            <button className="place-row" onClick={() => onTown(place)}>
               <span className="place-row-icon">
                 <IconPinMark />
               </span>
-              <b>{town.name}</b>
-              <small>
-                {shared.has(town.name) && `${town.region} · `}
-                {town.stations} {town.stations > 1 ? 'stations' : 'station'}
-              </small>
+              <b>{place.name}</b>
+              {detail && <small>{detail}</small>}
             </button>
           </li>
         ))}

@@ -260,6 +260,10 @@
   font-size: 13px;
   color: var(--ink-2);
 }
+.about-note a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
 .about-note + .about-note {
   margin-top: 4px;
 }

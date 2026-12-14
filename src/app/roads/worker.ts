@@ -2,10 +2,10 @@
 // browser's cache for the next visit), and measures the fastest route to every station asked for, away from the
 // screen's thread so nothing waits for it. Why and how: docs/adr/0008, docs/roads.md. Asked by useRoadDistances.ts.
 import type { Matches, Network } from './network.ts'
-import { assemble, measureFrom } from './network.ts'
+import { assemble, measureFrom, routeTrip } from './network.ts'
 import type { RawTile } from './tile.ts'
 import { TILE_DEG, decodeTile, tileKey, tileOf } from './tile.ts'
-import type { MeasureAnswer, MeasureAsk } from './messages.ts'
+import type { MeasureAnswer, MeasureAsk, TripAsk, TripAnswer } from './messages.ts'
 import { RETRY_MS } from './messages.ts'
 
 /** The tiles reach this much past the search radius: a route may leave the circle to come back in. */
@@ -192,10 +192,47 @@ async function answer(ask: MeasureAsk): Promise<MeasureAnswer> {
   return { ...none, distances, retry: false }
 }
 
+/** Keep the tiles along the trip, allowing for roads that bend away from the straight line. Include a tile
+ * whenever its centre is within half its diagonal of the corridor, so we do not miss a corner. */
+function tripTiles({ from, end }: TripAsk) {
+  const kx = 111.2 * Math.cos(((from.lat + end.lat) * Math.PI) / 360)
+  const ky = 111.2
+  const dx = (end.lon - from.lon) * kx,
+    dy = (end.lat - from.lat) * ky
+  const length = Math.hypot(dx, dy)
+  const width = Math.min(50, 15 + length * 0.15) + (TILE_DEG * Math.hypot(kx, ky)) / 2
+  return Object.keys(index!.tiles).filter((key) => {
+    const [x, y] = key.split('_').map(Number)
+    const east = ((x + 0.5) * TILE_DEG - from.lon) * kx
+    const north = ((y + 0.5) * TILE_DEG - from.lat) * ky
+    const t = length ? Math.max(0, Math.min(1, (east * dx + north * dy) / (length * length))) : 0
+    return Math.hypot(east - t * dx, north - t * dy) <= width
+  })
+}
+
+async function trip(ask: TripAsk): Promise<TripAnswer> {
+  if (!(await loadIndex(ask.base))) return null
+  const keys = tripTiles(ask)
+  if (!keys.length) return null
+  if (keys.length > 180) return 'trip-too-long'
+  await Promise.all([loadTiles(ask.base, keys), loadMatches(ask.base)])
+  if (keys.some((key) => !tiles.has(key))) return (await newerBuild(ask.base)) ? trip(ask) : null
+  const net = assemble(keys.map((key) => tiles.get(key)!))
+  tiles.clear()
+  // Avoid matching every distant station in Quebec against the edge of our network.
+  const covered = new Set(keys)
+  const stations = ask.stations.filter((s) => covered.has(tileKey(...tileOf(s.lat, s.lon))))
+  return routeTrip(net, { ...ask, stations }, matches)
+}
+
 // Only the latest question is answered: while the tiles load, the person may have moved on.
 let waiting: MeasureAsk | null = null
 let busy = false
-self.onmessage = async (event: MessageEvent<MeasureAsk>) => {
+self.onmessage = async (event: MessageEvent<MeasureAsk | TripAsk>) => {
+  if ('end' in event.data) {
+    self.postMessage(await trip(event.data).catch(() => null))
+    return
+  }
   waiting = event.data
   if (busy) return
   busy = true

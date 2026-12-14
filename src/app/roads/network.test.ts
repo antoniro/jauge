@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RawTile } from './tile.ts'
 import { HIGHWAY, ONEWAY, tileKey } from './tile.ts'
-import { assemble, measure, measureFrom, snap } from './network.ts'
+import { assemble, measure, measureFrom, routeTrip, snap } from './network.ts'
 
 // Small hand-made networks in one tile, around 46.1, -71.9. Positions are given in metres east and north of a corner.
 const LAT0 = 46.1
@@ -190,6 +190,18 @@ describe('roads leaving the area covered', () => {
     expect(measure(net, snap(net, place(100, 0))!, [snap(net, place(8900, 0))])).toEqual([null])
   })
 
+  it('keeps a Quebec trip and both legs of its stop even if an outside shortcut might exist', () => {
+    const { net } = network(junctions, roads, [0, 3])
+    const result = routeTrip(
+      net,
+      { base: '/', from: place(100, 0), end: place(8900, 0), stations: [{ id: 'stop', ...place(8000, 0) }] },
+      null,
+    )
+    expect(result?.direct.km).toBeCloseTo(8.8, 2)
+    expect(result?.stops[0].to.km).toBeCloseTo(7.9, 2)
+    expect(result?.stops[0].onward.km).toBeCloseTo(0.9, 2)
+  })
+
   it('do not matter for a station closer than any way round', () => {
     const { net } = network(junctions, roads, [0, 3])
     const [near] = measure(net, snap(net, place(4000, 0))!, [snap(net, place(5000, 0))])
@@ -271,5 +283,69 @@ describe('the stations, as the app measures them', () => {
     const station = { id: 's', ...place(300, 500) }
     const [there] = measureFrom(net, place(0, 1000), [station], { s: [key, 1, 0.3, station.lat, station.lon] })!
     expect(there!.km).toBeCloseTo(0.5, 2)
+  })
+})
+
+describe('a trip with one stop', () => {
+  it('takes the long way out of a one-way lane and skips a dead end with no exit', () => {
+    const { net, at } = network(
+      [
+        [0, 0],
+        [1000, 0],
+        [1000, 1000],
+        [0, 1000],
+        [2000, 0],
+      ],
+      [
+        [0, 1, { oneway: true }],
+        [1, 2, { oneway: true }],
+        [2, 3, { oneway: true, highway: true, kmh: 60 }],
+        [3, 0, { oneway: true }],
+        [1, 4, { oneway: true }],
+      ],
+    )
+    const result = routeTrip(
+      net,
+      {
+        base: '/',
+        from: place(250, 0),
+        end: place(1000, 500),
+        stations: [
+          { id: 'ahead', ...place(750, 0) },
+          { id: 'behind', ...place(1000, 750) },
+          { id: 'dead', ...at[4] },
+        ],
+      },
+      null,
+    )!
+    expect(result.direct.km).toBeCloseTo(1.25, 2)
+    expect(result.direct.minutes).toBeCloseTo(2.5, 2)
+    expect(result.path).toHaveLength(3)
+    expect(result.path[1][0]).toBeCloseTo(at[1].lon, 4)
+    expect(result.stops.map((s) => s.id)).toEqual(['ahead', 'behind'])
+    expect(result.stops[0].to.km).toBeCloseTo(0.5, 2)
+    expect(result.stops[0].onward.km).toBeCloseTo(0.75, 2)
+    expect(result.stops[1].onward.km).toBeCloseTo(3.75, 2)
+    expect(result.stops[1].onward.highwayKm).toBeCloseTo(1, 2)
+    expect(result.stops[1].onward.minutes).toBeCloseTo(6.5, 2)
+    // Each stop's path starts at `from`, goes through the station, and follows the one-way loop to `end`.
+    const behindPath = result.stops[1].path!
+    expect(behindPath[0]).toEqual([place(250, 0).lon, place(250, 0).lat])
+    expect(behindPath.at(-1)).toEqual([place(1000, 500).lon, place(1000, 500).lat])
+    expect(behindPath).toContainEqual([place(1000, 750).lon, place(1000, 750).lat])
+    expect(behindPath.some(([lon, lat]) => Math.abs(lon - at[3].lon) < 1e-4 && Math.abs(lat - at[3].lat) < 1e-4)).toBe(
+      true,
+    )
+  })
+
+  it('declines an unreachable destination', () => {
+    const { net } = network(
+      [
+        [0, 0],
+        [1000, 0],
+      ],
+      [[0, 1, { oneway: true }]],
+    )
+    expect(routeTrip(net, { base: '/', from: place(800, 0), end: place(200, 0), stations: [] }, null)).toBeNull()
   })
 })

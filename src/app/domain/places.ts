@@ -1,7 +1,8 @@
 // Places the person can choose to look at by hand. Terms: GLOSSARY.md.
 import { estimatedKm } from './ranking'
 import type { Fuel, Point, Station } from './station'
-import { townKey, townName, townOf } from './station'
+import { sameName, townKey, townName, townOf } from './station'
+import { TOWN_PARTS } from './townParts'
 
 /** West, south, east, north. */
 export type Bounds = [number, number, number, number]
@@ -17,6 +18,37 @@ export interface Town extends Place {
   region: string
   /** how many stations it has */
   stations: number
+}
+
+export interface TownPart extends Place {
+  /** the town this borough or neighbourhood belongs to (nearest town with stations) */
+  parent: string
+}
+
+/** Normalizes accents, case, spaces/hyphens, and "St-"/"Ste-" abbreviations so "st hubert" matches "Saint-Hubert". */
+export const placeMatchKey = (text: string) => sameName(text).replace(/(^|-)st(e?)-/g, '$1saint$2-')
+
+/** Named boroughs and sectors (Saint-Hubert, Verdun, Limoilou…), skipping any already listed as a town. */
+export function townPartPlaces(towns: Town[]): TownPart[] {
+  const townNames = new Set(towns.map((t) => sameName(t.name)))
+  return TOWN_PARTS.filter((part) => !townNames.has(sameName(part.name))).map((part) => {
+    let closest: Town | undefined
+    let bestKm = 25
+    for (const town of towns) {
+      const km = estimatedKm(part, town)
+      if (km < bestKm) {
+        bestKm = km
+        closest = town
+      }
+    }
+    return {
+      name: part.name,
+      parent: closest?.name ?? '',
+      lat: part.lat,
+      lon: part.lon,
+      bounds: [part.lon - 0.03, part.lat - 0.02, part.lon + 0.03, part.lat + 0.02],
+    }
+  })
 }
 
 /** The middle value: unlike the average, one stray station cannot drag it away. */

@@ -147,26 +147,28 @@ test.describe('first open', () => {
 
 test.describe('the tour', () => {
   const words = (page: Page) => page.locator('.tour-words')
-  /** The stop on screen: its title, and where it is in the tour ("2 / 3"). */
+  /** The stop on screen: its title, and where it is in the tour ("2 / 4"). */
   const expectStop = async (page: Page, title: string, count: string) => {
     await expect(words(page).getByRole('heading', { name: title })).toBeVisible()
     await expect(words(page).locator('.tour-count')).toHaveText(count)
   }
 
-  test('the first time: the reference, the fill-up, the settings, opened from there; À propos shows it again', async ({
+  test('the first time: the reference, the place and the trip, the fill-up, the settings, opened from there; À propos shows it again', async ({
     page,
   }) => {
     await openWithPosition(page, { tour: true })
-    await expectStop(page, 'Ta station de référence', '1 / 3')
+    await expectStop(page, 'Ta station de référence', '1 / 4')
     // the keyboard is in the words from the first stop, and nothing under the tour answers a tap
     await expect(words(page).getByRole('button', { name: 'Suivant' })).toBeFocused()
     const gear = (await page.getByRole('button', { name: 'Réglages' }).boundingBox())!
     await page.mouse.click(gear.x + gear.width / 2, gear.y + gear.height / 2)
     await expect(page.getByRole('dialog', { name: 'Réglages' })).toHaveCount(0)
     await page.keyboard.press('Enter')
-    await expectStop(page, 'Ton plein', '2 / 3')
+    await expectStop(page, 'Changer d’endroit ou planifier un trajet', '2 / 4')
     await page.keyboard.press('Enter')
-    await expectStop(page, 'Tes réglages', '3 / 3')
+    await expectStop(page, 'Ton plein', '3 / 4')
+    await page.keyboard.press('Enter')
+    await expectStop(page, 'Tes réglages', '4 / 4')
     await words(page).getByRole('button', { name: 'Ouvrir les réglages' }).click()
     await expect(words(page)).toHaveCount(0)
     const settings = page.getByRole('dialog', { name: 'Réglages' })
@@ -184,7 +186,7 @@ test.describe('the tour', () => {
     await expect(settings).toContainText(/Version \S+/)
     await settings.getByRole('button', { name: 'Revoir la visite' }).click()
     await expect(settings).toHaveCount(0)
-    await expectStop(page, 'Ta station de référence', '1 / 3')
+    await expectStop(page, 'Ta station de référence', '1 / 4')
     await page.keyboard.press('Escape')
     await expect(words(page)).toHaveCount(0)
   })
@@ -196,7 +198,7 @@ test.describe('the tour', () => {
       await page.setViewportSize({ width: 1366, height: 700 })
       await openWithPosition(page, { tour: true })
       await expect(page.locator('.column')).toHaveAttribute('data-view', 'list')
-      await expectStop(page, 'Ta station de référence', '1 / 3')
+      await expectStop(page, 'Ta station de référence', '1 / 4')
       await expect(page.locator('.column-list .list-row[data-ref]')).toBeInViewport({ ratio: 0.9 })
       await expect(words(page)).toBeInViewport({ ratio: 1 })
       const light = (await page.locator('.tour-light').boundingBox())!
