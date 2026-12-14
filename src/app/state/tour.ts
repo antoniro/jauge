@@ -7,11 +7,13 @@ import { keep, recall } from './kept'
  * A stop of the tour, each about one thing on screen.
  *   'prices'     an overview of a place: tap the station you start from
  *   'reference'  what every station is compared with, and how to take another
+ *   'trip'       the place looked at, and "Sur mon trajet" behind it. Someone who took the tour before it was
+ *                there is told another way (state/whatsNew.ts)
  *   'fill'       the fuel and the litres
  *   'settings'   the settings, and À propos at their foot
  */
-export type Stop = 'prices' | 'reference' | 'fill' | 'settings'
-export const STOPS: readonly Stop[] = ['prices', 'reference', 'fill', 'settings']
+export type Stop = 'prices' | 'reference' | 'trip' | 'fill' | 'settings'
+export const STOPS: readonly Stop[] = ['prices', 'reference', 'trip', 'fill', 'settings']
 
 /** What is on screen, as far as the tour is concerned. */
 export interface OnScreen {

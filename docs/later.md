@@ -1,6 +1,10 @@
 # Left for later
 
-Things decided or noticed but not done yet, so they don't get lost. Last updated 2026-12-05. Remove an item when it ships.
+Things decided or noticed but not done yet, so they don't get lost. Last updated 2026-12-13. Remove an item when it ships.
+
+## Trip planning
+
+- **Multiple fuel stops** on longer trips, taking tank capacity, fuel remaining and consumption between stops into account. The first version compares alternatives for one fill.
 
 ## Look and wording to polish
 

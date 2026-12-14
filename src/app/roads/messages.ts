@@ -27,3 +27,22 @@ export interface MeasureAnswer {
 
 /** After the road tiles could not be had, they are not asked for again before this, in ms. */
 export const RETRY_MS = 60_000
+
+export interface TripAsk extends Pick<MeasureAsk, 'base' | 'from' | 'stations'> {
+  end: { lat: number; lon: number }
+}
+
+export interface Leg {
+  km: number
+  highwayKm: number
+  minutes: number
+}
+
+export interface Trip {
+  direct: Leg
+  stops: { id: string; to: Leg; onward: Leg; path?: [number, number][] }[]
+  /** Road junctions in order, longitude first. */
+  path: [number, number][]
+}
+
+export type TripAnswer = Trip | 'trip-too-long' | null

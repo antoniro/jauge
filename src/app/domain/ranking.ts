@@ -99,7 +99,7 @@ const ENOUGH_STATIONS = 5
 export const MAX_RADIUS_KM = 50
 
 /** The better option must beat the reference by this much, in cents. */
-const WORTH_MENTIONING_CENTS = 50
+export const WORTH_MENTIONING_CENTS = 50
 
 /** Without a road distance, a station's distance is estimated: the straight line times 1.3, shown with "≈". */
 const ROAD_FACTOR = 1.3

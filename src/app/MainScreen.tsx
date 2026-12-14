@@ -4,11 +4,12 @@ import { AnimatePresence } from 'motion/react'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { placeName, signsOf } from './domain/looking'
 import { townsWithStations } from './domain/places'
-import type { Fuel, Station } from './domain/station'
+import { stationName, stationWhere, type Fuel, type Station } from './domain/station'
 import type { ChangeSettings, Settings as SettingsType } from './state/settings'
 import { mapLoading, useMapLoading } from './state/mapLoading'
 import { useTour } from './state/tour'
 import { useScreen } from './state/useScreen'
+import { useWhatsNew } from './state/whatsNew'
 import './styles/controls.css'
 import './styles/map.css'
 import './styles/card.css'
@@ -20,6 +21,7 @@ import './styles/settings.css'
 import './styles/wide.css'
 import './styles/loader.css'
 import './styles/tour.css'
+import './styles/whatsnew.css'
 import type { LayoutProps } from './ui/layout'
 import { ROOMY_FROM, mapCover, wideVariables } from './ui/layout'
 import { MapLoader } from './ui/MapLoader'
@@ -34,12 +36,14 @@ import { Toast } from './ui/Toast'
 import { Tour } from './ui/Tour'
 import type { Controls } from './ui/TopControls'
 import { Welcome } from './ui/Welcome'
+import { WhatsNew } from './ui/WhatsNew'
 import { WideLayout } from './ui/WideLayout'
 
 /** How long the stations take to come in once the map shows, delays included. Also in styles/loader.css. */
 const ENTERED_MS = 1100
 
 // the map library is most of the app's weight: everything else is on screen before it arrives
+const TripPlanner = lazy(() => import('./ui/TripPlanner'))
 const StationMap = lazy(() => import('./ui/map/StationMap'))
 
 interface Props {
@@ -77,6 +81,12 @@ export default function MainScreen({
   const [asked, setAsked] = useState(mapAsked)
   if (!held && asked !== mapAsked) setAsked(mapAsked)
   const { looking, sheet } = screen
+  const [planning, setPlanning] = useState(false)
+  const departure = planning && looking.at === 'place' ? stations.find((s) => s.id === looking.startId) : null
+  const openTrip = () => {
+    actions.closeSheet()
+    setPlanning(true)
+  }
   /** the map shows the person where it last put them (it says so itself) */
   const [centred, setCentred] = useState(false)
   const { fuel } = settings
@@ -139,9 +149,26 @@ export default function MainScreen({
   const mapReady = useMapLoading().ready
   const tour = useTour(
     { cards: ranking != null, overview: shown.kind === 'overview' },
-    mapReady && !settling && !screen.welcome && sheet == null && !screen.unfolded && (wide || !screen.listOpen),
+    mapReady &&
+      !settling &&
+      !screen.welcome &&
+      sheet == null &&
+      !planning &&
+      !screen.unfolded &&
+      (wide || !screen.listOpen),
     fillMenuOpen,
   )
+  // Someone who took the tour before "Sur mon trajet" was there has its stop alone left: it is announced to them
+  // instead, once, when that stop would have shown
+  const news = useWhatsNew(tour.stops)
+  const announced = () => {
+    news.done()
+    tour.next()
+  }
+  // "Essayer" opens the planner at once: its code arrives while the announcement is read
+  useEffect(() => {
+    if (news.feature) void import('./ui/TripPlanner')
+  }, [news.feature])
   // what would keep the tour waiting is closed with the settings: an unfolded card, the phone's list
   const replayTour = () => {
     actions.closeSheet()
@@ -159,6 +186,7 @@ export default function MainScreen({
       {/* before the map in the page: with the keyboard, the controls and the stations come before the map's prices */}
       {wide && (
         <WideLayout
+          onTrip={openTrip}
           {...layout}
           activeId={activeId}
           stations={stations}
@@ -192,6 +220,33 @@ export default function MainScreen({
           onCentred={setCentred}
         />
       </Suspense>
+      {planning && (
+        <Suspense>
+          <TripPlanner
+            dark={dark}
+            towns={towns}
+            stations={stations}
+            settings={settings}
+            initial={
+              looking.at === 'position'
+                ? { ...looking.position, name: 'Ma position' }
+                : looking.at === 'place'
+                  ? departure
+                    ? {
+                        lat: departure.lat,
+                        lon: departure.lon,
+                        name: stationName(departure) + ', ' + stationWhere(departure),
+                      }
+                    : looking.place
+                  : null
+            }
+            onClose={() => {
+              setPlanning(false)
+              requestAnimationFrame(() => document.querySelector<HTMLElement>('.place-chip')?.focus())
+            }}
+          />
+        </Suspense>
+      )}
       <MapLoader cover={cover} wide={wide} />
       <Toast text={notice} />
       {!wide && <PhoneLayout {...layout} />}
@@ -223,10 +278,28 @@ export default function MainScreen({
         wide={wide}
         label="Choisir un endroit"
       >
-        <PlaceSearch towns={towns} locating={locating} onTown={actions.lookAtPlace} onMyPosition={actions.locate} />
+        <PlaceSearch
+          onTrip={openTrip}
+          towns={towns}
+          locating={locating}
+          onTown={actions.lookAtPlace}
+          onMyPosition={actions.locate}
+        />
       </Sheet>
       <AnimatePresence>
-        {tour.stops.length > 0 && <Tour key="tour" tour={tour} wide={wide} onOpenSettings={controls.onSettings} />}
+        {news.feature ? (
+          <WhatsNew
+            key="news"
+            wide={wide}
+            onClose={announced}
+            onTry={() => {
+              announced()
+              openTrip()
+            }}
+          />
+        ) : (
+          tour.stops.length > 0 && <Tour key="tour" tour={tour} wide={wide} onOpenSettings={controls.onSettings} />
+        )}
       </AnimatePresence>
       {!wide && (
         <>
